@@ -25,13 +25,19 @@ var Geviert = (() => {
     DEFAULT_WEIGHTS: () => DEFAULT_WEIGHTS,
     DIDOT_PT_MM: () => DIDOT_PT_MM,
     GERSTNER_TYPOGRAM: () => GERSTNER_TYPOGRAM,
+    HYPHEN_RULES: () => HYPHEN_RULES,
+    KP_DEFAULTS: () => KP_DEFAULTS,
     MARGIN_CANONS: () => MARGIN_CANONS,
     PAPER_MM: () => PAPER_MM,
     Rand: () => Rand,
     above: () => above,
     align: () => align,
     below: () => below,
+    breakIndented: () => breakIndented,
     breakLines: () => breakLines,
+    breakParagraph: () => breakParagraph,
+    breakPoints: () => breakPoints,
+    breakVariable: () => breakVariable,
     cabove: () => cabove,
     calign: () => calign,
     captionBelow: () => captionBelow,
@@ -45,16 +51,20 @@ var Geviert = (() => {
     compoundProgramme: () => compoundProgramme,
     cwhitespace: () => cwhitespace,
     distinctSizes: () => distinctSizes,
+    dropCap: () => dropCap,
     field: () => field,
     figure: () => figure,
+    flowParagraphs: () => flowParagraphs,
     flowText: () => flowText,
     folio: () => folio,
     fontFaceCSS: () => fontFaceCSS,
     fontMetrics: () => fontMetrics,
     gerstnerNumber: () => gerstnerNumber,
+    getHyphenator: () => getHyphenator,
     grid: () => grid,
     gutterCaption: () => gutterCaption,
     inch: () => inch,
+    initialIndents: () => initialIndents,
     lineDivisions: () => lineDivisions,
     mabove: () => mabove,
     malign: () => malign,
@@ -78,10 +88,12 @@ var Geviert = (() => {
     renderPage: () => renderPage,
     renderSVG: () => renderSVG,
     scoreLayout: () => scoreLayout,
+    setHyphenator: () => setHyphenator,
     sfc32: () => sfc32,
     story: () => story,
     style: () => style,
     subtitleSlot: () => subtitleSlot,
+    syllablesFrom: () => syllablesFrom,
     toCicero: () => toCicero,
     toMM: () => toMM,
     typeArea: () => typeArea,
@@ -293,6 +305,7 @@ var Geviert = (() => {
       x = (page.w - w) / 3;
       y = (page.h - h) / 3;
     }
+    if (spec.side === "left") x = page.w - w - x;
     return buildGeometry({
       page,
       spec,
@@ -976,6 +989,200 @@ var Geviert = (() => {
     return s + "</g></svg>";
   }
 
+  // src/hyphenate.js
+  var hyphenator = null;
+  var HYPHEN_RULES = {
+    minWordLength: 5,
+    // shorter words are never broken
+    minPrefix: 2,
+    // at least this many characters before the hyphen
+    minSuffix: 3,
+    // and after it
+    maxLadder: 2
+    // at most this many consecutive lines may end in a hyphen
+  };
+  function setHyphenator(fn) {
+    hyphenator = fn;
+  }
+  function getHyphenator() {
+    return hyphenator;
+  }
+  function syllablesFrom(fn, separator = "\xAD") {
+    return (word) => {
+      const marked = fn(word);
+      const s = typeof marked === "string" ? marked : String(marked);
+      return s.split(separator).filter(Boolean);
+    };
+  }
+  function breakPoints(word, rules = HYPHEN_RULES) {
+    if (!hyphenator) return [];
+    const m = /^([^\p{L}]*)(\p{L}+)([^\p{L}]*)$/u.exec(word);
+    if (!m) return [];
+    const [, lead, core, trail] = m;
+    if (core.length < rules.minWordLength) return [];
+    if (core.includes("-")) return [];
+    let parts;
+    try {
+      parts = hyphenator(core);
+    } catch {
+      return [];
+    }
+    if (!parts || parts.length < 2) return [];
+    const points = [];
+    let head = "";
+    for (let i = 0; i < parts.length - 1; i++) {
+      head += parts[i];
+      const tail = core.slice(head.length);
+      if (head.length >= rules.minPrefix && tail.length >= rules.minSuffix) {
+        points.push([lead + head + "-", tail + trail]);
+      }
+    }
+    return points.reverse();
+  }
+
+  // src/linebreak.js
+  var INF = 1e9;
+  var KP_DEFAULTS = {
+    tolerance: 3.5,
+    // maximum |adjustment ratio| a line may be set at
+    hyphenPenalty: 55,
+    // the cost of breaking a word
+    ladderPenalty: 3e3,
+    // the cost of a second consecutive hyphen
+    stretch: 0.6,
+    // word space may stretch this fraction of itself
+    shrink: 0.32,
+    // …and shrink this fraction
+    maxLines: 400
+  };
+  function breakParagraph(text, widthFor, st, opts = {}) {
+    const base = { ...KP_DEFAULTS, ...opts };
+    for (const factor of [1, 2, 4, 10, 30]) {
+      const lines = breakOnce(text, widthFor, st, { ...base, tolerance: base.tolerance * factor });
+      if (lines && lines.length) return lines;
+    }
+    return null;
+  }
+  function breakOnce(text, widthFor, st, opts = {}) {
+    const o = { ...KP_DEFAULTS, ...opts };
+    const mode = o.mode ?? "justify";
+    const rules = o.rules ?? HYPHEN_RULES;
+    const useHyphens = o.hyphenate !== false && !!getHyphenator();
+    const words = String(text).split(/\s+/).filter(Boolean);
+    if (words.length === 0) return [];
+    const spaceW = measure(" ", st);
+    const stretchW = spaceW * o.stretch;
+    const shrinkW = spaceW * o.shrink;
+    const cands = [];
+    const wordW = words.map((w) => measure(w, st));
+    const hyphens = words.map((w) => useHyphens ? breakPoints(w, rules) : []);
+    const cum = [0];
+    for (let i = 0; i < words.length; i++) cum.push(cum[i] + wordW[i]);
+    const naturalInk = (i, j) => cum[j] - cum[i];
+    const gaps = (i, j) => Math.max(0, j - i - 1);
+    const points = [{ word: 0, head: null, hyphen: false }];
+    for (let j = 1; j <= words.length; j++) {
+      points.push({ word: j, head: null, hyphen: false });
+      if (useHyphens && j < words.length) {
+        for (const [head] of hyphens[j - 1] ?? []) {
+          points.push({ word: j - 1, head, hyphen: true });
+        }
+      }
+    }
+    function lineFor(a, b) {
+      const A = points[a], B = points[b];
+      const startWord = A.head ? A.word + 1 : A.word;
+      const tail = A.head ? tailOf(A) : null;
+      const endWord = B.head ? B.word : B.word;
+      if (endWord < startWord) return null;
+      let ink = naturalInk(startWord, endWord);
+      let n = endWord - startWord;
+      if (tail) {
+        ink += measure(tail, st);
+        n += 1;
+      }
+      if (B.head) {
+        ink += measure(B.head, st);
+        n += 1;
+      }
+      if (n <= 0) return null;
+      return { ink, gaps: n - 1 };
+    }
+    function tailOf(P) {
+      const w = words[P.word];
+      const hp = (hyphens[P.word] ?? []).find(([h]) => h === P.head);
+      return hp ? hp[1] : w;
+    }
+    function textFor(a, b) {
+      const A = points[a], B = points[b];
+      const startWord = A.head ? A.word + 1 : A.word;
+      const parts = [];
+      if (A.head) parts.push(tailOf(A));
+      for (let k2 = startWord; k2 < B.word; k2++) parts.push(words[k2]);
+      if (B.head) parts.push(B.head);
+      return parts.join(" ");
+    }
+    const best = /* @__PURE__ */ new Map();
+    const key = (b, line, run) => b * 1e5 + line * 10 + run;
+    best.set(key(0, 0, 0), { cost: 0, from: -1 });
+    const order = points.map((_, i) => i).sort((x, y) => points[x].word - points[y].word);
+    const finals = [];
+    for (const a of order) {
+      for (let line = 0; line < o.maxLines; line++) {
+        for (let run = 0; run <= rules.maxLadder; run++) {
+          const cur = best.get(key(a, line, run));
+          if (!cur || cur.cost >= INF) continue;
+          const width = widthFor(line);
+          for (const b of order) {
+            if (points[b].word < points[a].word) continue;
+            if (b === a) continue;
+            const L = lineFor(a, b);
+            if (!L) continue;
+            const isHyphen = points[b].hyphen;
+            if (isHyphen && run + 1 > rules.maxLadder) continue;
+            const natural = L.ink + L.gaps * spaceW;
+            const isLast = points[b].word === words.length && !points[b].head;
+            if (natural - L.gaps * shrinkW > width) continue;
+            if (!isLast && natural + L.gaps * stretchW < width * 0.35) continue;
+            let cost;
+            if (isLast) {
+              cost = 0;
+            } else if (mode === "justify") {
+              const slack = width - natural;
+              const r = slack >= 0 ? L.gaps ? slack / (L.gaps * stretchW) : INF : L.gaps ? slack / (L.gaps * shrinkW) : -INF;
+              if (!isFinite(r) || Math.abs(r) > o.tolerance) continue;
+              cost = 100 * Math.abs(r) ** 3;
+            } else {
+              const slack = width - natural;
+              if (slack < 0) continue;
+              cost = (slack / width) ** 2 * 100;
+            }
+            if (isHyphen) cost += o.hyphenPenalty;
+            if (isHyphen && run >= 1) cost += o.ladderPenalty;
+            const nrun = isHyphen ? run + 1 : 0;
+            const k2 = key(b, line + 1, nrun);
+            const total = cur.cost + cost;
+            const prev = best.get(k2);
+            if (!prev || total < prev.cost) best.set(k2, { cost: total, from: a, line, run });
+            if (isLast) finals.push({ k: k2, cost: total });
+          }
+        }
+      }
+    }
+    if (!finals.length) return null;
+    finals.sort((x, y) => x.cost - y.cost);
+    const lines = [];
+    let k = finals[0].k;
+    while (true) {
+      const node = best.get(k);
+      const b = Math.floor(k / 1e5);
+      if (node.from < 0) break;
+      lines.unshift(textFor(node.from, b));
+      k = key(node.from, node.line, node.run);
+    }
+    return lines;
+  }
+
   // src/type.js
   var HELVETICA = {
     " ": 278,
@@ -1221,23 +1428,84 @@ var Geviert = (() => {
     if (st.weight === "bold" || st.weight === "semibold") w *= BOLD_FACTOR;
     return w;
   }
-  function breakLines(text, width, st) {
+  function breakLines(text, width, st, opts = {}) {
+    return breakVariable(text, () => width, st, opts);
+  }
+  function breakVariable(text, widthFor, st, opts = {}) {
+    const { optimal = true, mode = "left" } = opts;
+    if (optimal) {
+      const lines = breakParagraph(text, widthFor, st, { ...opts, mode });
+      if (lines && lines.length) return lines;
+    }
+    return breakGreedy(text, widthFor, st, opts);
+  }
+  function breakGreedy(text, widthFor, st, { hyphenate = true, rules = HYPHEN_RULES } = {}) {
     const words = text.split(/\s+/).filter(Boolean);
     const lines = [];
     let line = "";
-    for (const w of words) {
-      const candidate = line ? line + " " + w : w;
-      if (line && measure(candidate, st) > width) {
+    let ladder = 0;
+    const flush = () => {
+      if (line) {
         lines.push(line);
-        line = w;
-      } else line = candidate;
+        line = "";
+      }
+    };
+    for (let wi = 0; wi < words.length; wi++) {
+      const w = words[wi];
+      const width = widthFor(lines.length);
+      const candidate = line ? line + " " + w : w;
+      if (!line || measure(candidate, st) <= width) {
+        line = candidate;
+        continue;
+      }
+      let placed = false;
+      if (hyphenate && getHyphenator() && ladder < rules.maxLadder) {
+        const room = width - measure(line + " ", st);
+        for (const [head, tail] of breakPoints(w, rules)) {
+          if (measure(head, st) <= room) {
+            lines.push(line + " " + head);
+            line = "";
+            ladder++;
+            words[wi] = tail;
+            wi--;
+            placed = true;
+            break;
+          }
+        }
+      }
+      if (placed) continue;
+      flush();
+      ladder = 0;
+      let rest = w;
+      while (hyphenate && getHyphenator() && measure(rest, st) > widthFor(lines.length)) {
+        const lw = widthFor(lines.length);
+        const pt2 = breakPoints(rest, rules).find(([head]) => measure(head, st) <= lw);
+        if (!pt2) break;
+        lines.push(pt2[0]);
+        rest = pt2[1];
+      }
+      line = rest;
     }
-    if (line) lines.push(line);
+    flush();
     return lines;
   }
   function wordsPerLine(width, st, averageWordChars = 5.5) {
     const avgWord = measure("n".repeat(Math.round(averageWordChars)), st) + measure(" ", st);
     return width / avgWord;
+  }
+  function dropCap(letter, { bodyStyle, lines = 3, font, weight = "bold", italic = false, color, sidebearing } = {}) {
+    if (!bodyStyle) throw new Error("dropCap needs the bodyStyle it must register with");
+    const f3 = font ?? bodyStyle.font;
+    const m = fontMetrics(f3);
+    const bodyCap = fontMetrics(bodyStyle.font).capHeight * bodyStyle.size;
+    const target = (lines - 1) * bodyStyle.lineHeight + bodyCap;
+    const size = target / m.capHeight;
+    const st = style(size, lines * bodyStyle.lineHeight - size, { font: f3, weight, italic });
+    const ink = measure(letter, st);
+    const side = sidebearing ?? measure(" ", bodyStyle);
+    const bodyDescent = fontMetrics(bodyStyle.font).descent * bodyStyle.size;
+    const offsetY = m.descent * size - bodyDescent;
+    return { letter, style: st, width: ink + side, lines, offsetY, color };
   }
   function typeSystem({ module, roles }) {
     const problems = [];
@@ -1260,7 +1528,9 @@ var Geviert = (() => {
     if (!pg) throw new Error("renderPage requires a grid geometry or an explicit page {w, h}");
     let defs = "";
     let body = "";
+    renderPage._serial = (renderPage._serial ?? 0) + 1;
     let clipId = 0;
+    const clipName = () => `clip-p${renderPage._serial}-${clipId++}`;
     body += `<rect x="0" y="0" width="${f2(pg.w)}" height="${f2(pg.h)}" fill="${background}" stroke="#222" stroke-width="0.75"/>`;
     if (g && showBaselines && g.line) {
       for (const y of g.baselines()) {
@@ -1277,7 +1547,7 @@ var Geviert = (() => {
       if (!rect) throw new Error("item needs rect or at");
       if (item.kind === "text") body += textItem(rect, item);
       else if (item.kind === "image") {
-        const r = imageItem(rect, item, clipId++);
+        const r = imageItem(rect, item, clipName());
         defs += r.defs;
         body += r.body;
       } else if (item.kind === "block") body += `<rect x="${f2(rect.x)}" y="${f2(rect.y)}" width="${f2(rect.w)}" height="${f2(rect.h)}" fill="${item.fill ?? "#9a9a9a"}"/>`;
@@ -1318,15 +1588,60 @@ var Geviert = (() => {
     let s = tintSvg + `<g ${fontAttrs} fill="${fill}"${anchor}>`;
     lines.forEach((line, i) => {
       const baseline = rect.y + (startSlot + i + 1) * lh - descent;
-      s += `<text x="${f2(tx)}" y="${f2(baseline)}">${esc2(line)}</text>`;
+      const lineX = item.indents?.[i] != null ? tx + item.indents[i] : tx;
+      const lineW = item.indents?.[i] != null ? rect.w - item.indents[i] : rect.w;
+      const isLast = i === lines.length - 1;
+      if (item.align === "justify" && !isLast && line.includes(" ")) {
+        s += justifyLine(line, lineX, baseline, lineW, st);
+      } else {
+        s += `<text x="${f2(lineX)}" y="${f2(baseline)}">${esc2(line)}</text>`;
+      }
     });
-    return s + "</g>";
+    s += "</g>";
+    if (item.rotate) {
+      const cx = rect.x + rect.w / 2, cy = rect.y + rect.h / 2;
+      const [rx, ry] = item.rotateAbout === "start" ? [rect.x, rect.y] : [cx, cy];
+      s = `<g transform="rotate(${f2(item.rotate)} ${f2(rx)} ${f2(ry)})">${s}</g>`;
+    }
+    return s;
   }
-  function imageItem(rect, item, id) {
-    const clip = `clip-g${id}`;
-    const defs = `<clipPath id="${clip}"><rect x="${f2(rect.x)}" y="${f2(rect.y)}" width="${f2(rect.w)}" height="${f2(rect.h)}"/></clipPath>`;
+  function duotoneFilter(id2, shadow, highlight) {
+    const c = (hex) => {
+      const h = hex.replace("#", "");
+      const n = h.length === 3 ? h.split("").map((x) => x + x).join("") : h;
+      return [0, 2, 4].map((i) => parseInt(n.slice(i, i + 2), 16) / 255);
+    };
+    const s = c(shadow), l = c(highlight);
+    const tableR = `${s[0]} ${l[0]}`, tableG = `${s[1]} ${l[1]}`, tableB = `${s[2]} ${l[2]}`;
+    return `<filter id="${id2}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"/><feComponentTransfer><feFuncR type="table" tableValues="${tableR}"/><feFuncG type="table" tableValues="${tableG}"/><feFuncB type="table" tableValues="${tableB}"/></feComponentTransfer></filter>`;
+  }
+  function justifyLine(line, x, baseline, width, st) {
+    const words = line.split(" ");
+    const inkW = words.reduce((n, w) => n + measure(w, st), 0);
+    const gaps = words.length - 1;
+    const space = gaps > 0 ? (width - inkW) / gaps : 0;
+    const natural = measure(" ", st);
+    const MIN = natural * 0.55, MAX = natural * 4;
+    if (space > MAX || space < MIN) {
+      return `<text x="${f2(x)}" y="${f2(baseline)}">${esc2(line)}</text>`;
+    }
+    let cx = x, out = "";
+    for (const w of words) {
+      out += `<text x="${f2(cx)}" y="${f2(baseline)}">${esc2(w)}</text>`;
+      cx += measure(w, st) + space;
+    }
+    return out;
+  }
+  function imageItem(rect, item, clip) {
+    let defs = `<clipPath id="${clip}"><rect x="${f2(rect.x)}" y="${f2(rect.y)}" width="${f2(rect.w)}" height="${f2(rect.h)}"/></clipPath>`;
+    let filterAttr = "";
+    if (item.duotone) {
+      const fid = clip + "-duo";
+      defs += duotoneFilter(fid, item.duotone.shadow ?? "#111", item.duotone.highlight ?? "#fff");
+      filterAttr = ` filter="url(#${fid})"`;
+    }
     if (item.href) {
-      const body2 = `<image href="${esc2(item.href)}" x="${f2(rect.x)}" y="${f2(rect.y)}" width="${f2(rect.w)}" height="${f2(rect.h)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clip})"/>`;
+      const body2 = `<image href="${esc2(item.href)}" x="${f2(rect.x)}" y="${f2(rect.y)}" width="${f2(rect.w)}" height="${f2(rect.h)}" preserveAspectRatio="${item.fit === "meet" ? "xMidYMid meet" : "xMidYMid slice"}" clip-path="url(#${clip})"${filterAttr}/>`;
       return { defs, body: body2 };
     }
     const rand = new Rand("img:" + (item.seed ?? id));
@@ -1690,6 +2005,113 @@ var Geviert = (() => {
       spareLines: overflowWords > 0 ? 0 : spareLines
     };
   }
+  function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl = true, minLines = 2, mode = "left", optimal = true } = {}) {
+    const paras = paragraphs.map((p) => typeof p === "string" ? { text: p } : p);
+    const lh = st.lineHeight;
+    const boxes = rects.map((rect) => ({ rect, lines: [], indents: [], capacity: Math.max(0, Math.floor(rect.h / lh + 1e-6)) }));
+    const initials = [];
+    let bi = 0;
+    let carry = null;
+    const pushBlank = () => {
+      const b = boxes[bi];
+      if (b && b.lines.length > 0 && b.lines.length < b.capacity) b.lines.push("");
+    };
+    for (let pi = 0; pi < paras.length; pi++) {
+      const para = paras[pi];
+      if (bi >= boxes.length) return finish(boxes, paras.slice(pi));
+      if (para.spaceBefore !== false && !carry) pushBlank();
+      const init = para.initial;
+      let lines = init ? breakIndented(para.text, boxes[bi].rect.w, st, init.lines, init.width, { mode, optimal }) : breakLines(para.text, boxes[bi].rect.w, st, { mode, optimal });
+      let at = 0;
+      let initialRecorded = false;
+      let brokenAt = boxes[bi].rect.w;
+      while (at < lines.length) {
+        if (bi >= boxes.length) return finish(boxes, [carryOver(para, lines.slice(at), initialRecorded, at), ...paras.slice(pi + 1)]);
+        const b = boxes[bi];
+        let room = b.capacity - b.lines.length;
+        if (para.keepWithNext && at === 0) {
+          const next = paras[pi + 1];
+          const needBelow = Math.max(keep, next?.initial?.lines ?? 0);
+          const need = lines.length + 1 + needBelow;
+          if (room < need) {
+            bi++;
+            continue;
+          }
+        }
+        if (widowControl && at === 0 && lines.length > 1 && room === 1) {
+          bi++;
+          continue;
+        }
+        if (init && at === 0 && room < Math.min(init.lines, lines.length)) {
+          bi++;
+          continue;
+        }
+        if (room <= 0) {
+          bi++;
+          continue;
+        }
+        const remaining = lines.length - at;
+        if (widowControl && room < minLines && remaining > room) {
+          bi++;
+          continue;
+        }
+        if (widowControl && remaining >= minLines && room < minLines) {
+          bi++;
+          continue;
+        }
+        if (at === 0 && b.rect.w !== brokenAt) {
+          lines = init ? breakIndented(para.text, b.rect.w, st, init.lines, init.width, { mode, optimal }) : breakLines(para.text, b.rect.w, st, { mode, optimal });
+          brokenAt = b.rect.w;
+        }
+        let take = Math.min(room, lines.length - at);
+        if (widowControl && lines.length - at - take === 1 && take > 1) take -= 1;
+        if (init && at === 0 && !initialRecorded) {
+          initialRecorded = true;
+          initials.push({ box: bi, line: b.lines.length, letter: init.letter, initial: init });
+          for (let k = 0; k < init.lines; k++) b.indents[b.lines.length + k] = init.width;
+        }
+        b.lines.push(...lines.slice(at, at + take));
+        at += take;
+        if (at < lines.length) {
+          bi++;
+          if (bi < boxes.length && boxes[bi].rect.w !== b.rect.w) {
+            lines = lines.slice(0, at).concat(breakLines(lines.slice(at).join(" "), boxes[bi].rect.w, st, { mode, optimal }));
+          }
+        }
+      }
+    }
+    return finish(boxes, []);
+    function carryOver(para, remainingLines, initialDrawn, linesPlaced) {
+      const text = remainingLines.join(" ");
+      if (linesPlaced === 0 && !initialDrawn) return { ...para, text };
+      const { initial, keepWithNext, ...rest } = para;
+      return { ...rest, text, spaceBefore: false, continued: true };
+    }
+    function finish(boxes2, leftover) {
+      const last = boxes2[Math.min(bi, boxes2.length - 1)];
+      const spare = leftover.length ? 0 : Math.max(0, (last?.capacity ?? 0) - (last?.lines.length ?? 0));
+      const overflowText = leftover.map((p) => p.text).join(" ");
+      return {
+        // trailing blanks only — leading ones never occur, and trimming them
+        // would invalidate the recorded initial line indices
+        boxes: boxes2.map((b) => ({ rect: b.rect, lines: trimTrailing(b.lines), indents: b.indents })),
+        initials,
+        overflow: overflowText || null,
+        overflowWords: overflowText ? overflowText.split(/\s+/).filter(Boolean).length : 0,
+        overflowParagraphs: leftover,
+        spareLines: spare
+      };
+    }
+    function trimTrailing(lines) {
+      const a = lines.slice();
+      while (a.length && a[a.length - 1] === "") a.pop();
+      return a;
+    }
+  }
+  function breakIndented(text, width, st, n, indent, opts = {}) {
+    return breakVariable(text, (i) => i < n ? width - indent : width, st, opts);
+  }
+  var initialIndents = (n, indent) => Array.from({ length: n }, () => indent);
   function story(text, rects, st, { color, marker = true, markerFill = "#c8102e" } = {}) {
     const flow = flowText(text, rects, st);
     const items = flow.boxes.filter((b) => b.lines.length > 0).map((b) => ({ kind: "text", rect: b.rect, lines: b.lines, text: "", style: st, color }));
@@ -1702,15 +2124,17 @@ var Geviert = (() => {
   }
 
   // src/helpers.js
-  function folio(g, pageNumber, { placement = "second-column", lines = 2, style: st } = {}) {
+  function folio(g, pageNumber, { placement = "second-column", lines = 2, style: st, side = "right" } = {}) {
     if (!st) throw new Error("folio needs the body style (folio size = body size, MB p.44)");
     const ta = g.typeArea;
     const y = ta.y + ta.h + (lines - 1) * (g.line ?? st.lineHeight);
     const rect = { y, w: 60, h: st.lineHeight };
+    const numW = measure(String(pageNumber), st);
     if (placement === "second-column") rect.x = g.columns[Math.min(1, g.columns.length - 1)].x;
     else if (placement === "left") rect.x = ta.x;
-    else if (placement === "outer") rect.x = ta.x + ta.w - measure(String(pageNumber), st);
-    else if (placement === "center") rect.x = ta.x + ta.w / 2 - measure(String(pageNumber), st) / 2;
+    else if (placement === "outer") {
+      rect.x = side === "left" ? ta.x : ta.x + ta.w - numW;
+    } else if (placement === "center") rect.x = ta.x + ta.w / 2 - numW / 2;
     else throw new Error(`folio: unknown placement '${placement}'`);
     return { kind: "text", rect, text: String(pageNumber), style: st };
   }
@@ -1795,19 +2219,53 @@ var Geviert = (() => {
     figures = [],
     seed = "doc",
     folio: folio2 = { start: 1 },
-    maxPages = 50
+    maxPages = 50,
+    ink = null,
+    // Text may run in columns WIDER than one grid column — the book's own page
+    // sets 2 text columns across a 4-column grid (MB p.87). textSpan is how
+    // many grid columns one text column occupies.
+    textSpan = 1,
+    // Figures snap to whole text columns (default when text spans >1 grid
+    // column) so a picture never leaves a sliver of prose beside it.
+    textSnap = null,
+    // The page's relational rules, in cost units. Raise `newSize` for quieter
+    // pages, raise `sameBand` for stronger rows-of-equals, lower everything for
+    // looser, more surprising pages. This object IS the taste dial.
+    harmony = { newSize: 1.2, sameBand: 1, sharedEdge: 0.35, stacked: 0.25, adrift: 0.8 },
+    // Where the variety lives: each page seededly chooses a band to sit its
+    // pictures on, and whether to let one picture dominate. Coherence comes from
+    // `harmony`; surprise comes from here.
+    dispositions = { bands: [0, 1, 2], bandPull: 1.5, heroChance: 0.3, heroPull: 1 },
+    // 'left' (ragged, the book's own demos) or 'justify' (flush both sides, MB p.80)
+    bodyAlign = "left",
+    // A text strip shallower than this many lines is left empty, never filled.
+    // Two lines alone in a column still read as a fragment; three is the least
+    // that reads as a column of prose.
+    minSegmentLines = 3
   } = {}) {
-    if (!grid2 || !styles?.body || typeof story2 !== "string") {
-      throw new Error("composeDocument needs grid, styles.body, and a story string");
+    const paraMode = Array.isArray(story2);
+    if (!grid2 || !styles?.body || !paraMode && typeof story2 !== "string") {
+      throw new Error("composeDocument needs grid, styles.body, and a story (string or paragraph array)");
     }
-    const makeGrid = typeof grid2 === "function" ? grid2 : () => grid2;
-    const words = story2.split(/\s+/).filter(Boolean);
+    const makeGrid = typeof grid2 === "function" ? (pageNo, side) => grid2({ pageNo, side }) : () => grid2;
+    const paras = paraMode ? story2.map((p) => {
+      const q = typeof p === "string" ? { text: p } : { ...p };
+      if (q.initial) {
+        const t = q.text.trimStart();
+        q.initial = { ...q.initial, letter: t[0] };
+        q.text = t.slice(1).trimStart();
+      }
+      return q;
+    }) : null;
+    const plainStory = paraMode ? paras.map((p) => p.text).join(" ") : story2;
+    const words = plainStory.split(/\s+/).filter(Boolean);
+    let paraQueue = paras ? paras.slice() : null;
     const figs = figures.map((f3, i) => {
       let wordIdx = words.length - 1;
       if (f3.anchor) {
-        const charIdx = story2.indexOf(f3.anchor);
+        const charIdx = plainStory.indexOf(f3.anchor);
         if (charIdx < 0) throw new Error(`Figure ${f3.id ?? i}: anchor "${f3.anchor}" not found in story`);
-        wordIdx = story2.slice(0, charIdx).split(/\s+/).filter(Boolean).length;
+        wordIdx = plainStory.slice(0, charIdx).split(/\s+/).filter(Boolean).length;
       }
       return { ...f3, id: f3.id ?? `fig-${i + 1}`, wordIdx, placed: null };
     }).sort((a, b) => a.wordIdx - b.wordIdx);
@@ -1815,9 +2273,11 @@ var Geviert = (() => {
     let cursor = 0;
     let pending = [];
     let figPtr = 0;
-    while ((cursor < words.length || figPtr < figs.length || pending.length) && pages.length < maxPages) {
+    const textLeft = () => paraMode ? paraQueue.length > 0 : cursor < words.length;
+    while ((textLeft() || figPtr < figs.length || pending.length) && pages.length < maxPages) {
       const pageNo = (folio2 ? folio2.start : 1) + pages.length;
-      const g = makeGrid();
+      const side = pageNo % 2 === 1 ? "right" : "left";
+      const g = makeGrid(pageNo, side);
       const C = g.columns.length, R = g.rows.length;
       const rand = new Rand(`doc:${seed}:page:${pageNo}`);
       const occupied = /* @__PURE__ */ new Set();
@@ -1829,69 +2289,263 @@ var Geviert = (() => {
       }
       const freeRows = R - (title && pages.length === 0 ? Math.min(titleRows, R) : 0);
       const linesPerField = g.linesPerField ?? Math.floor(g.rows[0].h / g.line);
-      const wordsPerLine2 = estimateWordsPerLine(g.columns[0].w, styles.body);
-      const capacity = Math.max(1, Math.round(C * freeRows * linesPerField * wordsPerLine2));
+      const spanForEstimate = Math.max(1, Math.min(textSpan, C));
+      const textCols = Math.floor(C / spanForEstimate);
+      const wordsPerLine2 = estimateWordsPerLine(g.field(0, 0, spanForEstimate, 1).w, styles.body);
+      const capacity = Math.max(1, Math.round(textCols * freeRows * linesPerField * wordsPerLine2));
       const due = [...pending];
       pending = [];
       while (figPtr < figs.length && figs[figPtr].wordIdx < cursor + capacity) due.push(figs[figPtr++]);
-      for (const f3 of due) {
-        const w = Math.min(f3.cols ?? 1, C);
-        const h = Math.min(f3.rows ?? 1, R);
-        const anchorCol = Math.min(C - 1, Math.floor((f3.wordIdx - cursor) / capacity * C));
-        const candidates = [];
-        for (let c = 0; c + w <= C; c++) for (let r = 0; r + h <= R; r++) {
-          if (r + h === R && f3.caption) continue;
-          let free = true;
-          for (let ci = c; ci < c + w && free; ci++) for (let ri = r; ri < r + h && free; ri++) {
-            if (occupied.has(ci + ":" + ri)) free = false;
+      const plateFig = due.find((f3) => f3.fullPage);
+      if (plateFig) {
+        const rest = due.filter((f3) => f3 !== plateFig);
+        pending.push(...rest);
+        const pg = g.page;
+        const plateItems = [{ kind: "image", figure: plateFig.id, rect: { x: 0, y: 0, w: pg.w, h: pg.h }, href: plateFig.href, duotone: plateFig.duotone, fit: plateFig.fit }];
+        if (plateFig.caption) {
+          const cs = styles.caption ?? styles.body;
+          if (plateFig.captionBg) {
+            plateItems.push({
+              kind: "block",
+              fill: plateFig.captionBg,
+              rect: { x: 0, y: g.typeArea.y + g.typeArea.h, w: pg.w, h: pg.h - (g.typeArea.y + g.typeArea.h) }
+            });
           }
-          if (free) candidates.push({ c, r, d: Math.abs(c - anchorCol) });
+          plateItems.push({
+            kind: "text",
+            role: "caption",
+            figure: plateFig.id,
+            rect: { x: g.typeArea.x, y: g.typeArea.y + g.typeArea.h + cs.lineHeight, w: g.typeArea.w, h: cs.lineHeight * 3 },
+            text: plateFig.caption,
+            style: cs,
+            color: plateFig.captionColor
+          });
         }
-        if (!candidates.length) {
-          pending.push(f3);
-          continue;
-        }
-        candidates.sort((a, b) => a.d - b.d || a.r - b.r || a.c - b.c);
-        const best = candidates.filter((x) => x.d === candidates[0].d);
-        const pick = best[rand.int(0, best.length - 1)];
-        const rect = g.field(pick.c, pick.r, w, h);
-        items.push({ kind: "image", rect, href: f3.href, seed: f3.seed ?? f3.id });
-        if (f3.caption) {
-          if (captionFit(g, styles.caption ?? styles.body) >= 1) {
-            items.push(gutterCaption(g, rect, f3.caption, styles.caption ?? styles.body));
-          } else {
-            items.push({ kind: "text", rect: { x: rect.x, y: rect.y + rect.h, w: rect.w, h: g.rowGutter }, text: f3.caption, style: styles.caption ?? styles.body });
-          }
-        }
-        for (let ci = pick.c; ci < pick.c + w; ci++) for (let ri = pick.r; ri < pick.r + h; ri++) occupied.add(ci + ":" + ri);
-        f3.placed = { page: pageNo, c: pick.c, r: pick.r, w, h };
+        plateFig.placed = { page: pageNo, fullPage: true };
+        pages.push({ number: pageNo, grid: g, items: plateItems, side, plate: true });
+        continue;
       }
+      const trimTop = /* @__PURE__ */ new Map();
+      const CAP_AIR = 6;
+      const capStyle = styles.caption ?? styles.body;
+      const snap = textSnap ?? textSpan > 1;
+      const colStep = Math.max(1, Math.min(textSpan, C));
+      const candidatesFor = (f3, occ, trims) => {
+        const anchorCol = Math.min(C - 1, Math.floor((f3.wordIdx - cursor) / capacity * C));
+        const sizeList = (f3.sizes ?? [{ cols: f3.cols ?? 1, rows: f3.rows ?? 1 }]).map((s) => ({ w: Math.min(s.cols, C), h: Math.min(s.rows, R) }));
+        const out = [];
+        for (const { w, h } of sizeList) {
+          if (snap && w % colStep !== 0) continue;
+          let capLines = null, capH = 0, trim = 0;
+          if (f3.caption) {
+            capLines = breakLines(f3.caption, g.field(0, 0, w, 1).w, capStyle).slice(0, 3);
+            capH = capLines.length * capStyle.lineHeight;
+            trim = Math.ceil(Math.max(0, capH + CAP_AIR - g.rowGutter) / g.line);
+          }
+          const probe = g.field(0, 0, w, h);
+          const aspectErr = f3.aspect ? Math.abs(Math.log(probe.w / probe.h / f3.aspect)) : 0;
+          for (let c = 0; c + w <= C; c += snap ? colStep : 1) for (let r = 0; r + h <= R; r++) {
+            if (r + h === R && f3.caption) continue;
+            let free = true;
+            for (let ci = c; ci < c + w && free; ci++) {
+              for (let ri = r; ri < r + h && free; ri++) {
+                if (occ.has(ci + ":" + ri)) free = false;
+                if (ri === r && trims.has(ci + ":" + ri)) free = false;
+              }
+              if (free && trim > 0 && occ.has(ci + ":" + (r + h))) free = false;
+            }
+            if (free) out.push({ f: f3, c, r, w, h, capLines, capH, trim, aspectErr, d: Math.abs(c - anchorCol) });
+          }
+        }
+        return out;
+      };
+      const addCost = (x, placed) => {
+        const aw = x.f.aspectWeight ?? 1;
+        let cost = x.d + aw * x.aspectErr * 2 + 0.5 * balancePenalty(x, C, R);
+        const isBig = x.w * x.h >= 0.28 * C * R;
+        if (placed.length === 0) {
+          cost += dispositions.bandPull * Math.abs(x.r - bandRow) / Math.max(1, R);
+          if (heroic && !isBig) cost += dispositions.heroPull;
+          if (!heroic && isBig) cost += dispositions.heroPull;
+        }
+        if (placed.length) {
+          const sizes = new Set(placed.map((p) => p.w + "x" + p.h));
+          const sameSize = sizes.has(x.w + "x" + x.h);
+          if (!sameSize) cost += harmony.newSize;
+          let related = false;
+          for (const p of placed) {
+            if (p.r === x.r && p.h === x.h) {
+              cost -= harmony.sameBand;
+              related = true;
+            }
+            if (p.c === x.c || p.c + p.w === x.c + x.w) {
+              cost -= harmony.sharedEdge;
+              related = true;
+            }
+            if (p.r + p.h === x.r || x.r + x.h === p.r) {
+              cost -= harmony.stacked;
+              related = true;
+            }
+          }
+          if (!related) cost += harmony.adrift;
+        }
+        return cost;
+      };
+      const bandRow = rand.choice(dispositions.bands);
+      const heroic = rand.dec() < dispositions.heroChance;
+      let beam = [{ placed: [], occ: new Set(occupied), trims: new Map(trimTop), cost: 0 }];
+      const unplaceable = [];
+      for (const f3 of due) {
+        const next = [];
+        for (const state of beam) {
+          const cands = candidatesFor(f3, state.occ, state.trims);
+          if (!cands.length) {
+            next.push({ ...state, cost: state.cost + 1e3, skipped: [...state.skipped ?? [], f3] });
+            continue;
+          }
+          const scored = cands.map((x) => ({ x, c: addCost(x, state.placed) })).sort((a, b) => a.c - b.c || a.x.r - b.x.r || a.x.c - b.x.c).slice(0, 8);
+          for (const { x, c } of scored) {
+            const occ = new Set(state.occ), trims = new Map(state.trims);
+            for (let ci = x.c; ci < x.c + x.w; ci++) for (let ri = x.r; ri < x.r + x.h; ri++) occ.add(ci + ":" + ri);
+            if (x.trim > 0) for (let ci = x.c; ci < x.c + x.w; ci++) {
+              const key = ci + ":" + (x.r + x.h);
+              trims.set(key, Math.max(trims.get(key) ?? 0, x.trim));
+            }
+            next.push({ placed: [...state.placed, x], occ, trims, cost: state.cost + c, skipped: state.skipped });
+          }
+        }
+        next.sort((a, b) => a.cost - b.cost);
+        beam = next.slice(0, 24);
+      }
+      const bestCost = beam[0].cost;
+      const contenders = beam.filter((s) => s.cost <= bestCost + 0.3);
+      const chosen = contenders[rand.int(0, contenders.length - 1)];
+      for (const f3 of chosen.skipped ?? []) pending.push(f3);
+      for (const x of chosen.placed) {
+        const { f: f3, c: pc, r: pr, w, h, capLines, capH, trim } = x;
+        const fieldRect = g.field(pc, pr, w, h);
+        let rect = fieldRect;
+        if (f3.bleed) {
+          const sides = f3.bleed === true ? ["left", "right", "top", "bottom"] : [].concat(f3.bleed);
+          const ta = g.typeArea, pg = g.page;
+          const r2 = { ...rect };
+          if (sides.includes("left") && Math.abs(rect.x - ta.x) < 1) {
+            r2.w += r2.x;
+            r2.x = 0;
+          }
+          if (sides.includes("right") && Math.abs(rect.x + rect.w - (ta.x + ta.w)) < 1) r2.w = pg.w - r2.x;
+          if (sides.includes("top") && Math.abs(rect.y - ta.y) < 1) {
+            r2.h += r2.y;
+            r2.y = 0;
+          }
+          if (sides.includes("bottom") && Math.abs(rect.y + rect.h - (ta.y + ta.h)) < 1) r2.h = pg.h - r2.y;
+          if (sides.includes("outer")) {
+            if (side === "right" && Math.abs(rect.x + rect.w - (ta.x + ta.w)) < 1) r2.w = pg.w - r2.x;
+            if (side === "left" && Math.abs(rect.x - ta.x) < 1) {
+              r2.w += r2.x;
+              r2.x = 0;
+            }
+          }
+          rect = r2;
+        }
+        if (f3.quote) {
+          items.push({
+            kind: "text",
+            role: "quote",
+            figure: f3.id,
+            rect,
+            text: f3.quote,
+            style: f3.quoteStyle ?? styles.display ?? styles.body,
+            color: f3.quoteColor
+          });
+        } else {
+          items.push({ kind: "image", rect, figure: f3.id, href: f3.href, seed: f3.seed ?? f3.id, duotone: f3.duotone, fit: f3.fit });
+        }
+        if (f3.caption) {
+          const band = g.rowGutter + trim * g.line;
+          items.push({
+            kind: "text",
+            role: "caption",
+            figure: f3.id,
+            rect: { x: fieldRect.x, y: fieldRect.y + fieldRect.h + (band - capH) / 2, w: fieldRect.w, h: capH },
+            lines: capLines,
+            text: "",
+            style: capStyle,
+            color: f3.captionColor
+          });
+          if (trim > 0) for (let ci = pc; ci < pc + w; ci++) {
+            const key = ci + ":" + (pr + h);
+            trimTop.set(key, Math.max(trimTop.get(key) ?? 0, trim));
+          }
+        }
+        for (let ci = pc; ci < pc + w; ci++) for (let ri = pr; ri < pr + h; ri++) occupied.add(ci + ":" + ri);
+        f3.placed = { page: pageNo, c: pc, r: pr, w, h, aspectErr: x.aspectErr };
+      }
+      const span = Math.max(1, Math.min(textSpan, C));
       const segments = [];
-      for (let c = 0; c < C; c++) {
+      for (let c = 0; c + span <= C; c += span) {
         let runStart = null;
         for (let r = 0; r <= R; r++) {
-          const free = r < R && !occupied.has(c + ":" + r);
+          let free = r < R;
+          for (let ci = c; ci < c + span && free; ci++) if (occupied.has(ci + ":" + r)) free = false;
           if (free && runStart === null) runStart = r;
           if (!free && runStart !== null) {
-            segments.push(g.field(c, runStart, 1, r - runStart));
+            const seg = g.field(c, runStart, span, r - runStart);
+            let t = 0;
+            for (let ci = c; ci < c + span; ci++) t = Math.max(t, trimTop.get(ci + ":" + runStart) ?? 0);
+            if (t > 0) {
+              seg.y += t * g.line;
+              seg.h -= t * g.line;
+            }
+            if (Math.floor(seg.h / styles.body.lineHeight + 1e-6) >= minSegmentLines) segments.push(seg);
             runStart = null;
           }
         }
       }
-      const remaining = words.slice(cursor).join(" ");
-      if (remaining) {
-        const flow = flowText(remaining, segments, styles.body);
-        for (const b of flow.boxes) {
-          if (b.lines.length) items.push({ kind: "text", rect: b.rect, lines: b.lines, text: "", style: styles.body });
+      if (paraMode) {
+        if (paraQueue.length) {
+          const flow = flowParagraphs(paraQueue, segments, styles.body, { mode: bodyAlign === "justify" ? "justify" : "left", minLines: 2 });
+          flow.boxes.forEach((b, bi) => {
+            if (!b.lines.length) return;
+            items.push({ kind: "text", rect: b.rect, lines: b.lines, text: "", style: styles.body, align: bodyAlign, indents: b.indents });
+            for (const ini of flow.initials.filter((x) => x.box === bi)) {
+              items.push({
+                kind: "text",
+                role: "initial",
+                text: ini.letter,
+                style: ini.initial.style,
+                rect: {
+                  x: b.rect.x,
+                  y: b.rect.y + ini.line * styles.body.lineHeight + (ini.initial.offsetY ?? 0),
+                  w: ini.initial.width,
+                  h: ini.initial.lines * styles.body.lineHeight + (ini.initial.offsetY ?? 0)
+                },
+                color: ini.initial.color
+              });
+            }
+          });
+          paraQueue = flow.overflowParagraphs;
+          cursor = words.length - flow.overflowWords;
         }
-        cursor = words.length - flow.overflowWords;
+      } else {
+        const remaining = words.slice(cursor).join(" ");
+        if (remaining) {
+          const flow = flowText(remaining, segments, styles.body);
+          for (const b of flow.boxes) {
+            if (b.lines.length) items.push({ kind: "text", rect: b.rect, lines: b.lines, text: "", style: styles.body });
+          }
+          cursor = words.length - flow.overflowWords;
+        }
       }
-      if (folio2) items.push(folio(g, pageNo, { placement: folio2.placement ?? "second-column", style: styles.body }));
-      pages.push({ number: pageNo, grid: g, items });
-      if (cursor >= words.length && !pending.length && figPtr >= figs.length) break;
+      if (folio2) items.push(folio(g, pageNo, { placement: folio2.placement ?? "second-column", style: styles.body, side }));
+      if (ink) {
+        for (const it of items) if (it.kind === "text" && !it.color) it.color = ink;
+      }
+      pages.push({ number: pageNo, grid: g, items, side });
+      if (!textLeft() && !pending.length && figPtr >= figs.length) break;
     }
     const report = {
-      fits: cursor >= words.length && figs.every((f3) => f3.placed),
+      fits: !textLeft() && figs.every((f3) => f3.placed),
       leftoverWords: words.length - cursor,
       figures: figs.map((f3) => {
         if (!f3.placed) return { id: f3.id, placed: false };
@@ -1906,6 +2560,14 @@ var Geviert = (() => {
       })
     };
     return { pages, report };
+  }
+  function balancePenalty({ c, r, w, h }, C, R) {
+    const cy = (r + h / 2) / R;
+    const low = Math.max(0, cy - 0.55) * 1.6;
+    const bigness = w * h / (C * R);
+    const touchesEdge = c === 0 || c + w === C || r === 0;
+    const adrift = bigness > 0.2 && !touchesEdge ? 0.5 : 0;
+    return low + adrift;
   }
   function estimateWordsPerLine(columnWidth2, st) {
     const avgGlyph = 0.5 * st.size;
