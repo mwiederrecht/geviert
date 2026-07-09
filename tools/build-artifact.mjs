@@ -5,10 +5,12 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const lib = readFileSync('dist/geviert.min.js', 'utf8');
+const plates = readFileSync('tools/plates.json', 'utf8');   // six data-URI plates
 const out = process.argv[2] ?? 'geviert-ebook.html';
 
 const APP = String.raw`
 const G = Geviert;
+const PLATES = __PLATES__;
 await G.useBrowserFonts({ families: { book: "Georgia, 'Times New Roman', serif", sans: 'Helvetica, Arial, sans-serif' } });
 
 // The type is DERIVED from the measure, never fixed. "The width of the columns
@@ -45,28 +47,67 @@ function buildType(measure) {
 
 const PARA = [
   { text: 'I. A BOOK THAT MEASURES ITSELF', keepWithNext: true },
-  { text: 'This page was not written in HTML. It was composed a moment ago, inside your browser: a grid was built from the size of the box you are looking at, a type area was derived from its margins, the paragraphs were broken into lines by the algorithm Knuth and Plass published in 1981, and every baseline was laid down on the grid.', initial: true },
-  'Turn the phone sideways. The grid is rebuilt, the paragraphs are re-broken, the pages are re-paginated for the new shape. Nothing here is an image. Press and hold on a sentence: it is live text, and you can select it, copy it, or have it read aloud.',
+  { text: 'This page was not written in HTML. It was composed a moment ago, inside your browser: a grid was built from the size of the box you are looking at, a type area was derived from its margins, the paragraphs were broken into lines by the algorithm Knuth and Plass published in 1981, and every baseline was laid down on the grid. The pictures were placed last, into the fields the text left empty (Plate 1).', initial: true },
+  'Turn the phone sideways. The grid is rebuilt, the paragraphs are re-broken, the pictures are re-placed, and the pages are re-paginated for the new shape. Press and hold on a sentence: it is live text, and you can select it, copy it, or have it read aloud.',
   'The measurement is exact. Every width comes from the browser measuring the very font it is about to draw. The baselines are not calculated at all — they are measured, because browsers quantise font metrics, and a computed baseline lands half a pixel out on every single line.',
   { text: 'II. WHAT THE GRID BUYS', keepWithNext: true },
-  { text: 'Because a page is built of fields rather than of glue, a picture is three fields tall, never one hundred and thirty-eight points; a caption lives in the row gutter; a column of text is a run of free field rows. There is no way to express an off-grid position. That is a strange kind of freedom.', initial: true },
-  'And because the set of legal pages is finite, layout becomes a search. The rules decide which pages are permitted. Taste decides which permitted page is good. A seed chooses among the good ones — and the same seed always returns the same book.',
+  { text: 'Because a page is built of fields rather than of glue, a picture is three fields tall, never one hundred and thirty-eight points; a caption lives in the row gutter; a column of text is a run of free field rows. There is no way to express an off-grid position. That is a strange kind of freedom (Plate 2).', initial: true },
+  'And because the set of legal pages is finite, layout becomes a search. The rules decide which pages are permitted. Taste decides which permitted page is good. A seed chooses among the good ones, and the same seed always returns the same book (Plate 3).',
+  'The pictures are not poured in one at a time, each taking what it can get. The page chooses a size and a band, and the pictures agree: few graded sizes, edges aligned, one picture allowed to dominate the rest (Plate 4).',
   'Press reroll. The book rearranges itself: a different arrangement, correct in exactly the same way, drawn from a space it would take a lifetime to exhaust.',
   { text: 'III. WHY IT MATTERS', keepWithNext: true },
   { text: 'Every typesetter in the world can set a beautiful line. TeX has done it since 1981, and this page borrows its algorithm without apology. What no typesetter does is treat the grid as the primitive — so that a page cannot be expressed off it, and so that the pages obeying the rules can be counted, scored, sampled, and re-rolled.', initial: true },
-  'The Swiss designers of the nineteen-fifties wrote the rules down. Karl Gerstner said that instead of solutions for problems we should design programmes for solutions, and then he built his programmes by hand, in ink, because he had nothing else. Josef Müller-Brockmann drew his grids in red so they could be seen in the studio, and the red vanished in the press.',
-  'This page is what happens when those books are read as a specification rather than as an inspiration. Every rule it obeys cites a page. Every number it uses is derived. And when it does not know something — how wide a word will be, where a baseline will fall — it does not guess. It measures.',
+  'The Swiss designers of the nineteen-fifties wrote the rules down. Karl Gerstner said that instead of solutions for problems we should design programmes for solutions, and then he built his programmes by hand, in ink, because he had nothing else. Josef Müller-Brockmann drew his grids in red so they could be seen in the studio, and the red vanished in the press (Plate 5).',
+  'This page is what happens when those books are read as a specification rather than as an inspiration. Every rule it obeys cites a page. Every number it uses is derived. And when it does not know something — how wide a word will be, where a baseline will fall — it does not guess. It measures (Plate 6).',
   'Turn the phone. Press reroll. Show the grid: the frame is here, unstruck.',
 ];
+
+// The plates are flower paintings, and it does not matter that they are. To the
+// grid a picture is a rectangle of whole fields with a preferred proportion.
+const CAPTIONS = [
+  'Plate 1. A picture enters as a rectangle of whole fields. Nothing else about it is expressible.',
+  'Plate 2. Three fields tall, and never one hundred and thirty-eight points.',
+  'Plate 3. The same seed always returns this picture to this field.',
+  'Plate 4. Few graded sizes, and one picture permitted to dominate (MB p.11, p.70).',
+  'Plate 5. Müller-Brockmann drew the grid in red. It vanished in the press.',
+  'Plate 6. The width of a picture matches the width of a column of text (MB p.63).',
+];
+
+// Sizes are given in TEXT COLUMNS, not grid columns: a figure fills whole text
+// columns, so it never leaves a sliver of prose beside it (MB p.63). The grid
+// changes under us on every reroll, so the sizes are built per grid, and the
+// list is what the beam search chooses from — a few graded sizes (MB p.11).
+function figuresFor(cols, span, rows) {
+  const textCols = Math.max(1, Math.floor(cols / span));
+  const grades = [
+    { c: 1, r: 2 },
+    { c: 1, r: 3 },
+    { c: Math.min(2, textCols), r: 3 },
+    { c: textCols, r: Math.min(3, rows - 1) },      // full measure, now and then
+  ];
+  const GRADE = [2, 0, 3, 1, 0, 2];                 // one large, one full, the rest small
+  return PLATES.map((p, i) => {
+    const g = grades[Math.min(GRADE[i], grades.length - 1)];
+    const wide = { cols: Math.min(g.c, textCols) * span, rows: g.r };
+    const alt = { cols: Math.min(Math.max(1, g.c - 1), textCols) * span, rows: g.r };
+    const sizes = wide.cols === alt.cols ? [wide] : [wide, alt];
+    return {
+      id: 'plate-' + (i + 1),
+      anchor: '(Plate ' + (i + 1) + ')',
+      sizes,
+      aspect: p.aspect,
+      href: p.href,
+      caption: CAPTIONS[i],
+    };
+  });
+}
 
 const stage = document.getElementById('stage');
 let pages = [], cursor = 0, seed = 'reader-1';
 
-// The grid is a variable. A measure is legal if the smallest legible face can
-// still put ~6.5 words on a line — below that the eye changes lines too often
-// (MB p.57). The type then shrinks to fit the column, as it should.
-// A span is legal when the smallest face we allow can still put a few words on
-// a line — otherwise it is not a column of prose, it is a stack of hyphens.
+// The grid is a variable. A span is legal when the smallest face we allow can
+// still put a few words on a line — otherwise it is not a column of prose, it
+// is a stack of hyphens.
 const MIN_WORDS = 4;
 let spec = { columns: 1, rows: 6, gutter: 12, textSpan: 1 };
 
@@ -94,7 +135,12 @@ function randomGrid(pw) {
   // point of the button is to SEE the grid, and only a span narrower than the
   // full column count shows it. 1/s puts most of the mass on the spans that
   // give two, three, four columns of text.
-  const weights = legal.map((s) => 1 / s);
+  //
+  // A span that divides the column count leaves no spare column, and a spare
+  // column is dead ground unless something is put in it — so those spans are
+  // favoured three to one. (MB p.55 does hang the odd column out as a margin;
+  // it is just rarer than the even division.)
+  const weights = legal.map((s) => (1 / s) * (columns % s === 0 ? 3 : 1));
   let t = Math.random() * weights.reduce((a, b) => a + b, 0);
   let textSpan = legal[0];
   for (let i = 0; i < legal.length; i++) { t -= weights[i]; if (t <= 0) { textSpan = legal[i]; break; } }
@@ -129,8 +175,9 @@ function build() {
 
   const res = G.composeDocument({
     grid: makeGrid, styles: T, story, seed,
+    figures: figuresFor(cols, span, spec.rows),
     folio: { start: 1, placement: 'outer' }, ink: '#221d18',
-    bodyAlign: 'justify', textSpan: span,
+    bodyAlign: 'justify', textSpan: span, aspectWeight: 0.6,
   });
   pages = res.pages;
   const per = wide ? 2 : 1;
@@ -244,7 +291,7 @@ const HEAD = `<meta charset="utf-8">
 </style>
 <header>
   <h1><b>GEVIERT</b> · A BOOK THAT COMPOSES ITSELF</h1>
-  <div class="sub">Swiss modular grid · Knuth–Plass line breaking · live, selectable text — no images, no PDF</div>
+  <div class="sub">Swiss modular grid · Knuth–Plass line breaking · live, selectable text on the baseline grid</div>
   <div class="bar">
     <button id="prev">‹</button><span id="folio">—</span><button id="next">›</button>
     <button id="reroll">reroll seed</button>
@@ -260,7 +307,7 @@ const HEAD = `<meta charset="utf-8">
 
 const html = `${HEAD}
 <script>${lib}<\/script>
-<script type="module">${APP}<\/script>`;
+<script type="module">${APP.replace('__PLATES__', plates)}<\/script>`;
 
 writeFileSync(out, html);
 console.log(`${out} — ${(html.length / 1024).toFixed(0)} KB, self-contained`);
