@@ -1,5 +1,12 @@
+node_modules/
+
+# Generated plates and scratch HTML
 examples/out/book/plates/
 examples/out/centering/plates/
 examples/out/margin/plates/
 examples/out/**/_*.html
-node_modules/
+
+# The source books. Read cover to cover, but not ours to redistribute.
+# research/foundations.md and research/notes/ carry everything this library
+# depends on, and every rule cites its page.
+research/books/
