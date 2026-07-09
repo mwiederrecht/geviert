@@ -44,6 +44,14 @@ is an unrelated US toolbox company.
 
 **`typogrid`** — free, descriptive, forgettable. The safe boring option.
 
+## DECISION (2026-07-09): **Geviert** — her approval, same day.
+Not a name/place/brand anywhere: das Geviert, nominalized old past participle of
+*vieren* "to make four" (OHG *gifiorōt*); survives only in the crafts — typography
+(em quad + the Geviertstrich/em-dash family, which she finds delightful given the
+house em-dash ban), heraldry (quartered shield), surveying/mining ("im Geviert",
+shaft frames). Pronounced geh-FEERT [ɡəˈfiːɐt]. npm `geviert` free at decision
+time — claim when publishing.
+
 ## Notes
 - Qurtuba precedent: evocative proper noun from the tradition's own language.
   The German-term candidates follow the same logic (Swiss/German typographic canon).

@@ -1,6 +1,10 @@
-# Raster
+# Geviert
 
-**Working title.** A permissive open-source library for parameterized graphic design
+*das Geviert* — the em quad, typography's square module, from the old German verb
+*vieren*, "to make four." Pronounced geh-FEERT. Name approved 2026-07-09
+(research: `research/naming.md`).
+
+A permissive open-source library for parameterized graphic design
 on grid systems in the Swiss tradition: Karl Gerstner (*Designing Programmes*, 1964)
 and Josef Müller-Brockmann (*Grid Systems in Graphic Design / Rastersysteme für die
 visuelle Gestaltung*, 1981).

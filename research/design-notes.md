@@ -45,7 +45,7 @@ the same contract as Melissa's minted work: **seed → layout**.
 ## API sketch (feel, not commitment)
 
 ```js
-const programme = raster.programme({
+const programme = geviert.programme({
   grid: { page: [420, 594], margins: {...}, divisions: [2, 3, 4, 6], baseline: 12 },
   content: { headline: {...}, image: {...}, caption: {...}, body: {...} },
   constraints: [
