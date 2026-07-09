@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { composeDocument, presets, style, renderPage } from '../src/index.js';
+import { composeDocument, presets, style, renderPage, grid, typeSystem } from '../src/index.js';
 
 const PARA = 'The grid divides a two-dimensional plane into smaller fields. The fields correspond in depth to a specific number of lines of text, and the width of the fields is identical with the width of the columns. All illustrations, photographs and statistics have the size of one, two, three or four grid fields. ';
 const STORY =
@@ -75,4 +75,34 @@ test('composeDocument pages render', () => {
     const svg = renderPage({ grid: p.grid, items: p.items });
     assert.match(svg, /^<svg /);
   }
+});
+
+// A picture belongs near its reference, but "near" is a preference, not a law.
+// Held too hard, the anchor column pins every picture to one column across all
+// seeds — the page becomes a left-hand ladder, and wide plates (which must
+// start at column 0) can never win.
+test('the anchor column is a preference: seeds move pictures across columns', () => {
+  const T = typeSystem({ module: 24, roles: {
+    display: style(18, 6, { font: 'helvetica', weight: 'bold' }),
+    body: style(9, 3),
+    caption: style(8, 4, { font: 'helvetica' }),
+  } }).roles;
+  const makeGrid = () => grid({
+    page: { w: 420, h: 620 }, margins: { inner: 38, head: 38, outer: 42, tail: 56 },
+    columns: 4, columnGutter: 12, line: T.body.lineHeight, rows: 6, rowGutterLines: 1,
+  });
+  const story = [('word ').repeat(90) + '(Plate 1).', ('word ').repeat(90) + '(Plate 2).'];
+  const cols = new Set();
+  for (let s = 0; s < 12; s++) {
+    const figures = [
+      { id: 'a', anchor: '(Plate 1)', sizes: [{ cols: 1, rows: 2 }], caption: 'a' },
+      { id: 'b', anchor: '(Plate 2)', sizes: [{ cols: 1, rows: 2 }], caption: 'b' },
+    ];
+    const { pages } = composeDocument({ grid: makeGrid, styles: T, story, figures, seed: 'seed-' + s, folio: false });
+    const g = pages[0].grid, step = g.fields[0].w + g.columnGutter;
+    for (const it of pages[0].items) {
+      if (it.kind === 'image' && it.figure === 'a') cols.add(Math.round((it.rect.x - g.typeArea.x) / step));
+    }
+  }
+  assert.ok(cols.size >= 2, `figure 'a' sat in only one column across 12 seeds: ${[...cols]}`);
 });

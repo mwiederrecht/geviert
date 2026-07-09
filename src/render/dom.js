@@ -135,7 +135,8 @@ export function renderDOM(page, container, { scale = 1, background, showGrid = f
       const baseline = rect.y + (start + i + 1) * st.lineHeight - descent;
       const indent = item.indents?.[i] ?? 0;
       const el = doc.createElement('div');
-      const isLast = i === lines.length - 1;
+      // last line of the block, or of the paragraph inside it: set flush left
+      const isLast = i === lines.length - 1 || item.flush?.[i] === true;
 
       // Put the BASELINE where the grid says, not the box. The offset from a
       // line box's top to its baseline is measured from the browser, once per
@@ -170,8 +171,15 @@ export function renderDOM(page, container, { scale = 1, background, showGrid = f
       if (item.align === 'justify' && !isLast && line.includes(' ')) {
         const gaps = line.split(' ').length - 1;
         const extra = (rect.w - indent - measure(line, st)) / gaps;
-        el.style.wordSpacing = px(extra, scale);
-        el.style.whiteSpace = 'nowrap';
+        // Word spaces are elastic, but only so far. A line that would need
+        // spaces beyond the elastic limits is left ragged instead of being
+        // pulled apart — the same rule the SVG renderer obeys.
+        const natural = measure(' ', st);
+        const space = natural + extra;
+        if (space <= natural * 4 && space >= natural * 0.55) {
+          el.style.wordSpacing = px(extra, scale);
+          el.style.whiteSpace = 'nowrap';
+        }
       }
       block.appendChild(el);
     });

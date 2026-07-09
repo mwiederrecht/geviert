@@ -38,6 +38,15 @@ export function composeDocument({
   // pages, raise `sameBand` for stronger rows-of-equals, lower everything for
   // looser, more surprising pages. This object IS the taste dial.
   harmony = { newSize: 1.2, sameBand: 1.0, sharedEdge: 0.35, stacked: 0.25, adrift: 0.8 },
+  // How hard a picture is pulled toward the column its reference falls in.
+  // A picture belongs near its reference, but the reference is on the PAGE —
+  // the column is a weak preference, not a law. Held too high, this one number
+  // pins every picture to one column (its anchor's), and with it the picture's
+  // SIZE: a wide plate can only start in column 0, so it is always further from
+  // the anchor than the narrow one, and never wins. Whole pages collapse into
+  // a left-hand ladder. Normalised to the type area, so a grid of six columns
+  // does not pull six times as hard as a grid of one.
+  anchorPull = 0.45,
   // Where the variety lives: each page seededly chooses a band to sit its
   // pictures on, and whether to let one picture dominate. Coherence comes from
   // `harmony`; surprise comes from here.
@@ -201,7 +210,11 @@ export function composeDocument({
             }
             if (free && trim > 0 && occ.has(ci + ':' + (r + h))) free = false;
           }
-          if (free) out.push({ f, c, r, w, h, capLines, capH, trim, aspectErr, d: Math.abs(c - anchorCol) });
+          // distance measured from the picture's CENTRE, not its left edge: a
+          // four-column plate must start at column 0, and judging it by its
+          // left edge makes it look adrift when it in fact covers the anchor.
+          if (free) out.push({ f, c, r, w, h, capLines, capH, trim, aspectErr,
+            d: Math.abs((c + (w - 1) / 2) - anchorCol) / Math.max(1, C - 1) });
         }
       }
       return out;
@@ -210,7 +223,7 @@ export function composeDocument({
     // cost of adding `x` to a page that already holds `placed`
     const addCost = (x, placed) => {
       const aw = x.f.aspectWeight ?? 1;
-      let cost = x.d + aw * x.aspectErr * 2 + 0.5 * balancePenalty(x, C, R);
+      let cost = anchorPull * x.d + aw * x.aspectErr * 2 + 0.5 * balancePenalty(x, C, R);
       // this page's chosen disposition
       const isBig = x.w * x.h >= 0.28 * C * R;
       if (placed.length === 0) {
@@ -366,7 +379,7 @@ export function composeDocument({
         const flow = flowParagraphs(paraQueue, segments, styles.body, { mode: bodyAlign === 'justify' ? 'justify' : 'left', minLines: 2 });
         flow.boxes.forEach((b, bi) => {
           if (!b.lines.length) return;
-          items.push({ kind: 'text', rect: b.rect, lines: b.lines, text: '', style: styles.body, align: bodyAlign, indents: b.indents });
+          items.push({ kind: 'text', rect: b.rect, lines: b.lines, text: '', style: styles.body, align: bodyAlign, indents: b.indents, flush: b.flush });
           // The flow engine says exactly where each initial landed.
           for (const ini of flow.initials.filter((x) => x.box === bi)) {
             items.push({

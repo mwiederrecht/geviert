@@ -54,7 +54,12 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
   const lh = st.lineHeight;
 
   // Pre-break every paragraph per rect width lazily (widths may differ).
-  const boxes = rects.map((rect) => ({ rect, lines: [], indents: [], capacity: Math.max(0, Math.floor(rect.h / lh + 1e-6)) }));
+  // `flush` marks the lines that END a paragraph. A box holds many paragraphs,
+  // so "the last line of the box" is not "the last line of the paragraph", and
+  // a renderer that justifies everything but its final line will stretch every
+  // paragraph's last line — and every heading, which is a paragraph of four
+  // words — across the full measure.
+  const boxes = rects.map((rect) => ({ rect, lines: [], indents: [], flush: [], capacity: Math.max(0, Math.floor(rect.h / lh + 1e-6)) }));
   // Where dropped initials actually landed: box index, line index, letter.
   const initials = [];
 
@@ -142,6 +147,7 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
       }
       b.lines.push(...lines.slice(at, at + take));
       at += take;
+      if (at >= lines.length && take > 0) b.flush[b.lines.length - 1] = true;
       if (at < lines.length) {
         bi++;
         if (bi < boxes.length && boxes[bi].rect.w !== b.rect.w) {
@@ -171,7 +177,7 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
     return {
       // trailing blanks only — leading ones never occur, and trimming them
       // would invalidate the recorded initial line indices
-      boxes: boxes.map((b) => ({ rect: b.rect, lines: trimTrailing(b.lines), indents: b.indents })),
+      boxes: boxes.map((b) => ({ rect: b.rect, lines: trimTrailing(b.lines), indents: b.indents, flush: b.flush })),
       initials,
       overflow: overflowText || null,
       overflowWords: overflowText ? overflowText.split(/\s+/).filter(Boolean).length : 0,

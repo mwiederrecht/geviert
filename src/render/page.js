@@ -106,7 +106,8 @@ function textItem(rect, item) {
     const lineW = item.indents?.[i] != null ? rect.w - item.indents[i] : rect.w;
     // Justified setting (MB p.80: "lines can be set flush right and left").
     // The last line of a paragraph never justifies; nor does a single word.
-    const isLast = i === lines.length - 1;
+    // A block carries many paragraphs, so it must tell us where they end.
+    const isLast = i === lines.length - 1 || item.flush?.[i] === true;
     if (item.align === 'justify' && !isLast && line.includes(' ')) {
       s += justifyLine(line, lineX, baseline, lineW, st);
     } else {

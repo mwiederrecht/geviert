@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { flowText, story, style, presets, renderPage } from '../src/index.js';
+import { flowText, flowParagraphs, story, style, presets, renderPage } from '../src/index.js';
 
 const WORDS = 'the quick brown fox jumps over the lazy dog and keeps on running through the field toward the river where the light falls in long even bands across the water';
 
@@ -56,4 +56,50 @@ test('story emits renderable items and the red overflow marker', () => {
   assert.ok(Math.abs(marker.rect.x + marker.rect.w - (b.x + b.w)) < 0.01);
   const svg = renderPage({ grid: g, items: s.items });
   assert.match(svg, /<text /);
+});
+
+// "Lines can be set flush right and left" (MB p.80) — but the LAST line of a
+// paragraph is never stretched, and a box holds many paragraphs. If a block
+// only knows its own final line, every paragraph end and every heading is
+// spread across the full measure.
+test('flowParagraphs marks the line that ends each paragraph', () => {
+  const st = style(10, 2);
+  const rect = { x: 0, y: 0, w: 200, h: 40 * st.lineHeight };
+  const paras = ['A SHORT HEADING', WORDS, WORDS.slice(0, 60), 'another heading here'];
+  const { boxes } = flowParagraphs(paras, [rect], st);
+  const b = boxes[0];
+
+  const flushed = b.lines.map((_, i) => b.flush?.[i] === true);
+  assert.equal(flushed.filter(Boolean).length, paras.length,
+    'exactly one flush line per paragraph');
+
+  // the heading is one line, and it is that paragraph's last: never justified
+  const h = b.lines.indexOf('A SHORT HEADING');
+  assert.ok(h >= 0);
+  assert.equal(b.flush[h], true);
+
+  // and a line in the middle of a long paragraph is NOT flush
+  const mid = b.lines.findIndex((l, i) => i > h + 1 && !b.flush[i] && l.includes(' '));
+  assert.ok(mid > 0, 'long paragraphs have interior lines, which do justify');
+});
+
+// The SVG renderer must act on it. (It already refuses to stretch a line whose
+// spaces would exceed the elastic limit — which is why a four-word heading came
+// out unstretched even before flush marks existed. A near-full paragraph-final
+// line is inside the limits, and only the marks save it.)
+test('renderPage does not justify a paragraph-final line inside a block', () => {
+  const st = style(10, 2);
+  const rect = { x: 0, y: 0, w: 200, h: 10 * st.lineHeight };
+  const full = 'one two three four five six seven eight nine';   // ~ the full measure
+  const item = { kind: 'text', rect, lines: [full, 'a tail line'], style: st, align: 'justify' };
+  const page = { page: { w: 220, h: 200 } };
+
+  // unmarked: it is not the block's last line, so it is spread word by word
+  const without = renderPage({ ...page, items: [item] });
+  assert.ok(without.includes('>two<'), 'each word placed separately: justified');
+  assert.ok(!without.includes('>' + full + '<'));
+
+  // marked as a paragraph end: set flush left, as one run
+  const withFlush = renderPage({ ...page, items: [{ ...item, flush: [true] }] });
+  assert.ok(withFlush.includes('>' + full + '<'), 'the paragraph-final line is one unstretched run');
 });

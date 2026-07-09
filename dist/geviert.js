@@ -1664,7 +1664,7 @@ var Geviert = (() => {
       const baseline = rect.y + (startSlot + i + 1) * lh - descent;
       const lineX = item.indents?.[i] != null ? tx + item.indents[i] : tx;
       const lineW = item.indents?.[i] != null ? rect.w - item.indents[i] : rect.w;
-      const isLast = i === lines.length - 1;
+      const isLast = i === lines.length - 1 || item.flush?.[i] === true;
       if (item.align === "justify" && !isLast && line.includes(" ")) {
         s += justifyLine(line, lineX, baseline, lineW, st);
       } else {
@@ -1848,7 +1848,7 @@ var Geviert = (() => {
         const baseline = rect.y + (start + i + 1) * st.lineHeight - descent;
         const indent = item.indents?.[i] ?? 0;
         const el = doc.createElement("div");
-        const isLast = i === lines.length - 1;
+        const isLast = i === lines.length - 1 || item.flush?.[i] === true;
         const boxTop = baseline - baselineOffset(doc, cssFont2, st.lineHeight * scale) / scale;
         el.dataset.baseline = String(baseline);
         el.dataset.geviertLine = String(i);
@@ -1867,8 +1867,12 @@ var Geviert = (() => {
         if (item.align === "justify" && !isLast && line.includes(" ")) {
           const gaps = line.split(" ").length - 1;
           const extra = (rect.w - indent - measure(line, st)) / gaps;
-          el.style.wordSpacing = px(extra, scale);
-          el.style.whiteSpace = "nowrap";
+          const natural = measure(" ", st);
+          const space = natural + extra;
+          if (space <= natural * 4 && space >= natural * 0.55) {
+            el.style.wordSpacing = px(extra, scale);
+            el.style.whiteSpace = "nowrap";
+          }
         }
         block.appendChild(el);
       });
@@ -2245,7 +2249,7 @@ var Geviert = (() => {
   function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl = true, minLines = 2, mode = "left", optimal = true } = {}) {
     const paras = paragraphs.map((p) => typeof p === "string" ? { text: p } : p);
     const lh = st.lineHeight;
-    const boxes = rects.map((rect) => ({ rect, lines: [], indents: [], capacity: Math.max(0, Math.floor(rect.h / lh + 1e-6)) }));
+    const boxes = rects.map((rect) => ({ rect, lines: [], indents: [], flush: [], capacity: Math.max(0, Math.floor(rect.h / lh + 1e-6)) }));
     const initials = [];
     let bi = 0;
     let carry = null;
@@ -2309,6 +2313,7 @@ var Geviert = (() => {
         }
         b.lines.push(...lines.slice(at, at + take));
         at += take;
+        if (at >= lines.length && take > 0) b.flush[b.lines.length - 1] = true;
         if (at < lines.length) {
           bi++;
           if (bi < boxes.length && boxes[bi].rect.w !== b.rect.w) {
@@ -2331,7 +2336,7 @@ var Geviert = (() => {
       return {
         // trailing blanks only — leading ones never occur, and trimming them
         // would invalidate the recorded initial line indices
-        boxes: boxes2.map((b) => ({ rect: b.rect, lines: trimTrailing(b.lines), indents: b.indents })),
+        boxes: boxes2.map((b) => ({ rect: b.rect, lines: trimTrailing(b.lines), indents: b.indents, flush: b.flush })),
         initials,
         overflow: overflowText || null,
         overflowWords: overflowText ? overflowText.split(/\s+/).filter(Boolean).length : 0,
@@ -2469,6 +2474,15 @@ var Geviert = (() => {
     // pages, raise `sameBand` for stronger rows-of-equals, lower everything for
     // looser, more surprising pages. This object IS the taste dial.
     harmony = { newSize: 1.2, sameBand: 1, sharedEdge: 0.35, stacked: 0.25, adrift: 0.8 },
+    // How hard a picture is pulled toward the column its reference falls in.
+    // A picture belongs near its reference, but the reference is on the PAGE —
+    // the column is a weak preference, not a law. Held too high, this one number
+    // pins every picture to one column (its anchor's), and with it the picture's
+    // SIZE: a wide plate can only start in column 0, so it is always further from
+    // the anchor than the narrow one, and never wins. Whole pages collapse into
+    // a left-hand ladder. Normalised to the type area, so a grid of six columns
+    // does not pull six times as hard as a grid of one.
+    anchorPull = 0.45,
     // Where the variety lives: each page seededly chooses a band to sit its
     // pictures on, and whether to let one picture dominate. Coherence comes from
     // `harmony`; surprise comes from here.
@@ -2595,14 +2609,25 @@ var Geviert = (() => {
               }
               if (free && trim > 0 && occ.has(ci + ":" + (r + h))) free = false;
             }
-            if (free) out.push({ f: f3, c, r, w, h, capLines, capH, trim, aspectErr, d: Math.abs(c - anchorCol) });
+            if (free) out.push({
+              f: f3,
+              c,
+              r,
+              w,
+              h,
+              capLines,
+              capH,
+              trim,
+              aspectErr,
+              d: Math.abs(c + (w - 1) / 2 - anchorCol) / Math.max(1, C - 1)
+            });
           }
         }
         return out;
       };
       const addCost = (x, placed) => {
         const aw = x.f.aspectWeight ?? 1;
-        let cost = x.d + aw * x.aspectErr * 2 + 0.5 * balancePenalty(x, C, R);
+        let cost = anchorPull * x.d + aw * x.aspectErr * 2 + 0.5 * balancePenalty(x, C, R);
         const isBig = x.w * x.h >= 0.28 * C * R;
         if (placed.length === 0) {
           cost += dispositions.bandPull * Math.abs(x.r - bandRow) / Math.max(1, R);
@@ -2749,7 +2774,7 @@ var Geviert = (() => {
           const flow = flowParagraphs(paraQueue, segments, styles.body, { mode: bodyAlign === "justify" ? "justify" : "left", minLines: 2 });
           flow.boxes.forEach((b, bi) => {
             if (!b.lines.length) return;
-            items.push({ kind: "text", rect: b.rect, lines: b.lines, text: "", style: styles.body, align: bodyAlign, indents: b.indents });
+            items.push({ kind: "text", rect: b.rect, lines: b.lines, text: "", style: styles.body, align: bodyAlign, indents: b.indents, flush: b.flush });
             for (const ini of flow.initials.filter((x) => x.box === bi)) {
               items.push({
                 kind: "text",
