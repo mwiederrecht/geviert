@@ -60,7 +60,9 @@ var Geviert = (() => {
     fontFaceCSS: () => fontFaceCSS,
     fontMetrics: () => fontMetrics,
     gerstnerNumber: () => gerstnerNumber,
+    getBoxMetrics: () => getBoxMetrics,
     getHyphenator: () => getHyphenator,
+    getMeasurer: () => getMeasurer,
     grid: () => grid,
     gutterCaption: () => gutterCaption,
     inch: () => inch,
@@ -73,6 +75,7 @@ var Geviert = (() => {
     marginsFromRatio: () => marginsFromRatio,
     mbelow: () => mbelow,
     measure: () => measure,
+    measureFromTables: () => measureFromTables,
     mfield: () => mfield,
     mm: () => mm,
     mobileGrid: () => mobileGrid,
@@ -85,10 +88,13 @@ var Geviert = (() => {
     programme: () => programme,
     pt: () => pt,
     registerFont: () => registerFont,
+    renderDOM: () => renderDOM,
     renderPage: () => renderPage,
     renderSVG: () => renderSVG,
     scoreLayout: () => scoreLayout,
+    setBoxMetrics: () => setBoxMetrics,
     setHyphenator: () => setHyphenator,
+    setMeasurer: () => setMeasurer,
     sfc32: () => sfc32,
     story: () => story,
     style: () => style,
@@ -1391,6 +1397,8 @@ var Geviert = (() => {
     capHeight,
     xHeight,
     descent,
+    boxAscent,
+    boxDescent,
     dataUri,
     format = "woff2",
     weight = "normal",
@@ -1399,7 +1407,7 @@ var Geviert = (() => {
     if (!family || !widths || !capHeight || !descent) {
       throw new Error("registerFont needs family, widths, capHeight, descent");
     }
-    METRICS[name] = { widths, fallbackWidth, capHeight, xHeight: xHeight ?? 0.5, descent, family };
+    METRICS[name] = { widths, fallbackWidth, capHeight, xHeight: xHeight ?? 0.5, descent, boxAscent, boxDescent, family };
     if (dataUri) {
       FONT_FACES.push(
         `@font-face{font-family:${JSON.stringify(family.split(",")[0].trim())};src:url(${dataUri}) format("${format}");font-weight:${weight};font-style:${fontStyle};}`
@@ -1420,7 +1428,25 @@ var Geviert = (() => {
     fontMetrics(s.font);
     return s;
   }
+  var measurer = null;
+  function setMeasurer(fn) {
+    measurer = fn;
+  }
+  function getMeasurer() {
+    return measurer;
+  }
+  var boxMetrics = null;
+  function setBoxMetrics(fn) {
+    boxMetrics = fn;
+  }
+  function getBoxMetrics() {
+    return boxMetrics;
+  }
   function measure(text, st) {
+    if (measurer) return measurer(text, st);
+    return measureFromTables(text, st);
+  }
+  function measureFromTables(text, st) {
     const m = fontMetrics(st.font);
     let units = 0;
     for (const ch of text) units += m.widths[ch] ?? m.fallbackWidth;
@@ -1657,6 +1683,163 @@ var Geviert = (() => {
     }
     body += "</g>";
     return { defs, body };
+  }
+
+  // src/render/dom.js
+  var px = (v, s) => `${(v * s).toFixed(2)}px`;
+  var baselineCache = /* @__PURE__ */ new Map();
+  function baselineOffset(doc, cssFont, lineHeightPx) {
+    const key = `${cssFont}|${lineHeightPx}`;
+    if (baselineCache.has(key)) return baselineCache.get(key);
+    const probe = doc.createElement("div");
+    probe.style.cssText = `position:absolute;visibility:hidden;left:-9999px;top:0;white-space:pre;font:${cssFont};line-height:${lineHeightPx}px`;
+    probe.textContent = "Hxpq";
+    const mark = doc.createElement("span");
+    mark.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
+    probe.appendChild(mark);
+    doc.body.appendChild(probe);
+    const offset = mark.getBoundingClientRect().top - probe.getBoundingClientRect().top;
+    probe.remove();
+    baselineCache.set(key, offset);
+    return offset;
+  }
+  function renderDOM(page, container, { scale = 1, background, showGrid = false, showBaselines = false } = {}) {
+    const g = page.grid;
+    const pg = g?.page ?? page.page;
+    const doc = container.ownerDocument;
+    container.textContent = "";
+    Object.assign(container.style, {
+      position: "relative",
+      width: px(pg.w, scale),
+      height: px(pg.h, scale),
+      overflow: "hidden",
+      background: background ?? "transparent"
+    });
+    const add = (el, styles) => {
+      Object.assign(el.style, styles);
+      container.appendChild(el);
+      return el;
+    };
+    if (g && showBaselines && g.line) {
+      for (const y of g.baselines()) {
+        add(doc.createElement("div"), {
+          position: "absolute",
+          left: px(g.typeArea.x, scale),
+          top: px(y, scale),
+          width: px(g.typeArea.w, scale),
+          height: "0",
+          borderTop: "0.5px solid rgba(200,16,46,.28)"
+        });
+      }
+    }
+    if (g && showGrid) {
+      for (const f3 of g.fields) {
+        add(doc.createElement("div"), {
+          position: "absolute",
+          left: px(f3.x, scale),
+          top: px(f3.y, scale),
+          width: px(f3.w, scale),
+          height: px(f3.h, scale),
+          outline: "0.5px solid rgba(200,16,46,.45)"
+        });
+      }
+    }
+    for (const item of page.items) {
+      const rect = item.rect;
+      if (!rect) continue;
+      if (item.kind === "image") {
+        const img = doc.createElement("img");
+        img.src = item.href ?? "";
+        img.alt = item.alt ?? "";
+        add(img, {
+          position: "absolute",
+          left: px(rect.x, scale),
+          top: px(rect.y, scale),
+          width: px(rect.w, scale),
+          height: px(rect.h, scale),
+          objectFit: item.fit === "meet" ? "contain" : "cover",
+          filter: item.duotone ? "grayscale(1)" : ""
+        });
+        continue;
+      }
+      if (item.kind === "block") {
+        add(doc.createElement("div"), {
+          position: "absolute",
+          left: px(rect.x, scale),
+          top: px(rect.y, scale),
+          width: px(rect.w, scale),
+          height: px(rect.h, scale),
+          background: item.fill ?? "#999"
+        });
+        continue;
+      }
+      if (item.kind === "rule") {
+        add(doc.createElement("div"), {
+          position: "absolute",
+          left: px(rect.x, scale),
+          top: px(rect.y, scale),
+          width: px(rect.w, scale),
+          height: "0",
+          borderTop: `${(item.width ?? 1) * scale}px solid ${item.color ?? "#111"}`
+        });
+        continue;
+      }
+      if (item.kind !== "text") continue;
+      const st = item.style;
+      const m = fontMetrics(st.font);
+      const lines = item.lines ?? breakForDOM(item, rect, st);
+      const descent = m.descent * st.size;
+      const maxLines = Math.max(0, Math.floor(rect.h / st.lineHeight + 1e-6));
+      const start = item.anchor === "bottom" ? maxLines - lines.length : 0;
+      const cssFont = `${st.italic ? "italic " : ""}${st.weight === "semibold" ? 600 : st.weight} ${st.size * scale}px/${st.lineHeight * scale}px ${m.family}`;
+      const block = doc.createElement("div");
+      block.setAttribute("role", item.role ?? "paragraph");
+      Object.assign(block.style, { position: "absolute", left: "0", top: "0" });
+      lines.forEach((line, i) => {
+        if (line === "") return;
+        const baseline = rect.y + (start + i + 1) * st.lineHeight - descent;
+        const indent = item.indents?.[i] ?? 0;
+        const el = doc.createElement("div");
+        const isLast = i === lines.length - 1;
+        const boxTop = baseline - baselineOffset(doc, cssFont, st.lineHeight * scale) / scale;
+        el.dataset.baseline = String(baseline);
+        el.dataset.geviertLine = String(i);
+        Object.assign(el.style, {
+          position: "absolute",
+          left: px(rect.x + indent, scale),
+          top: px(boxTop, scale),
+          width: px(rect.w - indent, scale),
+          height: px(st.lineHeight, scale),
+          font: cssFont,
+          color: item.color ?? "#111",
+          whiteSpace: "pre",
+          margin: "0"
+        });
+        if (item.align === "justify" && !isLast && line.includes(" ")) {
+          const words = line.split(" ");
+          const ink = words.reduce((n, w) => n + measure(w, st), 0);
+          const gap = (rect.w - indent - ink) / (words.length - 1);
+          let x = 0;
+          el.style.whiteSpace = "nowrap";
+          for (const w of words) {
+            const span = doc.createElement("span");
+            span.textContent = w;
+            Object.assign(span.style, { position: "absolute", left: px(x, scale), top: "0" });
+            el.appendChild(span);
+            x += measure(w, st) + gap;
+          }
+          el.appendChild(doc.createTextNode(" "));
+        } else {
+          el.textContent = line + (isLast ? "" : " ");
+        }
+        block.appendChild(el);
+      });
+      container.appendChild(block);
+    }
+    return container;
+  }
+  function breakForDOM(item, rect, st) {
+    return breakLines(item.text ?? "", rect.w, st, { mode: item.align === "justify" ? "justify" : "left" }).slice(0, Math.floor(rect.h / st.lineHeight + 1e-6));
   }
 
   // src/box.js

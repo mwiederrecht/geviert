@@ -1,0 +1,163 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>geviert — browser-native ebook</title>
+<style>
+  :root { --paper: #efe9dc; --ink: #221d18; --rubric: #a02c1e; }
+  body { margin: 0; background: #2a2a28; color: var(--ink);
+         font: 14px/1.4 -apple-system, system-ui, sans-serif; }
+  header { color: #cfcabc; padding: 10px 16px; display: flex; gap: 14px; align-items: center; }
+  header b { color: #fff; letter-spacing: .08em; }
+  button { font: inherit; padding: 4px 10px; cursor: pointer; }
+  #stage { display: flex; gap: 18px; justify-content: center; padding: 8px 16px 24px; }
+  .page { background: var(--paper); box-shadow: 0 6px 30px rgba(0,0,0,.45); }
+  #status { color: #9c9c95; font-size: 12px; padding: 0 16px 16px; white-space: pre-wrap; }
+  /* the reader can select, search, and copy this text: it is real */
+</style>
+
+<header>
+  <b>GEVIERT</b>
+  <button id="prev">‹ prev</button>
+  <span id="folio">—</span>
+  <button id="next">next ›</button>
+  <label><input type="checkbox" id="spread" checked> spread</label>
+  <label><input type="checkbox" id="grid"> grid</label>
+  <span id="perf"></span>
+</header>
+<div id="stage"><div class="page" id="pageL"></div><div class="page" id="pageR"></div></div>
+<div id="status"></div>
+
+<script type="module">
+import {
+  grid, style, typeSystem, composeDocument, renderDOM, dropCap,
+  setHyphenator, syllablesFrom,
+} from '../../src/index.js';
+import { useBrowserFonts } from '../../src/browser.js';
+
+// ——— 1. Tell geviert the truth about the fonts the BROWSER has loaded.
+await useBrowserFonts({ families: { book: 'Georgia, serif', sans: 'Arial, Helvetica, sans-serif' } });
+
+// ——— 2. Hyphenate with TeX's patterns (loaded from the same package).
+try {
+  const hy = await import('https://esm.sh/hyphen@1.14.1/en');
+  setHyphenator(syllablesFrom((w) => (hy.hyphenateSync ?? hy.default.hyphenateSync)(w)));
+} catch { /* offline: no hyphenation, everything still works */ }
+
+const T = typeSystem({ module: 26, roles: {
+  display: style(20, 6, { font: 'sans', weight: 'bold' }),
+  body: style(11, 2, { font: 'book' }),
+  caption: style(8, 5, { font: 'sans' }),
+}}).roles;
+
+const PARA = [
+  { text: 'I. A BOOK THAT MEASURES ITSELF', keepWithNext: true },
+  { text: 'This page was not written in HTML. It was composed, a moment ago, in your browser: a grid was constructed from the size of the box you are looking at, a type area was derived from its margins, the text was broken into lines by Knuth and Plass’s algorithm, hyphenated with the patterns TeX has used since 1983, and every baseline was laid on the grid.', initial: true },
+  'Resize the window. The grid is rebuilt, the paragraph is re-broken, the pages are re-paginated, and the text lands on the new baselines. Nothing here is an image. Select a sentence: it is live text. Search the page for a word: the browser finds it. A screen reader will read it in order.',
+  'The measurement is exact, not approximate. Every width comes from the browser’s own canvas, measuring the very font it will render, which means a variable font, a fallback stack, or the reader’s preferred size all give the same guarantee: the line that was measured is the line that is drawn.',
+  { text: 'II. WHAT THE GRID BUYS', keepWithNext: true },
+  'Because the page is built of fields rather than of glue, a picture is three fields tall, never 138.4 points; a caption lives in the row gutter; a text column is a run of free field rows. There is no way to express an off-grid position, which is a strange kind of freedom.',
+  'And because the set of legal pages is finite, layout becomes search: the rules decide which pages are permitted, taste decides which permitted page is best, and a seed chooses among the best. The same seed always yields the same book.',
+  'Flip forward. The pagination you are looking at was computed after the page loaded, for the box it found.',
+];
+
+const stage = document.getElementById('stage');
+const els = { L: document.getElementById('pageL'), R: document.getElementById('pageR') };
+let pages = [], cursor = 0;
+
+function build() {
+  const t0 = performance.now();
+  const spread = document.getElementById('spread').checked;
+  els.R.style.display = spread ? '' : 'none';
+
+  // The page size comes from the VIEWPORT, not from a paper size.
+  const avail = Math.min(window.innerWidth - 60, 1200);
+  const pw = spread ? Math.floor(avail / 2) - 10 : Math.min(avail, 620);
+  const ph = Math.max(360, window.innerHeight - 190);
+
+  const makeGrid = ({ side }) => grid({
+    page: { w: pw, h: ph },
+    margins: { inner: pw * 0.09, head: ph * 0.07, outer: pw * 0.11, tail: ph * 0.10 },
+    columns: 2, columnGutter: 14, line: T.body.lineHeight, rows: 6, rowGutterLines: 1, side,
+  });
+
+  const story = PARA.map((p) => (typeof p === 'string' ? p : (
+    p.initial ? { ...p, initial: dropCap(p.text.trimStart()[0], { bodyStyle: T.body, lines: 3, color: '#a02c1e' }) } : p
+  )));
+
+  const out = composeDocument({
+    grid: makeGrid, styles: T, story, seed: 'browser-1',
+    folio: { start: 1, placement: 'outer' }, ink: '#221d18',
+    bodyAlign: 'justify', textSpan: 1,
+  });
+  pages = out.pages;
+  cursor = Math.min(cursor, Math.max(0, pages.length - (spread ? 2 : 1)));
+  draw();
+  const ms = performance.now() - t0;
+  document.getElementById('perf').textContent = `${pages.length} pages · composed in ${ms.toFixed(0)} ms`;
+  selfTest(ms);
+}
+
+function draw() {
+  const spread = document.getElementById('spread').checked;
+  const showGrid = document.getElementById('grid').checked;
+  const opts = { background: '#efe9dc', showGrid, showBaselines: showGrid };
+  if (pages[cursor]) renderDOM(pages[cursor], els.L, opts); else els.L.textContent = '';
+  if (spread) { if (pages[cursor + 1]) renderDOM(pages[cursor + 1], els.R, opts); else els.R.textContent = ''; }
+  document.getElementById('folio').textContent =
+    spread ? `${cursor + 1}–${Math.min(cursor + 2, pages.length)} / ${pages.length}` : `${cursor + 1} / ${pages.length}`;
+}
+
+// Prove the claim: ask the BROWSER where it actually put each baseline, and
+// compare with where the grid said it should be. The renderer tags each line
+// with data-baseline (page units); the browser tells us the box it drew and,
+// via canvas, the true ascent of that exact font at that exact size.
+// A zero-height inline-block aligned to the baseline has its top exactly ON the
+// baseline. That is the only way to ask the browser where it really put it —
+// no font metrics, no arithmetic, no assumptions.
+function measuredBaseline(el, originTop) {
+  const probe = document.createElement('span');
+  probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+  el.appendChild(probe);
+  const y = probe.getBoundingClientRect().top - originTop;
+  probe.remove();
+  return y;
+}
+function selfTest(ms) {
+  const page = pages[cursor];
+  if (!page) return;
+  const box = els.L.getBoundingClientRect();
+  const lines = [...els.L.querySelectorAll('[data-baseline]')];
+  let worst = 0, checked = 0;
+
+  let worstInfo = '';
+  const byDev = [];
+  for (const el of lines) {
+    const want = parseFloat(el.dataset.baseline);
+    const got = measuredBaseline(el, box.top);
+    const dev = Math.abs(got - want);
+    byDev.push(dev);
+    if (dev > worst) {
+      worst = dev;
+      const cs = getComputedStyle(el);
+      worstInfo = `${cs.fontSize}/${cs.lineHeight} ${cs.fontFamily.split(',')[0]} “${el.textContent.trim().slice(0, 18)}”`;
+    }
+    checked++;
+  }
+  const median = byDev.sort((a, b) => a - b)[Math.floor(byDev.length / 2)] ?? 0;
+
+  const ok = worst < 0.25;
+  document.getElementById('status').textContent =
+    `self-test: ${checked} live lines · median deviation ${median.toFixed(3)} px · worst ${worst.toFixed(3)} px ` +
+    `${ok ? '✓ on the grid' : '✗ OFF THE GRID'}\n` +
+    `worst offender: ${worstInfo}\n` +
+    `${pages.length} pages composed in ${ms.toFixed(1)} ms · real text — select it, or search for "Knuth"`;
+  window.__geviert = { pages: pages.length, worst, median, checked, ms, ok, worstInfo };
+}
+
+document.getElementById('next').onclick = () => { const s = document.getElementById('spread').checked ? 2 : 1; if (cursor + s < pages.length) { cursor += s; draw(); } };
+document.getElementById('prev').onclick = () => { const s = document.getElementById('spread').checked ? 2 : 1; if (cursor - s >= 0) { cursor -= s; draw(); } };
+document.getElementById('spread').onchange = build;
+document.getElementById('grid').onchange = draw;
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(build, 120); });
+
+build();
+</script>

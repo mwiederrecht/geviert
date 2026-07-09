@@ -98,8 +98,6 @@ npm test             # 41 canon tests — assertions cite book pages
 npm run examples     # examples/out/: grids, KG p.61 figure, contact sheet,
                      # plate reproductions, 6 typeset editions, mobile poster
 npm run build        # dist/geviert.js (+ .min) browser bundle
-npm run playground   # http://localhost:4470/playground/ — templates, seed
-                     # scrubbing, lock-and-reroll, overlays, SVG download
 node tools/svg-to-pdf.mjs in.svg out.pdf   # print-ready PDF at true size
 ```
 

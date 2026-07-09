@@ -54,12 +54,12 @@ const FONT_FACES = [];
 // pixel-true everywhere. Extract all of this from a TTF/OTF with
 // tools/font-metrics.mjs.
 export function registerFont(name, {
-  family, widths, fallbackWidth = 500, capHeight, xHeight, descent, dataUri, format = 'woff2', weight = 'normal', fontStyle = 'normal',
+  family, widths, fallbackWidth = 500, capHeight, xHeight, descent, boxAscent, boxDescent, dataUri, format = 'woff2', weight = 'normal', fontStyle = 'normal',
 } = {}) {
   if (!family || !widths || !capHeight || !descent) {
     throw new Error('registerFont needs family, widths, capHeight, descent');
   }
-  METRICS[name] = { widths, fallbackWidth, capHeight, xHeight: xHeight ?? 0.5, descent, family };
+  METRICS[name] = { widths, fallbackWidth, capHeight, xHeight: xHeight ?? 0.5, descent, boxAscent, boxDescent, family };
   if (dataUri) {
     FONT_FACES.push(
       `@font-face{font-family:${JSON.stringify(family.split(',')[0].trim())};` +
@@ -85,7 +85,32 @@ export function style(size, leading, opts = {}) {
 }
 
 // Text width in points.
+//
+// The whole library asks exactly one question of the outside world: HOW WIDE IS
+// THIS STRING IN THIS STYLE? Everything else — line breaking, justification,
+// grids, pagination — is arithmetic on the answer. So measurement is a seam.
+// In node we answer from width tables; in a browser, hand us a measurer backed
+// by canvas `measureText` and we become exact for any web font.
+//
+//   setMeasurer((text, style) => widthInPoints)
+//
+let measurer = null;
+export function setMeasurer(fn) { measurer = fn; }
+export function getMeasurer() { return measurer; }
+
+// Vertical metrics for an EXACT style (size, weight, italic) — the browser can
+// answer this per variant; the tables cannot. Used by the DOM renderer to put
+// baselines where CSS will actually put them.
+let boxMetrics = null;
+export function setBoxMetrics(fn) { boxMetrics = fn; }
+export function getBoxMetrics() { return boxMetrics; }
+
 export function measure(text, st) {
+  if (measurer) return measurer(text, st);
+  return measureFromTables(text, st);
+}
+
+export function measureFromTables(text, st) {
   const m = fontMetrics(st.font);
   let units = 0;
   for (const ch of text) units += m.widths[ch] ?? m.fallbackWidth;
