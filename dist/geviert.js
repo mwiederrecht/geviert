@@ -83,6 +83,7 @@ var Geviert = (() => {
     mobileWidths: () => mobileWidths,
     morphologicalBox: () => morphologicalBox,
     mwhitespace: () => mwhitespace,
+    pageFromElement: () => pageFromElement,
     paper: () => paper,
     presets: () => presets,
     programme: () => programme,
@@ -104,6 +105,7 @@ var Geviert = (() => {
     toMM: () => toMM,
     typeArea: () => typeArea,
     typeSystem: () => typeSystem,
+    useBrowserFonts: () => useBrowserFonts,
     whitespace: () => whitespace,
     wordsPerLine: () => wordsPerLine,
     xmur3: () => xmur3
@@ -830,8 +832,12 @@ var Geviert = (() => {
       return out;
     }
     const overlaps = (a, b) => a.c < b.c + b.cSpan && b.c < a.c + a.cSpan && a.r < b.r + b.rSpan && b.r < a.r + a.rSpan;
-    function* enumerate(locks = {}) {
-      const cand = names.map((n) => locks[n] ? [locks[n]] : candidatesFor(n));
+    function* enumerate(locks = {}, rand = null) {
+      const cand = names.map((n) => {
+        if (locks[n]) return [locks[n]];
+        const c = candidatesFor(n);
+        return rand ? rand.shuffle(c) : c;
+      });
       const placed = {};
       function* place(i) {
         if (i === names.length) {
@@ -882,16 +888,38 @@ var Geviert = (() => {
         for (const _ of enumerate(locks)) if (++n >= limit) break;
         return n;
       },
-      // Seed → one layout. Enumerates a pool, scores it, and lets the seed pick
-      // from the top `elite` fraction — sampling the good region, not merely the
-      // legal one. Deterministic: same seed, same layout.
-      layout(seed, { pool = 2e4, elite = 0.2, locks = {} } = {}) {
-        const sols = this.solutions({ limit: pool, locks });
+      // A DIVERSE sample of the space, by randomised restarts: each restart
+      // shuffles every item's candidate list with its own seed and takes the
+      // first solution it finds. Unlike a truncated enumeration, each sample is
+      // drawn from a different region — the space is explored, not skimmed.
+      // Samples may repeat; that is what sampling means.
+      sample(seed, n = 400, { locks = {} } = {}) {
+        const out = [];
+        for (let k = 0; k < n; k++) {
+          const rand = new Rand(`sample:${seed}:${k}`);
+          for (const a of enumerate(locks, rand)) {
+            out.push(toLayout(a, { index: k }));
+            break;
+          }
+        }
+        return out;
+      },
+      // Seed → one layout. Deterministic: same seed, same layout.
+      //
+      // If the whole space is small, we enumerate it and choose from the best
+      // `elite` fraction. If it is large, enumerating a prefix would confine us
+      // to one corner of it (see enumerate), so instead we draw `samples`
+      // independent randomised solutions from across the space, score those, and
+      // choose from their elite. Either way the seed picks; only the pool it
+      // picks from differs, and the large-space pool is a real sample.
+      layout(seed, { pool = 2e4, elite = 0.2, locks = {}, samples = 500 } = {}) {
+        const small = this.count({ limit: pool + 1, locks }) <= pool;
+        const sols = small ? this.solutions({ limit: pool, locks }) : this.sample(seed, samples, { locks });
         if (sols.length === 0) throw new Error("Programme has no valid layouts under these constraints");
         const ranked = sols.slice().sort((a, b) => b.score - a.score || a.index - b.index);
         const take = Math.max(1, Math.floor(ranked.length * elite));
         const pick = ranked[new Rand("layout:" + seed).int(0, take - 1)];
-        return { ...pick, seed };
+        return { ...pick, seed, sampled: !small };
       },
       // Keep some placements from a previous layout, re-solve the rest.
       reroll(seed, { lock = [], from, ...opts } = {}) {
@@ -1519,13 +1547,13 @@ var Geviert = (() => {
     const avgWord = measure("n".repeat(Math.round(averageWordChars)), st) + measure(" ", st);
     return width / avgWord;
   }
-  function dropCap(letter, { bodyStyle, lines = 3, font, weight = "bold", italic = false, color, sidebearing } = {}) {
+  function dropCap(letter, { bodyStyle, lines = 3, font, weight = "bold", italic = false, color, sidebearing, snap = false } = {}) {
     if (!bodyStyle) throw new Error("dropCap needs the bodyStyle it must register with");
     const f3 = font ?? bodyStyle.font;
     const m = fontMetrics(f3);
     const bodyCap = fontMetrics(bodyStyle.font).capHeight * bodyStyle.size;
     const target = (lines - 1) * bodyStyle.lineHeight + bodyCap;
-    const size = target / m.capHeight;
+    const size = snap ? Math.round(target / m.capHeight) : target / m.capHeight;
     const st = style(size, lines * bodyStyle.lineHeight - size, { font: f3, weight, italic });
     const ink = measure(letter, st);
     const side = sidebearing ?? measure(" ", bodyStyle);
@@ -1688,11 +1716,11 @@ var Geviert = (() => {
   // src/render/dom.js
   var px = (v, s) => `${(v * s).toFixed(2)}px`;
   var baselineCache = /* @__PURE__ */ new Map();
-  function baselineOffset(doc, cssFont, lineHeightPx) {
-    const key = `${cssFont}|${lineHeightPx}`;
+  function baselineOffset(doc, cssFont2, lineHeightPx) {
+    const key = `${cssFont2}|${lineHeightPx}`;
     if (baselineCache.has(key)) return baselineCache.get(key);
     const probe = doc.createElement("div");
-    probe.style.cssText = `position:absolute;visibility:hidden;left:-9999px;top:0;white-space:pre;font:${cssFont};line-height:${lineHeightPx}px`;
+    probe.style.cssText = `position:absolute;visibility:hidden;left:-9999px;top:0;white-space:pre;font:${cssFont2};line-height:${lineHeightPx}px`;
     probe.textContent = "Hxpq";
     const mark = doc.createElement("span");
     mark.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
@@ -1791,7 +1819,7 @@ var Geviert = (() => {
       const descent = m.descent * st.size;
       const maxLines = Math.max(0, Math.floor(rect.h / st.lineHeight + 1e-6));
       const start = item.anchor === "bottom" ? maxLines - lines.length : 0;
-      const cssFont = `${st.italic ? "italic " : ""}${st.weight === "semibold" ? 600 : st.weight} ${st.size * scale}px/${st.lineHeight * scale}px ${m.family}`;
+      const cssFont2 = `${st.italic ? "italic " : ""}${st.weight === "semibold" ? 600 : st.weight} ${st.size * scale}px/${st.lineHeight * scale}px ${m.family}`;
       const block = doc.createElement("div");
       block.setAttribute("role", item.role ?? "paragraph");
       Object.assign(block.style, { position: "absolute", left: "0", top: "0" });
@@ -1801,7 +1829,7 @@ var Geviert = (() => {
         const indent = item.indents?.[i] ?? 0;
         const el = doc.createElement("div");
         const isLast = i === lines.length - 1;
-        const boxTop = baseline - baselineOffset(doc, cssFont, st.lineHeight * scale) / scale;
+        const boxTop = baseline - baselineOffset(doc, cssFont2, st.lineHeight * scale) / scale;
         el.dataset.baseline = String(baseline);
         el.dataset.geviertLine = String(i);
         Object.assign(el.style, {
@@ -1810,27 +1838,17 @@ var Geviert = (() => {
           top: px(boxTop, scale),
           width: px(rect.w - indent, scale),
           height: px(st.lineHeight, scale),
-          font: cssFont,
+          font: cssFont2,
           color: item.color ?? "#111",
           whiteSpace: "pre",
           margin: "0"
         });
+        el.textContent = line + (isLast ? "" : " ");
         if (item.align === "justify" && !isLast && line.includes(" ")) {
-          const words = line.split(" ");
-          const ink = words.reduce((n, w) => n + measure(w, st), 0);
-          const gap = (rect.w - indent - ink) / (words.length - 1);
-          let x = 0;
+          const gaps = line.split(" ").length - 1;
+          const extra = (rect.w - indent - measure(line, st)) / gaps;
+          el.style.wordSpacing = px(extra, scale);
           el.style.whiteSpace = "nowrap";
-          for (const w of words) {
-            const span = doc.createElement("span");
-            span.textContent = w;
-            Object.assign(span.style, { position: "absolute", left: px(x, scale), top: "0" });
-            el.appendChild(span);
-            x += measure(w, st) + gap;
-          }
-          el.appendChild(doc.createTextNode(" "));
-        } else {
-          el.textContent = line + (isLast ? "" : " ");
         }
         block.appendChild(el);
       });
@@ -2100,8 +2118,12 @@ var Geviert = (() => {
       }
       return out;
     }
-    function* enumerate(locks = {}) {
-      const cand = names.map((nm) => locks[nm] ? [locks[nm]] : candidatesFor(nm));
+    function* enumerate(locks = {}, rand = null) {
+      const cand = names.map((nm) => {
+        if (locks[nm]) return [locks[nm]];
+        const list = candidatesFor(nm);
+        return rand ? rand.shuffle(list) : list;
+      });
       const placed = {};
       function* place(i) {
         if (i === names.length) {
@@ -2144,8 +2166,20 @@ var Geviert = (() => {
         for (const _ of enumerate(locks)) if (++n >= limit) break;
         return n;
       },
-      layout(seed, { pool = 2e4, elite = 0.2, locks = {} } = {}) {
-        const sols = this.solutions({ limit: pool, locks });
+      sample(seed, n = 400, { locks = {} } = {}) {
+        const out = [];
+        for (let k = 0; k < n; k++) {
+          const rand = new Rand(`sample:${seed}:${k}`);
+          for (const a of enumerate(locks, rand)) {
+            out.push(toLayout(a, { index: k }));
+            break;
+          }
+        }
+        return out;
+      },
+      layout(seed, { pool = 2e4, elite = 0.2, locks = {}, samples = 500 } = {}) {
+        const small = this.count({ limit: pool + 1, locks }) <= pool;
+        const sols = small ? this.solutions({ limit: pool, locks }) : this.sample(seed, samples, { locks });
         if (!sols.length) throw new Error("No valid layouts under these constraints \u2014 loosen spans, bands, or whitespace");
         const ranked = sols.slice().sort((a, b) => b.score - a.score || a.index - b.index);
         const take = Math.max(1, Math.floor(ranked.length * elite));
@@ -2424,7 +2458,11 @@ var Geviert = (() => {
     // A text strip shallower than this many lines is left empty, never filled.
     // Two lines alone in a column still read as a fragment; three is the least
     // that reads as a column of prose.
-    minSegmentLines = 3
+    minSegmentLines = 3,
+    // Softmax temperature for the page composer's search. 0 = strict top-k, which
+    // is a tunnel: the same corner of the space wins for every seed. Higher lets
+    // a seed reach further out, at some cost in average page quality.
+    explore = 0.35
   } = {}) {
     const paraMode = Array.isArray(story2);
     if (!grid2 || !styles?.body || !paraMode && typeof story2 !== "string") {
@@ -2586,7 +2624,8 @@ var Geviert = (() => {
             next.push({ ...state, cost: state.cost + 1e3, skipped: [...state.skipped ?? [], f3] });
             continue;
           }
-          const scored = cands.map((x) => ({ x, c: addCost(x, state.placed) })).sort((a, b) => a.c - b.c || a.x.r - b.x.r || a.x.c - b.x.c).slice(0, 8);
+          const all = cands.map((x) => ({ x, c: addCost(x, state.placed) })).sort((a, b) => a.c - b.c || a.x.r - b.x.r || a.x.c - b.x.c);
+          const scored = explore > 0 ? softmaxSample(all, 8, explore, rand) : all.slice(0, 8);
           for (const { x, c } of scored) {
             const occ = new Set(state.occ), trims = new Map(state.trims);
             for (let ci = x.c; ci < x.c + x.w; ci++) for (let ri = x.r; ri < x.r + x.h; ri++) occ.add(ci + ":" + ri);
@@ -2743,6 +2782,22 @@ var Geviert = (() => {
       })
     };
     return { pages, report };
+  }
+  function softmaxSample(sorted, k, temperature, rand) {
+    const pool = sorted.slice(0, Math.min(sorted.length, 40));
+    const best = pool[0]?.c ?? 0;
+    const weights = pool.map((s) => Math.exp(-(s.c - best) / Math.max(1e-6, temperature)));
+    const out = [];
+    for (let n = 0; n < k && pool.length; n++) {
+      let total = weights.reduce((a, b) => a + b, 0);
+      if (!(total > 0)) break;
+      let t = rand.dec() * total, i = 0;
+      while (i < pool.length - 1 && (t -= weights[i]) > 0) i++;
+      out.push(pool[i]);
+      pool.splice(i, 1);
+      weights.splice(i, 1);
+    }
+    return out;
   }
   function balancePenalty({ c, r, w, h }, C, R) {
     const cy = (r + h / 2) / R;
@@ -2956,8 +3011,12 @@ var Geviert = (() => {
       }
       return out;
     }
-    function* enumerate(locks = {}) {
-      const cand = names.map((nm) => locks[nm] ? [locks[nm]] : candidatesFor(nm));
+    function* enumerate(locks = {}, rand = null) {
+      const cand = names.map((nm) => {
+        if (locks[nm]) return [locks[nm]];
+        const list = candidatesFor(nm);
+        return rand ? rand.shuffle(list) : list;
+      });
       const placed = {};
       function* place(i) {
         if (i === names.length) {
@@ -3001,8 +3060,20 @@ var Geviert = (() => {
         for (const _ of enumerate(locks)) if (++n >= limit) break;
         return n;
       },
-      layout(seed, { pool = 2e4, elite = 0.2, locks = {} } = {}) {
-        const sols = this.solutions({ limit: pool, locks });
+      sample(seed, n = 400, { locks = {} } = {}) {
+        const out = [];
+        for (let k = 0; k < n; k++) {
+          const rand = new Rand(`sample:${seed}:${k}`);
+          for (const a of enumerate(locks, rand)) {
+            out.push(toLayout(a, { index: k }));
+            break;
+          }
+        }
+        return out;
+      },
+      layout(seed, { pool = 2e4, elite = 0.2, locks = {}, samples = 500 } = {}) {
+        const small = this.count({ limit: pool + 1, locks }) <= pool;
+        const sols = small ? this.solutions({ limit: pool, locks }) : this.sample(seed, samples, { locks });
         if (!sols.length) throw new Error("Mobile programme has no valid layouts under these constraints");
         const ranked = sols.slice().sort((a, b) => b.score - a.score || a.index - b.index);
         const take = Math.max(1, Math.floor(ranked.length * elite));
@@ -3017,6 +3088,68 @@ var Geviert = (() => {
         return this.layout(seed, { ...opts, locks });
       }
     };
+  }
+
+  // src/browser.js
+  var ctxFor = /* @__PURE__ */ (() => {
+    let ctx = null;
+    return () => ctx ??= document.createElement("canvas").getContext("2d");
+  })();
+  var cssFont = (st, family) => `${st.italic ? "italic " : ""}${st.weight === "semibold" ? 600 : st.weight} ${st.size}px ${family}`;
+  async function useBrowserFonts({ families = {}, scale = 1 } = {}) {
+    if (typeof document === "undefined") throw new Error("useBrowserFonts needs a document");
+    if (document.fonts?.ready) await document.fonts.ready;
+    const boxCache = /* @__PURE__ */ new Map();
+    setBoxMetrics((st) => {
+      const family = families[st.font] ?? fontMetrics(st.font).family;
+      const key = cssFont(st, family);
+      if (!boxCache.has(key)) {
+        const ctx = ctxFor();
+        ctx.font = key;
+        const m = ctx.measureText("Hxpq");
+        boxCache.set(key, { ascent: m.fontBoundingBoxAscent, descent: m.fontBoundingBoxDescent });
+      }
+      return boxCache.get(key);
+    });
+    const cache = /* @__PURE__ */ new Map();
+    setMeasurer((text, st) => {
+      const family = families[st.font] ?? fontMetrics(st.font).family;
+      const key = cssFont(st, family);
+      const ctx = ctxFor();
+      if (ctx.font !== key) ctx.font = key;
+      const w = ctx.measureText(text).width;
+      return w / scale;
+    });
+    for (const [name, family] of Object.entries(families)) {
+      const ctx = ctxFor();
+      ctx.font = `100px ${family}`;
+      const m = ctx.measureText("Hxpq");
+      const capHeight = (ctx.measureText("H").actualBoundingBoxAscent ?? 71) / 100;
+      const xHeight = (ctx.measureText("x").actualBoundingBoxAscent ?? 52) / 100;
+      const descent = (m.actualBoundingBoxDescent ?? 21) / 100;
+      const boxAscent = (m.fontBoundingBoxAscent ?? 90) / 100;
+      const boxDescent = (m.fontBoundingBoxDescent ?? 22) / 100;
+      ctx.font = `1000px ${family}`;
+      const widths = {};
+      for (let c = 32; c < 127; c++) {
+        const ch = String.fromCharCode(c);
+        widths[ch] = ctx.measureText(ch).width;
+      }
+      registerFont(name, {
+        family,
+        widths,
+        fallbackWidth: widths.n ?? 500,
+        capHeight,
+        xHeight,
+        descent,
+        boxAscent,
+        boxDescent
+      });
+    }
+  }
+  function pageFromElement(el, { scale = 1 } = {}) {
+    const r = el.getBoundingClientRect();
+    return { w: r.width / scale, h: r.height / scale };
   }
   return __toCommonJS(index_exports);
 })();

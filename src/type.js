@@ -211,13 +211,17 @@ export function wordsPerLine(width, st, averageWordChars = 5.5) {
 //   2. the well beside it is the letter's own ink width plus ONE sidebearing —
 //      a word space by default — and nothing more.
 // Returns { letter, style, width, lines, offsetY } for composeDocument.
-export function dropCap(letter, { bodyStyle, lines = 3, font, weight = 'bold', italic = false, color, sidebearing } = {}) {
+//  rounds the derived size to a whole unit. Browsers quantise fractional
+// font sizes somewhere in the layout pipeline, so a 47.26px initial does not
+// land where its metrics promise. Snapping costs a fraction of a point of cap
+// height and buys exactness. Recommended whenever the renderer is a browser.
+export function dropCap(letter, { bodyStyle, lines = 3, font, weight = 'bold', italic = false, color, sidebearing, snap = false } = {}) {
   if (!bodyStyle) throw new Error('dropCap needs the bodyStyle it must register with');
   const f = font ?? bodyStyle.font;
   const m = fontMetrics(f);
   const bodyCap = fontMetrics(bodyStyle.font).capHeight * bodyStyle.size;
   const target = (lines - 1) * bodyStyle.lineHeight + bodyCap;
-  const size = target / m.capHeight;
+  const size = snap ? Math.round(target / m.capHeight) : target / m.capHeight;
   const st = style(size, lines * bodyStyle.lineHeight - size, { font: f, weight, italic });
   const ink = measure(letter, st);
   const side = sidebearing ?? measure(' ', bodyStyle);

@@ -158,25 +158,20 @@ export function renderDOM(page, container, { scale = 1, background, showGrid = f
         whiteSpace: 'pre',
         margin: '0',
       });
-      // Justified lines: we already know each word's position, so we place the
-      // words rather than trusting the browser's own (greedy) justification.
+      // Justified lines. We know the line's words and its exact measure, so we
+      // hand the browser the one number it needs — the extra space per gap —
+      // and let it lay the words out IN FLOW.
+      //
+      // (The obvious alternative, positioning each word absolutely, takes the
+      // text out of flow: the line box then contains nothing, its baseline is
+      // not the text's baseline, and every justified line lands ~10px off the
+      // grid. It also wrecks selection and copy-paste.)
+      el.textContent = line + (isLast ? '' : ' ');
       if (item.align === 'justify' && !isLast && line.includes(' ')) {
-        const words = line.split(' ');
-        const ink = words.reduce((n, w) => n + measure(w, st), 0);
-        const gap = (rect.w - indent - ink) / (words.length - 1);
-        let x = 0;
+        const gaps = line.split(' ').length - 1;
+        const extra = (rect.w - indent - measure(line, st)) / gaps;
+        el.style.wordSpacing = px(extra, scale);
         el.style.whiteSpace = 'nowrap';
-        for (const w of words) {
-          const span = doc.createElement('span');
-          span.textContent = w;
-          Object.assign(span.style, { position: 'absolute', left: px(x, scale), top: '0' });
-          el.appendChild(span);
-          x += measure(w, st) + gap;
-        }
-        // a trailing space keeps copy-paste sane
-        el.appendChild(doc.createTextNode(' '));
-      } else {
-        el.textContent = line + (isLast ? '' : ' ');
       }
       block.appendChild(el);
     });

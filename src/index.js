@@ -23,3 +23,4 @@ export { flowText, flowParagraphs, breakIndented, initialIndents, story } from '
 export { composeDocument } from './document.js';
 export { folio, captionBelow, subtitleSlot, captionFit, gutterCaption, figure } from './helpers.js';
 export { mobileProgramme, mfield, malign, mbelow, mabove, mwhitespace } from './mobileProgramme.js';
+export { useBrowserFonts, pageFromElement } from './browser.js';
