@@ -7,6 +7,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const lib = readFileSync('dist/geviert.min.js', 'utf8');
 const plates = readFileSync('tools/plates.json', 'utf8');   // six data-URI plates
 const out = process.argv[2] ?? 'geviert-ebook.html';
+// `embed` drops the masthead: the showcase site supplies its own, and two
+// titles stacked on one screen is one title too many.
+const embed = process.argv.includes('--embed');
 
 const APP = String.raw`
 const G = Geviert;
@@ -266,7 +269,7 @@ const HEAD = `<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Geviert — a book that composes itself</title>
 <style>
-  body { margin: 0; background: #23231f; color: #d8d4c8;
+  body { margin: 0; background: ${embed ? 'transparent' : '#23231f'}; color: #d8d4c8;
          font: 14px/1.5 -apple-system, system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
   header { padding: 14px 16px 6px; }
   h1 { font-size: 14px; letter-spacing: .12em; margin: 0 0 3px; color: #fff; font-weight: 700; }
@@ -287,11 +290,11 @@ const HEAD = `<meta charset="utf-8">
   .page { background: #efe9dc; box-shadow: 0 8px 34px rgba(0,0,0,.5); border-radius: 2px;
           -webkit-user-select: text; user-select: text; }
   #test { font-size: 11px; color: #7d7a72; padding: 0 16px 26px; }
-  @media (prefers-color-scheme: light) { body { background: #1e1e1b; } }
+  ${embed ? '' : '@media (prefers-color-scheme: light) { body { background: #1e1e1b; } }'}
 </style>
 <header>
-  <h1><b>GEVIERT</b> · A BOOK THAT COMPOSES ITSELF</h1>
-  <div class="sub">Swiss modular grid · Knuth–Plass line breaking · live, selectable text on the baseline grid</div>
+  ${embed ? '' : `<h1><b>GEVIERT</b> · A BOOK THAT COMPOSES ITSELF</h1>
+  <div class="sub">Swiss modular grid · Knuth–Plass line breaking · live, selectable text on the baseline grid</div>`}
   <div class="bar">
     <button id="prev">‹</button><span id="folio">—</span><button id="next">›</button>
     <button id="reroll">reroll seed</button>

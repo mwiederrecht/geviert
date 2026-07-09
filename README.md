@@ -1,5 +1,16 @@
 # Geviert
 
+**A page is a constraint, not a canvas.**
+
+[![a page composed by geviert](docs/hero.jpg)](https://geviert.melissawiederrecht.com)
+
+## See it compose itself
+
+**[geviert.melissawiederrecht.com](https://geviert.melissawiederrecht.com)** — a
+real book, composed in your browser as the page loads. Reroll the seed, roll a
+new grid, show the grid. The text is live: select it, copy it, search it. Every
+baseline is measured, not computed, and lands within 0.013 px of the lattice.
+
 *das Geviert* — the em quad, typography's square module, from the old German verb
 *vieren*, "to make four." Pronounced geh-FEERT.
 

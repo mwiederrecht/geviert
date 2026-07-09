@@ -17,7 +17,10 @@
   "scripts": {
     "test": "node --test \"test/**/*.test.js\"",
     "examples": "node examples/make.mjs && node examples/pages.mjs",
-    "build": "esbuild src/index.js --bundle --format=iife --global-name=Geviert --outfile=dist/geviert.js && esbuild src/index.js --bundle --format=iife --global-name=Geviert --minify --outfile=dist/geviert.min.js"
+    "build": "esbuild src/index.js --bundle --format=iife --global-name=Geviert --outfile=dist/geviert.js && esbuild src/index.js --bundle --format=iife --global-name=Geviert --minify --outfile=dist/geviert.min.js",
+    "site": "node tools/deploy-site.mjs --build-only",
+    "deploy": "node tools/deploy-site.mjs",
+    "previews": "node tools/site-previews.mjs"
   },
   "keywords": [
     "grid",
@@ -45,5 +48,10 @@
     "hyphen": {
       "optional": true
     }
+  },
+  "homepage": "https://geviert.melissawiederrecht.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mwiederrecht/geviert.git"
   }
 }

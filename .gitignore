@@ -10,3 +10,6 @@ examples/out/**/_*.html
 # research/foundations.md and research/notes/ carry everything this library
 # depends on, and every rule cites its page.
 research/books/
+
+# Deployed build output (regenerate with `npm run site`)
+site/public/book.html
