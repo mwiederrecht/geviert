@@ -1,23 +1,85 @@
 # Geviert
 
 *das Geviert* — the em quad, typography's square module, from the old German verb
-*vieren*, "to make four." Pronounced geh-FEERT. Name approved 2026-07-09
-(research: `research/naming.md`).
+*vieren*, "to make four." Pronounced geh-FEERT.
 
-A permissive open-source library for parameterized graphic design
-on grid systems in the Swiss tradition: Karl Gerstner (*Designing Programmes*, 1964)
-and Josef Müller-Brockmann (*Grid Systems in Graphic Design / Rastersysteme für die
-visuelle Gestaltung*, 1981).
+A permissive open-source library for parameterized graphic design on grid systems
+in the Swiss tradition: Karl Gerstner (*Designing Programmes*, 1964) and Josef
+Müller-Brockmann (*Grid Systems in Graphic Design*, 1981). Built from a full
+reading of the sources (see `research/`); the canon is encoded as executable
+rules and the test suite reproduces the books' own numbers.
 
-Nothing like it exists (survey: `research/ecosystem/survey.md`). The plan, in one
-sentence: a pure geometry kernel that turns grid parameters into modules and
-Gerstner-style compound fields, a constraint solver that enumerates **random
-layouts given constraints** (seed → layout, deterministic), and thin SVG/canvas
-renderers on top — validated by reproducing the plates in the books.
+**Gerstner's thesis is the API:** *instead of solutions for problems, programmes
+for solutions.* You author constraints; the library enumerates every layout that
+satisfies them; a seed picks one. Deterministic: same programme + same seed →
+same layout, forever.
 
-Status: **research phase** (started 2026-07-09). See `research/`.
+## The pieces
 
-Sibling project: [Qurtuba](../Qurtuba) (Islamic geometric patterns). The two may
-eventually share a planar-geometry substrate.
+- **Units & paper** — Didot points, ciceros, mm; ISO 216 exact (MB pp.16-18)
+- **Type area** (`typearea.js`) — margin canons (MB 1:1.5:2:3, golden 3:5:5:8),
+  half-page-area construction, craft advisories (MB pp.39-56)
+- **Modular grid** (`grid.js`) — the MB grid: field height = whole lines, gutters
+  = whole empty lines, k·m+(k−1)·g = N division arithmetic; ships the three
+  dimensioned A4 reference grids (8/20/32 fields, MB pp.73/77/88) as presets
+- **Mobile grid** (`mobile.js`) — Gerstner's compound grid: one square area in
+  line-units carrying simultaneous column divisions; `gerstnerNumber()` finds
+  the minimal unit count for your divisions (58 for 1..6 at gutter 2)
+- **Programme** (`programme.js`) — constraints DSL + exhaustive backtracking
+  solver + seeded selection with taste scoring; `solutions()`, `layout(seed)`,
+  `reroll(seed, {lock})`
+- **SVG renderer** (`render/svg.js`) — grids, layouts, and mobile-grid figures
+  drawn in the book's own conventions (red hairlines, grey blocks, the
+  proportional diagonal)
 
-License: MIT (when code lands).
+## Quick taste
+
+```js
+import { presets, programme, field, align, below, whitespace, renderSVG } from 'geviert';
+
+const p = programme({
+  grid: presets.mb20(),                      // MB's dimensioned 20-field A4 grid
+  content: {
+    headline: { cols: [2, 4], rows: 1 },
+    image:    { cols: [2, 3], rows: [2, 3] },
+    body:     { cols: 1, rows: [2, 3] },
+    caption:  { cols: 1, rows: 1 },
+  },
+  constraints: [
+    field('headline').inBand('top', 1 / 5),
+    below('image', 'headline'),
+    align('caption', 'image').leftEdge(),
+    below('caption', 'image'),
+    whitespace().atLeast(0.15),
+  ],
+});
+
+const layout = p.layout('edition-7');        // seed → layout, deterministic
+const svg = renderSVG(layout);               // book-style drawing
+const variants = p.solutions({ limit: 100 }); // or enumerate the space
+const re = p.reroll('edition-8', { from: layout, lock: ['headline'] });
+```
+
+```js
+import { mobileGrid, gerstnerNumber } from 'geviert';
+
+gerstnerNumber([1, 2, 3, 4, 5, 6], 2);       // → 58. That's why Capital was 58 units.
+const mg = mobileGrid({ unit: 10, units: 58 });
+mg.field(4, 1, 0, 2, 3);                     // a field on the 4-column division
+```
+
+## Running
+
+```
+npm test           # 29 canon tests — every assertion cites a book page
+npm run examples   # examples/out/: reference grids, the KG p.61 figure,
+                   # and a 12-seed contact sheet from one programme
+```
+
+## Status
+
+Working foundations, research phase docs in `research/` (reading notes for all
+162 MB pages + the Gerstner excerpt, `foundations.md` spec, naming research).
+Not yet published to npm. Sibling project: Qurtuba (Islamic geometric patterns).
+
+License: MIT.

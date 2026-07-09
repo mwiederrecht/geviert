@@ -14,7 +14,8 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test test/"
+    "test": "node --test \"test/**/*.test.js\"",
+    "examples": "node examples/make.mjs"
   },
   "keywords": [
     "grid",
