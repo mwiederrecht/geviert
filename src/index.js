@@ -14,5 +14,6 @@ export { renderSVG } from './render/svg.js';
 export { renderPage } from './render/page.js';
 export { style, typeSystem, measure, breakLines, wordsPerLine, fontMetrics, registerFont, fontFaceCSS } from './type.js';
 export { morphologicalBox, GERSTNER_TYPOGRAM } from './box.js';
+export { compoundProgramme, cfield, calign, cbelow, cabove, cwhitespace } from './compound.js';
 export { folio, captionBelow, subtitleSlot, captionFit, gutterCaption, figure } from './helpers.js';
 export { mobileProgramme, mfield, malign, mbelow, mabove, mwhitespace } from './mobileProgramme.js';

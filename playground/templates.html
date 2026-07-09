@@ -1,0 +1,299 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>geviert — playground</title>
+<style>
+  :root { --red: #c8102e; }
+  * { box-sizing: border-box; }
+  body { font-family: Helvetica, Arial, sans-serif; margin: 0; display: flex; height: 100vh; background: #e9e9e6; }
+  aside { width: 320px; padding: 1.2rem; background: #fff; border-right: 1px solid #ccc; overflow-y: auto; flex-shrink: 0; }
+  main { flex: 1; display: flex; align-items: center; justify-content: center; overflow: auto; padding: 1.5rem; }
+  main svg { max-height: 92vh; max-width: 100%; box-shadow: 0 2px 14px rgba(0,0,0,0.18); background: white; }
+  h1 { font-size: 0.95rem; letter-spacing: 0.08em; margin: 0 0 1rem; }
+  h1 b { color: var(--red); }
+  label { display: block; font-size: 0.72rem; letter-spacing: 0.04em; color: #555; margin: 0.9rem 0 0.25rem; text-transform: uppercase; }
+  select, input[type=text], input[type=number] { width: 100%; padding: 0.4rem; font: inherit; border: 1px solid #bbb; }
+  .row { display: flex; gap: 0.4rem; }
+  .row > * { flex: 1; }
+  button { font: inherit; font-size: 0.8rem; padding: 0.45rem 0.6rem; border: 1px solid #999; background: #f6f6f4; cursor: pointer; }
+  button:hover { background: #eee; }
+  button.primary { background: var(--red); border-color: var(--red); color: white; }
+  .toggles { display: flex; gap: 1rem; margin-top: 0.5rem; font-size: 0.8rem; }
+  .stat { font-size: 0.72rem; color: #666; margin-top: 1rem; line-height: 1.5; }
+  .locks { font-size: 0.78rem; margin-top: 0.3rem; }
+  .locks label { display: inline; text-transform: none; letter-spacing: 0; color: #333; margin-right: 0.8rem; font-size: 0.78rem; }
+</style>
+
+<aside>
+  <h1><b>GEVIERT</b> PLAYGROUND</h1>
+
+  <label>Template</label>
+  <select id="template"></select>
+
+  <label>Seed</label>
+  <div class="row">
+    <input type="text" id="seed" value="edition-1">
+    <button id="prev" title="previous seed">−</button>
+    <button id="next" title="next seed">+</button>
+  </div>
+  <div class="row" style="margin-top:0.4rem">
+    <button id="rand" class="primary">Random seed</button>
+  </div>
+
+  <label>Lock &amp; reroll</label>
+  <div class="locks" id="locks"></div>
+  <div class="row" style="margin-top:0.4rem">
+    <button id="reroll">Reroll unlocked</button>
+  </div>
+
+  <label>Overlay</label>
+  <div class="toggles">
+    <label><input type="checkbox" id="showGrid"> grid</label>
+    <label><input type="checkbox" id="showBase"> baselines</label>
+  </div>
+
+  <label>Solution pool</label>
+  <input type="number" id="pool" value="6000" min="100" step="500">
+
+  <div class="row" style="margin-top:1.2rem">
+    <button id="download">Download SVG</button>
+  </div>
+
+  <div class="stat" id="stat"></div>
+</aside>
+<main id="stage"></main>
+
+<script src="../dist/geviert.js"></script>
+<script>
+const G = Geviert;
+
+// ————— type systems —————
+const T = G.typeSystem({ module: 24, roles: {
+  display: G.style(20, 4, { weight: 'semibold' }),
+  body: G.style(9, 3),
+  caption: G.style(7, 1),
+}}).roles;
+
+const COPY = {
+  head: 'Programmes for solutions',
+  body: 'The grid divides a two-dimensional plane into smaller fields. The fields correspond in depth to a specific number of lines of text, and the width of the fields is identical with the width of the columns. All illustrations, photographs and statistics have the size of one, two, three or four grid fields. The fewer the differences in the size of the illustrations, the quieter the impression created by the design.',
+  side: 'Working with the grid system means submitting to laws of universal validity. There are no half lines in typography: every empty space is the equivalent of one or more whole lines.',
+  cap: 'Fig. 1 — Fields align with the lines of every type size.',
+  lead: 'Instead of solutions for problems, programmes for solutions. The typographic grid is a proportional regulator: a formal programme to accommodate x unknown items.',
+};
+
+// ————— templates: {make() → {programme, render(layout, opts)}} —————
+const TEMPLATES = {
+  'Editorial — MB 20-field A4': () => {
+    const g = G.presets.mb20();
+    const p = G.programme({
+      grid: g,
+      content: {
+        headline: { cols: [3, 4], rows: 1 },
+        image: { cols: [2, 3], rows: [2, 3] },
+        body: { cols: 2, rows: [2, 3] },
+        sidebar: { cols: 1, rows: [1, 2] },
+      },
+      constraints: [
+        G.field('headline').inBand('top', 1 / 5),
+        G.below('image', 'headline'),
+        G.below('body', 'headline'),
+        G.align('body', 'headline').leftEdge(),
+        G.field('image').inBand('top', 4 / 5),
+        G.whitespace().atLeast(0.1),
+      ],
+    });
+    return { p, render(L, opts) {
+      return G.renderPage({ grid: g, ...opts, items: [
+        { rect: L.rects.headline, kind: 'text', text: COPY.head, style: T.display },
+        { rect: L.rects.image, kind: 'image', seed: L.seed },
+        G.gutterCaption(g, L.rects.image, COPY.cap, T.caption),
+        { rect: L.rects.body, kind: 'text', text: COPY.body, style: T.body },
+        { rect: L.rects.sidebar, kind: 'text', text: COPY.side, style: T.caption },
+        G.folio(g, 1, { style: T.body }),
+      ]});
+    }};
+  },
+
+  'Book page — MB 32-field A4': () => {
+    const g = G.presets.mb32();
+    const p = G.programme({
+      grid: g,
+      content: {
+        headline: { cols: [2, 4], rows: [1, 2] },
+        image: { cols: 2, rows: [2, 4] },
+        body: { cols: 2, rows: [4, 6] },
+        note: { cols: 1, rows: [2, 3] },
+      },
+      constraints: [
+        G.field('headline').inBand('top', 1 / 4),
+        G.below('body', 'headline'),
+        G.below('image', 'headline'),
+        G.field('image').inBand('top', 7 / 8),
+        G.whitespace().atLeast(0.12),
+      ],
+    });
+    return { p, render(L, opts) {
+      return G.renderPage({ grid: g, ...opts, items: [
+        { rect: L.rects.headline, kind: 'text', text: COPY.head, style: T.display },
+        { rect: L.rects.image, kind: 'image', seed: L.seed },
+        G.gutterCaption(g, L.rects.image, COPY.cap, T.caption),
+        { rect: L.rects.body, kind: 'text', text: COPY.body + ' ' + COPY.lead, style: T.body },
+        { rect: L.rects.note, kind: 'text', text: COPY.side, style: T.caption },
+        G.folio(g, 32, { style: T.body }),
+      ]});
+    }};
+  },
+
+  'Leaflet — MB 8-field A4, tint': () => {
+    const g = G.presets.mb8();
+    const p = G.programme({
+      grid: g,
+      content: {
+        banner: { cols: 2, rows: 1 },
+        image: { cols: 1, rows: [1, 2] },
+        body: { cols: 1, rows: [2, 3] },
+      },
+      constraints: [
+        G.field('banner').inBand('top', 1 / 4),
+        G.below('image', 'banner'),
+        G.below('body', 'banner'),
+        G.field('image').inBand('top', 3 / 4),
+      ],
+    });
+    return { p, render(L, opts) {
+      return G.renderPage({ grid: g, ...opts, items: [
+        { rect: L.rects.banner, kind: 'text', text: COPY.head, style: T.display,
+          color: 'white', tint: { fill: '#c8102e', mode: 'inset' } },
+        { rect: L.rects.image, kind: 'image', seed: L.seed, tone: 'warm' },
+        G.gutterCaption(g, L.rects.image, COPY.cap, T.caption),
+        { rect: L.rects.body, kind: 'text', text: COPY.body, style: T.body },
+      ]});
+    }};
+  },
+
+  'Poster — Gerstner mobile 58': () => {
+    const unit = 14, margin = 4 * unit;
+    const mg = G.mobileGrid({ unit, units: 58, gutter: 2, divisions: [1, 2, 3, 4, 6], origin: { x: margin, y: margin } });
+    const page = { w: mg.size.w + margin * 2, h: mg.size.h + margin * 2 };
+    const P = G.typeSystem({ module: unit * 3, roles: {
+      poster: G.style(34, 8, { weight: 'bold' }),
+      standfirst: G.style(11, 3),
+    }}).roles;
+    const p = G.mobileProgramme({
+      grid: mg,
+      content: {
+        title: { divisions: [1, 2], cols: 1, rowDivisions: [6], rows: 1 },
+        image: { divisions: [3], cols: [2, 3], rowDivisions: [3], rows: 1 },
+        text: { divisions: [6], cols: [2, 4], rowDivisions: [6], rows: [1, 2] },
+        note: { divisions: [6], cols: 2, rowDivisions: [6], rows: 1 },
+      },
+      constraints: [
+        G.mfield('title').inBand('top', 0.3),
+        G.mbelow('image', 'title'),
+        G.mbelow('text', 'image'),
+        G.mfield('note').inBand('bottom', 0.25),
+      mwhitespace().atLeast(0.25),
+      ],
+    });
+    return { p, render(L, opts) {
+      return G.renderPage({ page, items: [
+        { rect: L.rects.title, kind: 'text', text: 'the mobile grid', style: P.poster },
+        { rect: L.rects.image, kind: 'image', seed: L.seed },
+        { rect: L.rects.text, kind: 'text', text: COPY.lead, style: P.standfirst },
+        { rect: L.rects.note, kind: 'text', text: '58 units · divisions 1 2 3 4 6 · geviert', style: P.standfirst, anchor: 'bottom' },
+      ]});
+    }};
+  },
+};
+
+// ————— wiring —————
+const els = Object.fromEntries(['template','seed','prev','next','rand','reroll','showGrid','showBase','pool','download','stat','stage','locks']
+  .map((id) => [id, document.getElementById(id)]));
+
+for (const name of Object.keys(TEMPLATES)) {
+  const o = document.createElement('option');
+  o.textContent = name;
+  els.template.appendChild(o);
+}
+
+let current = null;   // { p, render }
+let lastLayout = null;
+let lockState = {};
+
+function build() {
+  current = TEMPLATES[els.template.value]();
+  lockState = {};
+  renderLocks();
+  update();
+}
+
+function renderLocks() {
+  els.locks.innerHTML = '';
+  if (!current) return;
+  const names = Object.keys(current.p.grid ? {} : {});
+  // derive item names from a quick layout
+  const L = current.p.layout(els.seed.value, { pool: 500 });
+  for (const n of Object.keys(L.assignments)) {
+    const lab = document.createElement('label');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.dataset.name = n;
+    cb.onchange = () => { lockState[n] = cb.checked; };
+    lab.appendChild(cb);
+    lab.appendChild(document.createTextNode(' ' + n));
+    els.locks.appendChild(lab);
+  }
+}
+
+function update(opts = {}) {
+  const t0 = performance.now();
+  const pool = +els.pool.value || 6000;
+  try {
+    let L;
+    if (opts.rerollFrom) {
+      const lock = Object.entries(lockState).filter(([, v]) => v).map(([k]) => k);
+      L = current.p.reroll(els.seed.value, { from: opts.rerollFrom, lock, pool });
+    } else {
+      L = current.p.layout(els.seed.value, { pool });
+    }
+    lastLayout = L;
+    const svg = current.render(L, {
+      showGrid: els.showGrid.checked,
+      showBaselines: els.showBase.checked,
+    });
+    els.stage.innerHTML = svg;
+    const n = current.p.count({ limit: pool });
+    els.stat.textContent =
+      `${n}${n >= pool ? '+' : ''} valid layouts · score ${L.score.toFixed(2)} · ${(performance.now() - t0).toFixed(0)} ms`;
+  } catch (e) {
+    els.stage.innerHTML = '<div style="color:#c8102e;max-width:40ch;font-size:0.9rem">' + e.message + '</div>';
+    els.stat.textContent = '';
+  }
+}
+
+function bumpSeed(delta) {
+  const m = els.seed.value.match(/^(.*?)(\d+)$/);
+  if (m) els.seed.value = m[1] + Math.max(1, +m[2] + delta);
+  else els.seed.value = els.seed.value + '-2';
+  update();
+}
+
+els.template.onchange = build;
+els.seed.onchange = () => update();
+els.prev.onclick = () => bumpSeed(-1);
+els.next.onclick = () => bumpSeed(1);
+els.rand.onclick = () => { els.seed.value = 'seed-' + Math.floor(Math.random() * 100000); update(); };
+els.reroll.onclick = () => { if (lastLayout) { els.seed.value += 'r'; update({ rerollFrom: lastLayout }); } };
+els.showGrid.onchange = els.showBase.onchange = () => update();
+els.pool.onchange = () => update();
+els.download.onclick = () => {
+  if (!els.stage.querySelector('svg')) return;
+  const blob = new Blob([els.stage.innerHTML], { type: 'image/svg+xml' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `geviert-${els.seed.value}.svg`;
+  a.click();
+};
+
+build();
+</script>
