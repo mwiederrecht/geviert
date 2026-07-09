@@ -227,14 +227,35 @@ export function composeDocument({
     for (const f of chosen.skipped ?? []) pending.push(f);
     for (const x of chosen.placed) {
       const { f, c: pc, r: pr, w, h, capLines, capH, trim } = x;
-      const rect = g.field(pc, pr, w, h);
-      items.push({ kind: 'image', rect, href: f.href, seed: f.seed ?? f.id });
+      const fieldRect = g.field(pc, pr, w, h);   // the caption stays on the grid
+      let rect = fieldRect;
+      // Bleed: a picture that reaches the edge of the type area may be carried
+      // off the edge of the paper. MB reserves this for plates that must be
+      // "monumental" (p.39); it is the one licensed escape from the grid, and
+      // it is granted only on the sides the picture already touches.
+      if (f.bleed) {
+        const sides = f.bleed === true ? ['left', 'right', 'top', 'bottom'] : [].concat(f.bleed);
+        const ta = g.typeArea, pg = g.page;
+        const r2 = { ...rect };
+        if (sides.includes('left') && Math.abs(rect.x - ta.x) < 1) { r2.w += r2.x; r2.x = 0; }
+        if (sides.includes('right') && Math.abs(rect.x + rect.w - (ta.x + ta.w)) < 1) r2.w = pg.w - r2.x;
+        if (sides.includes('top') && Math.abs(rect.y - ta.y) < 1) { r2.h += r2.y; r2.y = 0; }
+        if (sides.includes('bottom') && Math.abs(rect.y + rect.h - (ta.y + ta.h)) < 1) r2.h = pg.h - r2.y;
+        // outer/inner resolve against the page's side (verso mirrors)
+        if (sides.includes('outer')) {
+          if (side === 'right' && Math.abs(rect.x + rect.w - (ta.x + ta.w)) < 1) r2.w = pg.w - r2.x;
+          if (side === 'left' && Math.abs(rect.x - ta.x) < 1) { r2.w += r2.x; r2.x = 0; }
+        }
+        rect = r2;
+      }
+      items.push({ kind: 'image', rect, href: f.href, seed: f.seed ?? f.id, duotone: f.duotone, fit: f.fit });
       if (f.caption) {
         const band = g.rowGutter + trim * g.line;
         items.push({
           kind: 'text',
-          rect: { x: rect.x, y: rect.y + rect.h + (band - capH) / 2, w: rect.w, h: capH },
+          rect: { x: fieldRect.x, y: fieldRect.y + fieldRect.h + (band - capH) / 2, w: fieldRect.w, h: capH },
           lines: capLines, text: '', style: capStyle,
+          color: f.captionColor,
         });
         if (trim > 0) for (let ci = pc; ci < pc + w; ci++) {
           const key = ci + ':' + (pr + h);

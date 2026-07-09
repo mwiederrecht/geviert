@@ -107,12 +107,38 @@ function textItem(rect, item) {
   return s + '</g>';
 }
 
+// Duotone: map luminance onto a two-colour ramp so a set of plates from
+// twelve different sepias reads as one palette (MB p.45: the grey values of
+// a page must be deliberate). shadow/highlight are hex colours.
+function duotoneFilter(id, shadow, highlight) {
+  const c = (hex) => {
+    const h = hex.replace('#', '');
+    const n = h.length === 3 ? h.split('').map((x) => x + x).join('') : h;
+    return [0, 2, 4].map((i) => parseInt(n.slice(i, i + 2), 16) / 255);
+  };
+  const s = c(shadow), l = c(highlight);
+  const tableR = `${s[0]} ${l[0]}`, tableG = `${s[1]} ${l[1]}`, tableB = `${s[2]} ${l[2]}`;
+  return `<filter id="${id}" color-interpolation-filters="sRGB">` +
+    `<feColorMatrix type="matrix" values="0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"/>` +
+    `<feComponentTransfer>` +
+    `<feFuncR type="table" tableValues="${tableR}"/>` +
+    `<feFuncG type="table" tableValues="${tableG}"/>` +
+    `<feFuncB type="table" tableValues="${tableB}"/>` +
+    `</feComponentTransfer></filter>`;
+}
+
 function imageItem(rect, item, clip) {
-  const defs = `<clipPath id="${clip}"><rect x="${f(rect.x)}" y="${f(rect.y)}" width="${f(rect.w)}" height="${f(rect.h)}"/></clipPath>`;
+  let defs = `<clipPath id="${clip}"><rect x="${f(rect.x)}" y="${f(rect.y)}" width="${f(rect.w)}" height="${f(rect.h)}"/></clipPath>`;
+  let filterAttr = '';
+  if (item.duotone) {
+    const fid = clip + '-duo';
+    defs += duotoneFilter(fid, item.duotone.shadow ?? '#111', item.duotone.highlight ?? '#fff');
+    filterAttr = ` filter="url(#${fid})"`;
+  }
   if (item.href) {
     const body =
       `<image href="${esc(item.href)}" x="${f(rect.x)}" y="${f(rect.y)}" width="${f(rect.w)}" height="${f(rect.h)}" ` +
-      `preserveAspectRatio="xMidYMid slice" clip-path="url(#${clip})"/>`;
+      `preserveAspectRatio="${item.fit === 'meet' ? 'xMidYMid meet' : 'xMidYMid slice'}" clip-path="url(#${clip})"${filterAttr}/>`;
     return { defs, body };
   }
   // Procedural placeholder: deterministic duotone composition, honest about
