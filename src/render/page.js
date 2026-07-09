@@ -3,7 +3,7 @@
 // images clipped to field rects, rules, blocks. This is where the grid stops
 // being a diagram and becomes a page.
 
-import { fontMetrics, breakLines, fontFaceCSS } from '../type.js';
+import { fontMetrics, breakLines, fontFaceCSS, measure } from '../type.js';
 import { Rand } from '../random.js';
 
 const f = (x) => +x.toFixed(2);
@@ -102,9 +102,24 @@ function textItem(rect, item) {
   let s = tintSvg + `<g ${fontAttrs} fill="${fill}"${anchor}>`;
   lines.forEach((line, i) => {
     const baseline = rect.y + (startSlot + i + 1) * lh - descent;
-    s += `<text x="${f(tx)}" y="${f(baseline)}">${esc(line)}</text>`;
+    const lineX = item.indents?.[i] != null ? tx + item.indents[i] : tx;
+    const lineW = item.indents?.[i] != null ? rect.w - item.indents[i] : rect.w;
+    // Justified setting (MB p.80: "lines can be set flush right and left").
+    // The last line of a paragraph never justifies; nor does a single word.
+    const isLast = i === lines.length - 1;
+    if (item.align === 'justify' && !isLast && line.includes(' ')) {
+      s += justifyLine(line, lineX, baseline, lineW, st);
+    } else {
+      s += `<text x="${f(lineX)}" y="${f(baseline)}">${esc(line)}</text>`;
+    }
   });
-  return s + '</g>';
+  s += '</g>';
+  if (item.rotate) {
+    const cx = rect.x + rect.w / 2, cy = rect.y + rect.h / 2;
+    const [rx, ry] = item.rotateAbout === 'start' ? [rect.x, rect.y] : [cx, cy];
+    s = `<g transform="rotate(${f(item.rotate)} ${f(rx)} ${f(ry)})">${s}</g>`;
+  }
+  return s;
 }
 
 // Duotone: map luminance onto a two-colour ramp so a set of plates from
@@ -125,6 +140,26 @@ function duotoneFilter(id, shadow, highlight) {
     `<feFuncG type="table" tableValues="${tableG}"/>` +
     `<feFuncB type="table" tableValues="${tableB}"/>` +
     `</feComponentTransfer></filter>`;
+}
+
+// Distribute the slack of a justified line into its word spaces, and place
+// each word absolutely. No letter-spacing: the word space is the only elastic
+// in metal, and it is the only elastic here.
+function justifyLine(line, x, baseline, width, st) {
+  const words = line.split(' ');
+  const inkW = words.reduce((n, w) => n + measure(w, st), 0);
+  const gaps = words.length - 1;
+  const space = gaps > 0 ? (width - inkW) / gaps : 0;
+  // A line that would need grotesque word spaces is left ragged instead.
+  if (space > measure(' ', st) * 4 || space < 0) {
+    return `<text x="${f(x)}" y="${f(baseline)}">${esc(line)}</text>`;
+  }
+  let cx = x, out = '';
+  for (const w of words) {
+    out += `<text x="${f(cx)}" y="${f(baseline)}">${esc(w)}</text>`;
+    cx += measure(w, st) + space;
+  }
+  return out;
 }
 
 function imageItem(rect, item, clip) {

@@ -50,7 +50,9 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
   const lh = st.lineHeight;
 
   // Pre-break every paragraph per rect width lazily (widths may differ).
-  const boxes = rects.map((rect) => ({ rect, lines: [], capacity: Math.max(0, Math.floor(rect.h / lh + 1e-6)) }));
+  const boxes = rects.map((rect) => ({ rect, lines: [], indents: [], capacity: Math.max(0, Math.floor(rect.h / lh + 1e-6)) }));
+  // Where dropped initials actually landed: box index, line index, letter.
+  const initials = [];
 
   let bi = 0;
   let carry = null; // {para, lines, at} continuation
@@ -65,8 +67,16 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
     if (bi >= boxes.length) return finish(boxes, paras.slice(pi));
     if (para.spaceBefore !== false && !carry) pushBlank();
 
-    let lines = breakLines(para.text, boxes[bi].rect.w, st);
+    // An initial letter (MB p.36) sinks `initial.lines` deep; the lines beside
+    // it are shortened by its width. The paragraph's own text keeps the letter:
+    // only the SETTING changes, so the caller draws the initial and we indent.
+    const init = para.initial;
+    let lines = init
+      ? breakIndented(para.text, boxes[bi].rect.w, st, init.lines, init.width)
+      : breakLines(para.text, boxes[bi].rect.w, st);
     let at = 0;
+    let initialRecorded = false;
+    let brokenAt = boxes[bi].rect.w;
 
     while (at < lines.length) {
       if (bi >= boxes.length) return finish(boxes, [{ ...para, text: lines.slice(at).join(' ') }, ...paras.slice(pi + 1)]);
@@ -85,10 +95,27 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
 
       if (room <= 0) { bi++; continue; }
 
+      // The paragraph may have been broken against a different column before
+      // keep-with-next or orphan control moved it. Re-break at the measure of
+      // the box it actually lands in, or its lines will not fill.
+      if (at === 0 && b.rect.w !== brokenAt) {
+        lines = init
+          ? breakIndented(para.text, b.rect.w, st, init.lines, init.width)
+          : breakLines(para.text, b.rect.w, st);
+        brokenAt = b.rect.w;
+      }
+
       let take = Math.min(room, lines.length - at);
       // Widow: don't push a single last line alone into the next box.
       if (widowControl && lines.length - at - take === 1 && take > 1) take -= 1;
 
+      // Record the initial at the exact box and line where the paragraph starts,
+      // and shorten those lines' measure so the letter has its well.
+      if (init && at === 0 && !initialRecorded) {
+        initialRecorded = true;
+        initials.push({ box: bi, line: b.lines.length, letter: init.letter, initial: init });
+        for (let k = 0; k < init.lines; k++) b.indents[b.lines.length + k] = init.width;
+      }
       b.lines.push(...lines.slice(at, at + take));
       at += take;
       if (at < lines.length) {
@@ -107,20 +134,40 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
     const spare = leftover.length ? 0 : Math.max(0, (last?.capacity ?? 0) - (last?.lines.length ?? 0));
     const overflowText = leftover.map((p) => p.text).join(' ');
     return {
-      boxes: boxes.map((b) => ({ rect: b.rect, lines: trimBlanks(b.lines) })),
+      // trailing blanks only — leading ones never occur, and trimming them
+      // would invalidate the recorded initial line indices
+      boxes: boxes.map((b) => ({ rect: b.rect, lines: trimTrailing(b.lines), indents: b.indents })),
+      initials,
       overflow: overflowText || null,
       overflowWords: overflowText ? overflowText.split(/\s+/).filter(Boolean).length : 0,
       overflowParagraphs: leftover,
       spareLines: spare,
     };
   }
-  function trimBlanks(lines) {
+  function trimTrailing(lines) {
     const a = lines.slice();
-    while (a.length && a[0] === '') a.shift();
     while (a.length && a[a.length - 1] === '') a.pop();
     return a;
   }
 }
+
+// Break text where the first `n` lines are narrower by `indent` (the initial
+// letter's width). Returns the lines; the caller supplies matching `indents`.
+export function breakIndented(text, width, st, n, indent) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines = [];
+  let i = 0;
+  while (i < words.length) {
+    const w = lines.length < n ? width - indent : width;
+    let line = words[i++];
+    while (i < words.length && measure(line + ' ' + words[i], st) <= w) line += ' ' + words[i++];
+    lines.push(line);
+  }
+  return lines;
+}
+
+// The indent array for a dropped initial: the first n lines are pushed right.
+export const initialIndents = (n, indent) => Array.from({ length: n }, () => indent);
 
 // story(text, rects, style, opts) → { items, overflow, overflowWords, spareLines }
 // items are ready for renderPage; when the story overflows, the last box gets

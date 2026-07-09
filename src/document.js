@@ -42,6 +42,8 @@ export function composeDocument({
   // pictures on, and whether to let one picture dominate. Coherence comes from
   // `harmony`; surprise comes from here.
   dispositions = { bands: [0, 1, 2], bandPull: 1.5, heroChance: 0.3, heroPull: 1.0 },
+  // 'left' (ragged, the book's own demos) or 'justify' (flush both sides, MB p.80)
+  bodyAlign = 'left',
 } = {}) {
   // `story` may be a string (one continuous flow) or an array of paragraphs
   // ({ text, keepWithNext } | string) — the latter gets paragraph spacing,
@@ -57,7 +59,17 @@ export function composeDocument({
     ? (pageNo, side) => grid({ pageNo, side })
     : () => grid;
 
-  const paras = paraMode ? story.map((p) => (typeof p === 'string' ? { text: p } : { ...p })) : null;
+  // A paragraph with an initial letter has that letter drawn separately, so
+  // the flowed text must not repeat it.
+  const paras = paraMode ? story.map((p) => {
+    const q = typeof p === 'string' ? { text: p } : { ...p };
+    if (q.initial) {
+      const t = q.text.trimStart();
+      q.initial = { ...q.initial, letter: t[0] };
+      q.text = t.slice(1).trimStart();
+    }
+    return q;
+  }) : null;
   const plainStory = paraMode ? paras.map((p) => p.text).join(' ') : story;
   const words = plainStory.split(/\s+/).filter(Boolean);
   let paraQueue = paras ? paras.slice() : null;
@@ -107,6 +119,34 @@ export function composeDocument({
     const due = [...pending];
     pending = [];
     while (figPtr < figs.length && figs[figPtr].wordIdx < cursor + capacity) due.push(figs[figPtr++]);
+
+    // A full-page plate takes the whole leaf: image to all four edges, caption
+    // laid in the margin. It interrupts the text, which resumes overleaf.
+    const plateFig = due.find((f) => f.fullPage);
+    if (plateFig) {
+      const rest = due.filter((f) => f !== plateFig);
+      pending.push(...rest);
+      const pg = g.page;
+      const plateItems = [{ kind: 'image', figure: plateFig.id, rect: { x: 0, y: 0, w: pg.w, h: pg.h }, href: plateFig.href, duotone: plateFig.duotone, fit: plateFig.fit }];
+      if (plateFig.caption) {
+        const cs = styles.caption ?? styles.body;
+        // a caption laid over a full-page plate needs a ground to sit on
+        if (plateFig.captionBg) {
+          plateItems.push({
+            kind: 'block', fill: plateFig.captionBg,
+            rect: { x: 0, y: g.typeArea.y + g.typeArea.h, w: pg.w, h: pg.h - (g.typeArea.y + g.typeArea.h) },
+          });
+        }
+        plateItems.push({
+          kind: 'text', role: 'caption', figure: plateFig.id,
+          rect: { x: g.typeArea.x, y: g.typeArea.y + g.typeArea.h + cs.lineHeight, w: g.typeArea.w, h: cs.lineHeight * 3 },
+          text: plateFig.caption, style: cs, color: plateFig.captionColor,
+        });
+      }
+      plateFig.placed = { page: pageNo, fullPage: true };
+      pages.push({ number: pageNo, grid: g, items: plateItems, side, plate: true });
+      continue;
+    }
 
     // Place due figures on legal field spans, nearest their anchor's column.
     // trimTop: caption bands may eat whole lines from the top of the row
@@ -250,7 +290,17 @@ export function composeDocument({
       }
       // Items carry their figure's id so callers never have to guess which
       // caption belongs to which picture (bleed moves the picture, not the caption).
-      items.push({ kind: 'image', rect, figure: f.id, href: f.href, seed: f.seed ?? f.id, duotone: f.duotone, fit: f.fit });
+      if (f.quote) {
+        // A pull quote occupies grid fields exactly as a picture does, and is
+        // set in its own style. The text below it flows around it.
+        items.push({
+          kind: 'text', role: 'quote', figure: f.id, rect,
+          text: f.quote, style: f.quoteStyle ?? styles.display ?? styles.body,
+          color: f.quoteColor,
+        });
+      } else {
+        items.push({ kind: 'image', rect, figure: f.id, href: f.href, seed: f.seed ?? f.id, duotone: f.duotone, fit: f.fit });
+      }
       if (f.caption) {
         const band = g.rowGutter + trim * g.line;
         items.push({
@@ -295,10 +345,26 @@ export function composeDocument({
     // Flow the story through this page's segments.
     if (paraMode) {
       if (paraQueue.length) {
+        // An initial letter belongs to the paragraph that starts a segment; if
+        // pagination pushes that paragraph, the initial travels with it.
         const flow = flowParagraphs(paraQueue, segments, styles.body);
-        for (const b of flow.boxes) {
-          if (b.lines.length) items.push({ kind: 'text', rect: b.rect, lines: b.lines, text: '', style: styles.body });
-        }
+        flow.boxes.forEach((b, bi) => {
+          if (!b.lines.length) return;
+          items.push({ kind: 'text', rect: b.rect, lines: b.lines, text: '', style: styles.body, align: bodyAlign, indents: b.indents });
+          // The flow engine says exactly where each initial landed.
+          for (const ini of flow.initials.filter((x) => x.box === bi)) {
+            items.push({
+              kind: 'text', role: 'initial', text: ini.letter, style: ini.initial.style,
+              rect: {
+                x: b.rect.x,
+                y: b.rect.y + ini.line * styles.body.lineHeight,
+                w: ini.initial.width,
+                h: ini.initial.lines * styles.body.lineHeight,
+              },
+              color: ini.initial.color,
+            });
+          }
+        });
         paraQueue = flow.overflowParagraphs;
         cursor = words.length - flow.overflowWords;
       }
