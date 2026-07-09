@@ -79,7 +79,11 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
     let brokenAt = boxes[bi].rect.w;
 
     while (at < lines.length) {
-      if (bi >= boxes.length) return finish(boxes, [{ ...para, text: lines.slice(at).join(' ') }, ...paras.slice(pi + 1)]);
+      // An initial belongs to the paragraph's FIRST line. When the paragraph
+      // continues on another page, the continuation must not carry the letter
+      // again — it has already been drawn, and its text has already been
+      // shortened by it.
+      if (bi >= boxes.length) return finish(boxes, [carryOver(para, lines.slice(at), initialRecorded, at), ...paras.slice(pi + 1)]);
       const b = boxes[bi];
       let room = b.capacity - b.lines.length;
 
@@ -87,11 +91,20 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
       // the blank line that will separate them. Otherwise it strands at the
       // foot of the column, which no book permits.
       if (para.keepWithNext && at === 0) {
-        const need = lines.length + 1 + keep;
+        // Keep enough of the next paragraph that IT can start here too: if it
+        // opens with a dropped initial, that means the initial's full depth.
+        const next = paras[pi + 1];
+        const needBelow = Math.max(keep, next?.initial?.lines ?? 0);
+        const need = lines.length + 1 + needBelow;
         if (room < need) { bi++; continue; }
       }
       // Orphan: don't leave a single first line at the foot.
       if (widowControl && at === 0 && lines.length > 1 && room === 1) { bi++; continue; }
+
+      // A dropped initial sinks `init.lines` deep. If that many lines will not
+      // fit here, the letter would hang below the last line and into the
+      // margin: move the whole paragraph, initial and all.
+      if (init && at === 0 && room < Math.min(init.lines, lines.length)) { bi++; continue; }
 
       if (room <= 0) { bi++; continue; }
 
@@ -128,6 +141,17 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
     }
   }
   return finish(boxes, []);
+
+  // The remainder of a paragraph that has already begun: it keeps its text but
+  // loses its initial (drawn) and its heading behaviour (already honoured),
+  // and it must not be re-separated by a blank line when it resumes.
+  function carryOver(para, remainingLines, initialDrawn, linesPlaced) {
+    const text = remainingLines.join(' ');
+    // Nothing of this paragraph was set: it moves whole, initial and all.
+    if (linesPlaced === 0 && !initialDrawn) return { ...para, text };
+    const { initial, keepWithNext, ...rest } = para;
+    return { ...rest, text, spaceBefore: false, continued: true };
+  }
 
   function finish(boxes, leftover) {
     const last = boxes[Math.min(bi, boxes.length - 1)];

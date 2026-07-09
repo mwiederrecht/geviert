@@ -122,3 +122,61 @@ test('dropCap derives its size and well instead of guessing', async () => {
   // and it occupies the depth it claims
   assert.equal(d.lines, 3);
 });
+
+test('a paragraph continued on the next page does not repeat its initial', async () => {
+  const { flowParagraphs, dropCap } = await import('../src/index.js');
+  const body = style(10, 2);
+  const init = dropCap('I', { bodyStyle: body, lines: 3 });
+  const long = 'n about 1637 Pierre de Fermat was reading a Latin edition of Diophantus and beside the eighth problem he wrote a note. '.repeat(4);
+
+  const first = flowParagraphs([{ text: long, initial: init }], [{ x: 0, y: 0, w: 160, h: 12 * 6 }], body);
+  assert.equal(first.initials.length, 1, 'the letter is drawn on the first page');
+  assert.ok(first.overflowParagraphs.length, 'the paragraph continues');
+  assert.equal(first.overflowParagraphs[0].initial, undefined, 'the continuation drops the initial');
+  assert.equal(first.overflowParagraphs[0].spaceBefore, false, 'and does not re-space itself');
+
+  const second = flowParagraphs(first.overflowParagraphs, [{ x: 0, y: 0, w: 160, h: 12 * 40 }], body);
+  assert.equal(second.initials.length, 0, 'no second initial');
+  // and nothing of the text is lost across the break
+  const all = [...first.boxes, ...second.boxes].flatMap((b) => b.lines).join(' ');
+  assert.ok(all.replace(/-\s+/g, '').includes('Diophantus'), 'text survives the page break');
+});
+
+test('a paragraph that never begins keeps its initial for the next page', async () => {
+  const { flowParagraphs, dropCap } = await import('../src/index.js');
+  const body = style(10, 2);
+  const init = dropCap('C', { bodyStyle: body, lines: 3 });
+  // one line of room: the orphan rule pushes the whole paragraph onward
+  const f = flowParagraphs([{ text: 'onsider the page and everything upon it, at length.', initial: init }],
+    [{ x: 0, y: 0, w: 160, h: 12 * 1 }], body);
+  assert.equal(f.initials.length, 0, 'nothing was set here');
+  assert.ok(f.overflowParagraphs[0].initial, 'the initial travels with the paragraph');
+});
+
+test('an initial never starts unless its full depth fits', async () => {
+  const { flowParagraphs, dropCap } = await import('../src/index.js');
+  const body = style(10, 2);
+  const init = dropCap('I', { bodyStyle: body, lines: 3 });
+  const text = 'n about 1637 Pierre de Fermat was reading a Latin edition of Diophantus, and beside the eighth problem he wrote a note.';
+  // a box with room for only 2 lines: the paragraph must move on
+  const f = flowParagraphs([{ text, initial: init }],
+    [{ x: 0, y: 0, w: 160, h: 12 * 2 }, { x: 0, y: 0, w: 160, h: 12 * 20 }], body);
+  assert.equal(f.boxes[0].lines.length, 0, 'nothing set in the shallow box');
+  assert.equal(f.initials.length, 1);
+  assert.equal(f.initials[0].box, 1, 'the initial landed in the deep box');
+});
+
+test('a heading keeps enough room for a following initial', async () => {
+  const { flowParagraphs, dropCap } = await import('../src/index.js');
+  const body = style(10, 2);
+  const init = dropCap('N', { bodyStyle: body, lines: 3 });
+  const paras = [
+    { text: 'III. THE LICENSED EDGE', keepWithNext: true },
+    { text: 'ow a structural observation, which the notebooks of engineers demonstrate better than any manuscript at all.', initial: init },
+  ];
+  // heading (1 line) + blank + 3 initial lines = 5; give it exactly 4
+  const f = flowParagraphs(paras, [{ x: 0, y: 0, w: 200, h: 12 * 4 }, { x: 0, y: 0, w: 200, h: 12 * 20 }], body);
+  assert.equal(f.boxes[0].lines.length, 0, 'heading refuses to strand above a too-shallow initial');
+  assert.ok(f.boxes[1].lines[0].includes('LICENSED'), 'heading and initial travel together');
+  assert.equal(f.initials[0].box, 1);
+});
