@@ -182,6 +182,17 @@ export function composeDocument({
     const snap = textSnap ?? (textSpan > 1);
     const colStep = Math.max(1, Math.min(textSpan, C));
 
+    // A text span that does not divide the grid leaves spare columns over. They
+    // are not dead ground: they are the MARGIN column, and a margin column
+    // belongs at the OUTER edge (MB p.55) — the fore edge, which is the right
+    // of a recto and the left of a verso. Anchored at column 0 on every page,
+    // it puts the text hard against the spine every time, which is the one
+    // place a margin column may not be.
+    const nTextCols = Math.max(1, Math.floor(C / colStep));
+    const spare = C - nTextCols * colStep;
+    const colOffset = spare > 0 && side === 'left' ? spare : 0;
+    const colLimit = colOffset + nTextCols * colStep;
+
     const candidatesFor = (f, occ, trims) => {
       const anchorCol = Math.min(C - 1, Math.floor(((f.wordIdx - cursor) / capacity) * C));
       const sizeList = (f.sizes ?? [{ cols: f.cols ?? 1, rows: f.rows ?? 1 }])
@@ -200,7 +211,9 @@ export function composeDocument({
         }
         const probe = g.field(0, 0, w, h);
         const aspectErr = f.aspect ? Math.abs(Math.log((probe.w / probe.h) / f.aspect)) : 0;
-        for (let c = 0; c + w <= C; c += (snap ? colStep : 1)) for (let r = 0; r + h <= R; r++) {
+        const cFrom = snap ? colOffset : 0;
+        const cTo = snap ? colLimit : C;
+        for (let c = cFrom; c + w <= cTo; c += (snap ? colStep : 1)) for (let r = 0; r + h <= R; r++) {
           if (r + h === R && f.caption) continue;
           let free = true;
           for (let ci = c; ci < c + w && free; ci++) {
@@ -347,9 +360,9 @@ export function composeDocument({
     // Free field-rows per column → whole-line text segments, reading order
     // column by column (MB's own book flows its columns this way). A segment
     // whose first row carries a caption band starts below it, whole lines.
-    const span = Math.max(1, Math.min(textSpan, C));
+    const span = colStep;
     const segments = [];
-    for (let c = 0; c + span <= C; c += span) {
+    for (let c = colOffset; c + span <= colLimit; c += span) {
       let runStart = null;
       for (let r = 0; r <= R; r++) {
         // a text column of `span` grid columns is free only where ALL of its

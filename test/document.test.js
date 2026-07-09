@@ -106,3 +106,31 @@ test('the anchor column is a preference: seeds move pictures across columns', ()
   }
   assert.ok(cols.size >= 2, `figure 'a' sat in only one column across 12 seeds: ${[...cols]}`);
 });
+
+// A span that does not divide the grid leaves a spare column. That column is
+// the MARGIN column, and a margin column sits at the outer (fore) edge — right
+// on a recto, left on a verso (MB p.55). Pinned to column 0 on every page it
+// jams the text against the spine, and every page looks identical.
+test('the spare column is a margin column, and it mirrors', () => {
+  const T = typeSystem({ module: 24, roles: {
+    display: style(18, 6, { font: 'helvetica', weight: 'bold' }),
+    body: style(9, 3),
+    caption: style(8, 4, { font: 'helvetica' }),
+  } }).roles;
+  const makeGrid = ({ side }) => grid({
+    page: { w: 420, h: 620 }, margins: { inner: 38, head: 38, outer: 42, tail: 56 },
+    columns: 4, columnGutter: 12, line: T.body.lineHeight, rows: 7, rowGutterLines: 1, side,
+  });
+  // text spans 3 of 4 columns: one column left over
+  const { pages } = composeDocument({
+    grid: makeGrid, styles: T, story: [('word ').repeat(600)], seed: 'm', textSpan: 3,
+  });
+  assert.ok(pages.length >= 2);
+  const startCol = (p) => {
+    const g = p.grid, step = g.fields[0].w + g.columnGutter;
+    const body = p.items.filter((i) => i.kind === 'text' && i.rect.w > 2 * step);
+    return Math.min(...body.map((i) => Math.round((i.rect.x - g.typeArea.x) / step)));
+  };
+  assert.equal(startCol(pages[0]), 0, 'recto: text at the spine, margin at the fore edge');
+  assert.equal(startCol(pages[1]), 1, 'verso: the margin column crosses to the other side');
+});

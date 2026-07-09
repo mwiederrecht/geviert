@@ -2585,6 +2585,10 @@ var Geviert = (() => {
       const capStyle = styles.caption ?? styles.body;
       const snap = textSnap ?? textSpan > 1;
       const colStep = Math.max(1, Math.min(textSpan, C));
+      const nTextCols = Math.max(1, Math.floor(C / colStep));
+      const spare = C - nTextCols * colStep;
+      const colOffset = spare > 0 && side === "left" ? spare : 0;
+      const colLimit = colOffset + nTextCols * colStep;
       const candidatesFor = (f3, occ, trims) => {
         const anchorCol = Math.min(C - 1, Math.floor((f3.wordIdx - cursor) / capacity * C));
         const sizeList = (f3.sizes ?? [{ cols: f3.cols ?? 1, rows: f3.rows ?? 1 }]).map((s) => ({ w: Math.min(s.cols, C), h: Math.min(s.rows, R) }));
@@ -2599,7 +2603,9 @@ var Geviert = (() => {
           }
           const probe = g.field(0, 0, w, h);
           const aspectErr = f3.aspect ? Math.abs(Math.log(probe.w / probe.h / f3.aspect)) : 0;
-          for (let c = 0; c + w <= C; c += snap ? colStep : 1) for (let r = 0; r + h <= R; r++) {
+          const cFrom = snap ? colOffset : 0;
+          const cTo = snap ? colLimit : C;
+          for (let c = cFrom; c + w <= cTo; c += snap ? colStep : 1) for (let r = 0; r + h <= R; r++) {
             if (r + h === R && f3.caption) continue;
             let free = true;
             for (let ci = c; ci < c + w && free; ci++) {
@@ -2748,9 +2754,9 @@ var Geviert = (() => {
         for (let ci = pc; ci < pc + w; ci++) for (let ri = pr; ri < pr + h; ri++) occupied.add(ci + ":" + ri);
         f3.placed = { page: pageNo, c: pc, r: pr, w, h, aspectErr: x.aspectErr };
       }
-      const span = Math.max(1, Math.min(textSpan, C));
+      const span = colStep;
       const segments = [];
-      for (let c = 0; c + span <= C; c += span) {
+      for (let c = colOffset; c + span <= colLimit; c += span) {
         let runStart = null;
         for (let r = 0; r <= R; r++) {
           let free = r < R;
