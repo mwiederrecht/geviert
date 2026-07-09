@@ -80,12 +80,27 @@ const mg = mobileGrid({ unit: 10, units: 58 });
 mg.field(4, 1, 0, 2, 3);                     // a field on the 4-column division
 ```
 
+- **Morphological box** (`box.js`) — Gerstner's enumerable parameter space
+  (KG pp.58-60), with his own typogram box shipped verbatim as
+  `GERSTNER_TYPOGRAM`; `pick(seed)` chooses style chains the way `layout(seed)`
+  chooses placements
+- **Caption system** — `captionFit()`/`gutterCaption()` put captions IN the
+  row gutter the grid was constructed to hold (MB p.63); `figure()` bundles
+  picture + caption into one whole-line extent nothing can crowd
+- **Real fonts** — `registerFont()` takes exact widths/metrics + optional
+  embedded data URI; `tools/font-metrics.mjs` extracts everything from a
+  TTF/OTF (via opentype.js)
+
 ## Running
 
 ```
-npm test           # 29 canon tests — every assertion cites a book page
-npm run examples   # examples/out/: reference grids, the KG p.61 figure,
-                   # and a 12-seed contact sheet from one programme
+npm test             # 41 canon tests — assertions cite book pages
+npm run examples     # examples/out/: grids, KG p.61 figure, contact sheet,
+                     # plate reproductions, 6 typeset editions, mobile poster
+npm run build        # dist/geviert.js (+ .min) browser bundle
+npm run playground   # http://localhost:4470/playground/ — templates, seed
+                     # scrubbing, lock-and-reroll, overlays, SVG download
+node tools/svg-to-pdf.mjs in.svg out.pdf   # print-ready PDF at true size
 ```
 
 ## Status

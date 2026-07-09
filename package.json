@@ -15,7 +15,9 @@
   ],
   "scripts": {
     "test": "node --test \"test/**/*.test.js\"",
-    "examples": "node examples/make.mjs"
+    "examples": "node examples/make.mjs && node examples/pages.mjs",
+    "build": "esbuild src/index.js --bundle --format=iife --global-name=Geviert --outfile=dist/geviert.js && esbuild src/index.js --bundle --format=iife --global-name=Geviert --minify --outfile=dist/geviert.min.js",
+    "playground": "node tools/serve.mjs"
   },
   "keywords": [
     "grid",
@@ -30,5 +32,8 @@
     "svg"
   ],
   "author": "Melissa Wiederrecht",
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "esbuild": "^0.28.1"
+  }
 }

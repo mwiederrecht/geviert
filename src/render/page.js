@@ -3,7 +3,7 @@
 // images clipped to field rects, rules, blocks. This is where the grid stops
 // being a diagram and becomes a page.
 
-import { fontMetrics, breakLines } from '../type.js';
+import { fontMetrics, breakLines, fontFaceCSS } from '../type.js';
 import { Rand } from '../random.js';
 
 const f = (x) => +x.toFixed(2);
@@ -45,6 +45,8 @@ export function renderPage({ grid: g, page, items = [], showGrid = false, showBa
     else throw new Error(`Unknown item kind '${item.kind}'`);
   }
 
+  const faces = fontFaceCSS();
+  if (faces) defs += `<style>${faces}</style>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f(pg.w)} ${f(pg.h)}" width="${f(pg.w * scale)}" height="${f(pg.h * scale)}">` +
     (defs ? `<defs>${defs}</defs>` : '') + body + '</svg>';
 }
@@ -54,9 +56,29 @@ function textItem(rect, item) {
   if (!st || !st.lineHeight) throw new Error(`text item needs a style() (got: ${JSON.stringify(st)})`);
   const m = fontMetrics(st.font);
   const lh = st.lineHeight;
+
+  // The tint/text edge rule (MB pp.101-103): text and tint must not share
+  // both lateral edges. mode 'inset' keeps the tint on the field and indents
+  // the text "a few points, depending on the size of the face" (solution a);
+  // mode 'bleed' keeps the text on the field and extends the tint beyond it
+  // (solution b).
+  let tintSvg = '';
+  let textRect = rect;
+  if (item.tint) {
+    const pad = item.tint.pad ?? Math.max(3, st.size * 0.5);
+    const fill = item.tint.fill ?? '#c8102e';
+    if ((item.tint.mode ?? 'inset') === 'inset') {
+      tintSvg = `<rect x="${f(rect.x)}" y="${f(rect.y)}" width="${f(rect.w)}" height="${f(rect.h)}" fill="${fill}"/>`;
+      textRect = { x: rect.x + pad, y: rect.y, w: rect.w - 2 * pad, h: rect.h };
+    } else {
+      tintSvg = `<rect x="${f(rect.x - pad)}" y="${f(rect.y)}" width="${f(rect.w + 2 * pad)}" height="${f(rect.h)}" fill="${fill}"/>`;
+    }
+  }
+  rect = textRect;
+
   const maxLines = Math.max(0, Math.floor(rect.h / lh + 1e-6));
   const lines = (item.lines ?? breakLines(item.text, rect.w, st)).slice(0, maxLines);
-  if (lines.length === 0) return '';
+  if (lines.length === 0) return tintSvg;
 
   // Baseline of line i sits at the bottom of its line slot, minus the descender
   // — so the LAST line "stands on the bottom limit" of a full field (MB p.58).
@@ -71,7 +93,7 @@ function textItem(rect, item) {
   const anchor = item.align === 'center' ? ` text-anchor="middle"` : '';
   const tx = item.align === 'center' ? rect.x + rect.w / 2 : rect.x;
 
-  let s = `<g ${fontAttrs} fill="${fill}"${anchor}>`;
+  let s = tintSvg + `<g ${fontAttrs} fill="${fill}"${anchor}>`;
   lines.forEach((line, i) => {
     const baseline = rect.y + (startSlot + i + 1) * lh - descent;
     s += `<text x="${f(tx)}" y="${f(baseline)}">${esc(line)}</text>`;

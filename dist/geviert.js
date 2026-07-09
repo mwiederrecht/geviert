@@ -1,0 +1,1748 @@
+var Geviert = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // src/index.js
+  var index_exports = {};
+  __export(index_exports, {
+    ANGLO_PER_DIDOT: () => ANGLO_PER_DIDOT,
+    CICERO_PT: () => CICERO_PT,
+    DEFAULT_WEIGHTS: () => DEFAULT_WEIGHTS,
+    DIDOT_PT_MM: () => DIDOT_PT_MM,
+    GERSTNER_TYPOGRAM: () => GERSTNER_TYPOGRAM,
+    MARGIN_CANONS: () => MARGIN_CANONS,
+    PAPER_MM: () => PAPER_MM,
+    Rand: () => Rand,
+    above: () => above,
+    align: () => align,
+    below: () => below,
+    breakLines: () => breakLines,
+    captionBelow: () => captionBelow,
+    captionFit: () => captionFit,
+    cicero: () => cicero,
+    cm: () => cm,
+    columnWidth: () => columnWidth,
+    distinctSizes: () => distinctSizes,
+    field: () => field,
+    figure: () => figure,
+    folio: () => folio,
+    fontFaceCSS: () => fontFaceCSS,
+    fontMetrics: () => fontMetrics,
+    gerstnerNumber: () => gerstnerNumber,
+    grid: () => grid,
+    gutterCaption: () => gutterCaption,
+    inch: () => inch,
+    lineDivisions: () => lineDivisions,
+    mabove: () => mabove,
+    malign: () => malign,
+    marginAdvisories: () => marginAdvisories,
+    marginsForAreaFraction: () => marginsForAreaFraction,
+    marginsFromRatio: () => marginsFromRatio,
+    mbelow: () => mbelow,
+    measure: () => measure,
+    mfield: () => mfield,
+    mm: () => mm,
+    mobileGrid: () => mobileGrid,
+    mobileProgramme: () => mobileProgramme,
+    mobileWidths: () => mobileWidths,
+    morphologicalBox: () => morphologicalBox,
+    mwhitespace: () => mwhitespace,
+    paper: () => paper,
+    presets: () => presets,
+    programme: () => programme,
+    pt: () => pt,
+    registerFont: () => registerFont,
+    renderPage: () => renderPage,
+    renderSVG: () => renderSVG,
+    scoreLayout: () => scoreLayout,
+    sfc32: () => sfc32,
+    style: () => style,
+    subtitleSlot: () => subtitleSlot,
+    toCicero: () => toCicero,
+    toMM: () => toMM,
+    typeArea: () => typeArea,
+    typeSystem: () => typeSystem,
+    whitespace: () => whitespace,
+    wordsPerLine: () => wordsPerLine,
+    xmur3: () => xmur3
+  });
+
+  // src/units.js
+  var DIDOT_PT_MM = 0.376;
+  var CICERO_PT = 12;
+  var ANGLO_PER_DIDOT = 1.07;
+  var pt = (x) => x;
+  var cicero = (c, p = 0) => c * CICERO_PT + p;
+  var mm = (x) => x / DIDOT_PT_MM;
+  var cm = (x) => mm(x * 10);
+  var inch = (x) => mm(x * 25.4);
+  var toMM = (points) => points * DIDOT_PT_MM;
+  var toCicero = (points) => ({ c: Math.floor(points / CICERO_PT), p: points % CICERO_PT });
+  var PAPER_MM = {
+    A0: [841, 1189],
+    A1: [594, 841],
+    A2: [420, 594],
+    A3: [297, 420],
+    A4: [210, 297],
+    A5: [148, 210],
+    A6: [105, 148],
+    A7: [74, 105],
+    A8: [52, 74],
+    A9: [37, 52],
+    A10: [26, 37],
+    B0: [1e3, 1414],
+    C0: [917, 1297],
+    LETTER: [215.9, 279.4]
+  };
+  function paper(name, orientation = "portrait") {
+    const size = PAPER_MM[String(name).toUpperCase()];
+    if (!size) throw new Error(`Unknown paper size: ${name}`);
+    const [wmm, hmm] = size;
+    return orientation === "landscape" ? { w: mm(hmm), h: mm(wmm) } : { w: mm(wmm), h: mm(hmm) };
+  }
+
+  // src/divisions.js
+  function lineDivisions(N, g = 1) {
+    const out = [];
+    for (let k = 1; k <= N; k++) {
+      const usable = N - (k - 1) * g;
+      if (usable < k) break;
+      if (usable % k === 0) out.push({ fields: k, lines: usable / k });
+    }
+    return out.sort((a, b) => b.fields - a.fields);
+  }
+  function columnWidth(N, n, g = 2) {
+    const usable = N - (n - 1) * g;
+    if (usable <= 0 || usable % n !== 0) return null;
+    return usable / n;
+  }
+  function mobileWidths(N, divisions, g = 2) {
+    const widths = {};
+    for (const n of divisions) {
+      const w = columnWidth(N, n, g);
+      if (w === null) {
+        throw new Error(
+          `${N} units do not divide into ${n} columns with ${g}-unit gutters; try N = ${gerstnerNumber(divisions, g)} (the minimal valid unit count)`
+        );
+      }
+      widths[n] = w;
+    }
+    return widths;
+  }
+  function gerstnerNumber(divisions, g = 2, limit = 1e5) {
+    const ns = [...new Set(divisions)].sort((a, b) => a - b);
+    const min = Math.max(...ns.map((n) => n + (n - 1) * g));
+    for (let N = min; N <= limit; N++) {
+      if (ns.every((n) => columnWidth(N, n, g) !== null)) return N;
+    }
+    throw new Error(`No unit count \u2264 ${limit} divides into columns {${ns}} at gutter ${g}`);
+  }
+
+  // src/typearea.js
+  var MARGIN_CANONS = {
+    // "Well-proportioned margins", MB p.41 example 4 — inner:head:outer:tail
+    mb: { inner: 1, head: 1.5, outer: 2, tail: 3 },
+    // Classic Golden-Section spread construction, MB p.51 diagram 3
+    golden: { inner: 3, head: 5, outer: 5, tail: 8 }
+  };
+  function marginsFromRatio(ratio, scale) {
+    const r = typeof ratio === "string" ? MARGIN_CANONS[ratio] : ratio;
+    if (!r) throw new Error(`Unknown margin canon: ${ratio}`);
+    return { inner: r.inner * scale, head: r.head * scale, outer: r.outer * scale, tail: r.tail * scale };
+  }
+  function marginsForAreaFraction(page, ratio, fraction = 0.5) {
+    const r = typeof ratio === "string" ? MARGIN_CANONS[ratio] : ratio;
+    const X = r.inner + r.outer, Y = r.head + r.tail;
+    const { w: W, h: H } = page;
+    const a = X * Y, b = -(W * Y + H * X), c = (1 - fraction) * W * H;
+    const disc = b * b - 4 * a * c;
+    if (disc < 0) throw new Error("No margin scale achieves that area fraction");
+    const s = (-b - Math.sqrt(disc)) / (2 * a);
+    return marginsFromRatio(r, s);
+  }
+  function typeArea(page, margins, side = "right") {
+    const left = side === "left" ? margins.outer : margins.inner;
+    const right = side === "left" ? margins.inner : margins.outer;
+    const w = page.w - left - right;
+    const h = page.h - margins.head - margins.tail;
+    if (w <= 0 || h <= 0) throw new Error("Margins consume the whole page");
+    return { x: left, y: margins.head, w, h };
+  }
+  function marginAdvisories(margins, trimAllowance = mmTrim()) {
+    const out = [];
+    const vals = [margins.inner, margins.head, margins.outer, margins.tail];
+    if (new Set(vals.map((v) => v.toFixed(3))).size === 1) {
+      out.push('Margins equal on all four sides: "an impression of indecision and dullness" (MB p.41)');
+    }
+    if (margins.tail <= margins.head) {
+      out.push('Tail not deeper than head: the type area should float high, or it "looks as though it is going to fall out of the page" (MB p.51)');
+    }
+    const min = Math.min(...vals);
+    if (min < trimAllowance) {
+      out.push(`Smallest margin ${min.toFixed(1)}pt is inside the trim allowance (up to 5 mm can be lost in cutting, MB p.39)`);
+    }
+    return out;
+  }
+  function mmTrim() {
+    return 5 / 0.376;
+  }
+
+  // src/grid.js
+  function grid(spec) {
+    const page = resolvePage(spec.page);
+    if (spec.fieldWidth != null && spec.fieldHeight != null) return plateGrid(page, spec);
+    return canonGrid(page, spec);
+  }
+  function resolvePage(p) {
+    if (p == null) return paper("A4");
+    if (typeof p === "string") return paper(p);
+    if (Array.isArray(p)) return paper(p[0], p[1]);
+    if (p.w > 0 && p.h > 0) return { w: p.w, h: p.h };
+    throw new Error("page must be a paper name or {w, h} in points");
+  }
+  function resolveMargins(page, m) {
+    if (m == null) throw new Error("canon mode requires margins");
+    if (typeof m === "string" || m.ratio) {
+      const name = typeof m === "string" ? m : m.ratio;
+      const scale = m.scale ?? page.w / 20;
+      return marginsFromRatio(name, scale);
+    }
+    return m;
+  }
+  function canonGrid(page, spec) {
+    const {
+      columns = 2,
+      columnGutter = 12,
+      line,
+      rows = 4,
+      rowGutterLines = 1,
+      side = "right"
+    } = spec;
+    if (!(line > 0)) throw new Error("canon mode requires line (type size + leading, in points)");
+    const margins = resolveMargins(page, spec.margins);
+    const draft = typeArea(page, margins, side);
+    const g = rowGutterLines;
+    let N = Math.floor(draft.h / line);
+    let m = Math.floor((N - (rows - 1) * g) / rows);
+    if (m < 1) throw new Error(`Type area too shallow for ${rows} field rows at ${line}pt lines`);
+    N = rows * m + (rows - 1) * g;
+    const depth = N * line;
+    const columnWidth2 = (draft.w - (columns - 1) * columnGutter) / columns;
+    if (columnWidth2 <= 0) throw new Error("Column gutters consume the type area");
+    return buildGeometry({
+      page,
+      spec,
+      typeArea: { x: draft.x, y: draft.y, w: draft.w, h: depth },
+      columns,
+      columnWidth: columnWidth2,
+      columnGutter,
+      rows,
+      fieldHeight: m * line,
+      rowGutter: g * line,
+      line,
+      linesPerField: m,
+      rowGutterLines: g,
+      totalLines: N,
+      adjusted: { draftDepth: draft.h, draftLines: Math.floor(draft.h / line) }
+    });
+  }
+  function plateGrid(page, spec) {
+    const {
+      fieldWidth,
+      fieldHeight,
+      columns,
+      rows,
+      columnGutter,
+      rowGutter,
+      line = null
+    } = spec;
+    for (const [k, v] of Object.entries({ fieldWidth, fieldHeight, columns, rows, columnGutter, rowGutter })) {
+      if (!(v > 0)) throw new Error(`plate mode requires ${k}`);
+    }
+    const w = columns * fieldWidth + (columns - 1) * columnGutter;
+    const h = rows * fieldHeight + (rows - 1) * rowGutter;
+    if (w > page.w || h > page.h) throw new Error("Grid exceeds the page");
+    let x, y;
+    if (spec.position && spec.position !== "float") {
+      ({ x, y } = spec.position);
+    } else {
+      x = (page.w - w) / 3;
+      y = (page.h - h) / 3;
+    }
+    return buildGeometry({
+      page,
+      spec,
+      typeArea: { x, y, w, h },
+      columns,
+      columnWidth: fieldWidth,
+      columnGutter,
+      rows,
+      fieldHeight,
+      rowGutter,
+      line,
+      linesPerField: line ? Math.round(fieldHeight / line) : null,
+      rowGutterLines: line ? Math.round(rowGutter / line) : null,
+      totalLines: line ? Math.round(h / line) : null,
+      adjusted: null
+    });
+  }
+  function buildGeometry(g) {
+    const { typeArea: ta, columns, columnWidth: columnWidth2, columnGutter, rows, fieldHeight, rowGutter } = g;
+    const cols = [];
+    for (let c = 0; c < columns; c++) cols.push({ x: ta.x + c * (columnWidth2 + columnGutter), w: columnWidth2 });
+    const rowList = [];
+    for (let r = 0; r < rows; r++) rowList.push({ y: ta.y + r * (fieldHeight + rowGutter), h: fieldHeight });
+    const fields = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < columns; c++) {
+      fields.push({ c, r, x: cols[c].x, y: rowList[r].y, w: columnWidth2, h: fieldHeight });
+    }
+    const baselines = [];
+    if (g.line) {
+      for (let i = 1; i <= g.totalLines; i++) baselines.push(ta.y + i * g.line);
+    }
+    const geometry = {
+      page: g.page,
+      typeArea: ta,
+      columns: cols,
+      rows: rowList,
+      fields,
+      line: g.line,
+      linesPerField: g.linesPerField,
+      rowGutterLines: g.rowGutterLines,
+      totalLines: g.totalLines,
+      columnGutter,
+      rowGutter,
+      adjusted: g.adjusted,
+      // Merged block of fields: c..c+cSpan-1 × r..r+rSpan-1, including the
+      // gutters interior to the span (fields merge, p.60).
+      field(c, r, cSpan = 1, rSpan = 1) {
+        if (c < 0 || r < 0 || c + cSpan > columns || r + rSpan > rows) {
+          throw new Error(`field(${c},${r},${cSpan},${rSpan}) outside ${columns}\xD7${rows} grid`);
+        }
+        return {
+          x: cols[c].x,
+          y: rowList[r].y,
+          w: cSpan * columnWidth2 + (cSpan - 1) * columnGutter,
+          h: rSpan * fieldHeight + (rSpan - 1) * rowGutter
+        };
+      },
+      // The permitted picture-format vocabulary: every w×h field span
+      // (MB p.75: 8 formats; p.79: 20; pp.90-92: 32 — always columns × rows).
+      formats() {
+        const out = [];
+        for (let w = 1; w <= columns; w++) for (let h = 1; h <= rows; h++) {
+          out.push({ cSpan: w, rSpan: h, ...sizeOf(w, h) });
+        }
+        return out;
+      },
+      baselines() {
+        return baselines.slice();
+      }
+    };
+    function sizeOf(cSpan, rSpan) {
+      return {
+        w: cSpan * columnWidth2 + (cSpan - 1) * columnGutter,
+        h: rSpan * fieldHeight + (rSpan - 1) * rowGutter
+      };
+    }
+    return geometry;
+  }
+  var presets = {
+    // 8 fields = 2×4; field 19c × 12c9; gutters 12pt / 15pt (p.73)
+    mb8: (opts = {}) => grid({
+      page: "A4",
+      columns: 2,
+      rows: 4,
+      fieldWidth: cicero(19),
+      fieldHeight: cicero(12, 9),
+      columnGutter: 12,
+      rowGutter: 15,
+      line: opts.line ?? 12,
+      ...opts
+    }),
+    // 20 fields = 4×5; field 8c10 × 9c10; gutters 16pt / 14pt (p.77)
+    mb20: (opts = {}) => grid({
+      page: "A4",
+      columns: 4,
+      rows: 5,
+      fieldWidth: cicero(8, 10),
+      fieldHeight: cicero(9, 10),
+      columnGutter: 16,
+      rowGutter: 14,
+      line: opts.line ?? 12,
+      ...opts
+    }),
+    // 32 fields = 4×8; field 9c × 5c9; gutters 12pt / 15pt (p.88) — the book's own grid
+    mb32: (opts = {}) => grid({
+      page: "A4",
+      columns: 4,
+      rows: 8,
+      fieldWidth: cicero(9),
+      fieldHeight: cicero(5, 9),
+      columnGutter: 12,
+      rowGutter: 15,
+      line: opts.line ?? 12,
+      ...opts
+    })
+  };
+
+  // src/mobile.js
+  function mobileGrid({
+    unit = 10,
+    // points per unit (one line incl. lead)
+    units = 58,
+    // units across (and down — the area is square in units)
+    unitsDown = null,
+    // override for non-square areas
+    gutter = 2,
+    // units between columns/rows
+    divisions = [1, 2, 3, 4, 5, 6],
+    origin = { x: 0, y: 0 }
+  } = {}) {
+    const N = units;
+    const M = unitsDown ?? units;
+    const widths = mobileWidths(N, divisions, gutter);
+    const heights = mobileWidths(M, divisions, gutter);
+    const size = { w: N * unit, h: M * unit };
+    function tracks(count, span, sizes) {
+      const w = sizes[count];
+      const out = [];
+      for (let i = 0; i < count; i++) out.push({ start: i * (w + gutter), size: w });
+      return out;
+    }
+    const byDivision = {};
+    for (const n of divisions) {
+      byDivision[n] = {
+        n,
+        columnUnits: widths[n],
+        rowUnits: heights[n],
+        columns: tracks(n, N, widths).map((t) => ({ x: origin.x + t.start * unit, w: t.size * unit })),
+        rows: tracks(n, M, heights).map((t) => ({ y: origin.y + t.start * unit, h: t.size * unit }))
+      };
+    }
+    return {
+      unit,
+      units: N,
+      unitsDown: M,
+      gutter,
+      divisions: divisions.slice(),
+      origin,
+      size,
+      byDivision,
+      // Field on division n: columns c..c+cSpan-1 × rows r..r+rSpan-1, gutters
+      // interior to the span included.
+      field(n, c, r, cSpan = 1, rSpan = 1) {
+        const d = byDivision[n];
+        if (!d) throw new Error(`Division ${n} not in this grid`);
+        if (c < 0 || r < 0 || c + cSpan > n || r + rSpan > n) {
+          throw new Error(`field(${n}: ${c},${r},${cSpan},${rSpan}) outside ${n}\xD7${n} division`);
+        }
+        const cu = d.columnUnits, ru = d.rowUnits;
+        return {
+          x: origin.x + c * (cu + gutter) * unit,
+          y: origin.y + r * (ru + gutter) * unit,
+          w: (cSpan * cu + (cSpan - 1) * gutter) * unit,
+          h: (rSpan * ru + (rSpan - 1) * gutter) * unit
+        };
+      },
+      // Compound field: column division and row division chosen INDEPENDENTLY —
+      // a block can be 2-division wide and 6-division deep. This is the real
+      // freedom of the mobile grid: all divisions coexist on both axes.
+      fieldCR({ colDiv, rowDiv, c, r, cSpan = 1, rSpan = 1 }) {
+        const dc = byDivision[colDiv], dr = byDivision[rowDiv];
+        if (!dc || !dr) throw new Error(`Divisions ${colDiv}/${rowDiv} not in this grid`);
+        if (c < 0 || r < 0 || c + cSpan > colDiv || r + rSpan > rowDiv) {
+          throw new Error(`fieldCR outside ${colDiv}\xD7${rowDiv} division`);
+        }
+        const cu = dc.columnUnits, ru = dr.rowUnits;
+        return {
+          x: origin.x + c * (cu + gutter) * unit,
+          y: origin.y + r * (ru + gutter) * unit,
+          w: (cSpan * cu + (cSpan - 1) * gutter) * unit,
+          h: (rSpan * ru + (rSpan - 1) * gutter) * unit
+        };
+      },
+      // Every unit boundary (the fine mesh the divisions all live on).
+      unitLines() {
+        const v = [], h = [];
+        for (let i = 0; i <= N; i++) v.push(origin.x + i * unit);
+        for (let j = 0; j <= M; j++) h.push(origin.y + j * unit);
+        return { vertical: v, horizontal: h };
+      }
+    };
+  }
+
+  // src/constraints.js
+  var FieldConstraint = class {
+    constructor(name) {
+      this.kind = "unary";
+      this.name = name;
+      this.tests = [];
+    }
+    _add(fn) {
+      this.tests.push(fn);
+      return this;
+    }
+    test(a, g) {
+      return this.tests.every((t) => t(a, g));
+    }
+    cols(n) {
+      return this._add((a) => a.cSpan === n);
+    }
+    minCols(n) {
+      return this._add((a) => a.cSpan >= n);
+    }
+    maxCols(n) {
+      return this._add((a) => a.cSpan <= n);
+    }
+    rows(n) {
+      return this._add((a) => a.rSpan === n);
+    }
+    minRows(n) {
+      return this._add((a) => a.rSpan >= n);
+    }
+    maxRows(n) {
+      return this._add((a) => a.rSpan <= n);
+    }
+    at(c, r) {
+      return this._add((a) => a.c === c && a.r === r);
+    }
+    inColumns(list) {
+      return this._add((a) => {
+        for (let i = a.c; i < a.c + a.cSpan; i++) if (!list.includes(i)) return false;
+        return true;
+      });
+    }
+    fullWidth() {
+      return this._add((a, g) => a.cSpan === g.columns.length);
+    }
+    // Item lies fully inside the top/middle/bottom band covering `frac` of the rows.
+    inBand(where, frac = 1 / 3) {
+      return this._add((a, g) => {
+        const R = g.rows.length;
+        const depth = Math.max(1, Math.round(R * frac));
+        if (where === "top") return a.r + a.rSpan <= depth;
+        if (where === "bottom") return a.r >= R - depth;
+        if (where === "middle") {
+          const lo = Math.floor((R - depth) / 2);
+          return a.r >= lo && a.r + a.rSpan <= lo + depth;
+        }
+        throw new Error(`inBand: unknown band '${where}'`);
+      });
+    }
+    touchesTop() {
+      return this._add((a) => a.r === 0);
+    }
+    touchesBottom() {
+      return this._add((a, g) => a.r + a.rSpan === g.rows.length);
+    }
+  };
+  var AlignConstraint = class {
+    constructor(a, b) {
+      this.kind = "binary";
+      this.a = a;
+      this.b = b;
+      this.tests = [];
+    }
+    _add(fn) {
+      this.tests.push(fn);
+      return this;
+    }
+    test(pa, pb) {
+      return this.tests.every((t) => t(pa, pb));
+    }
+    leftEdge() {
+      return this._add((pa, pb) => pa.c === pb.c);
+    }
+    rightEdge() {
+      return this._add((pa, pb) => pa.c + pa.cSpan === pb.c + pb.cSpan);
+    }
+    topEdge() {
+      return this._add((pa, pb) => pa.r === pb.r);
+    }
+    bottomEdge() {
+      return this._add((pa, pb) => pa.r + pa.rSpan === pb.r + pb.rSpan);
+    }
+    sameColumns() {
+      return this.leftEdge().rightEdge();
+    }
+    sameRows() {
+      return this.topEdge().bottomEdge();
+    }
+  };
+  var OrderConstraint = class {
+    // a entirely below b (or above), optionally with a minimum row gap.
+    constructor(a, b, dir) {
+      this.kind = "binary";
+      this.a = a;
+      this.b = b;
+      this.dir = dir;
+      this.gap = 0;
+    }
+    byAtLeast(rows) {
+      this.gap = rows;
+      return this;
+    }
+    test(pa, pb) {
+      if (this.dir === "below") return pa.r >= pb.r + pb.rSpan + this.gap;
+      return pa.r + pa.rSpan + this.gap <= pb.r;
+    }
+  };
+  var WhitespaceConstraint = class {
+    constructor() {
+      this.kind = "global";
+      this.min = 0;
+    }
+    atLeast(frac) {
+      this.min = frac;
+      return this;
+    }
+    test(assignments, g) {
+      const total = g.columns.length * g.rows.length;
+      let occupied = 0;
+      const seen = /* @__PURE__ */ new Set();
+      for (const a of Object.values(assignments)) {
+        for (let c = a.c; c < a.c + a.cSpan; c++) for (let r = a.r; r < a.r + a.rSpan; r++) {
+          const key = c + ":" + r;
+          if (!seen.has(key)) {
+            seen.add(key);
+            occupied++;
+          }
+        }
+      }
+      return 1 - occupied / total >= this.min;
+    }
+  };
+  var DistinctSizesConstraint = class {
+    // "The fewer the differences in the size of the illustrations, the quieter
+    // the impression created by the design." (MB p.11)
+    constructor() {
+      this.kind = "global";
+      this.max = Infinity;
+    }
+    atMost(n) {
+      this.max = n;
+      return this;
+    }
+    test(assignments) {
+      const sizes = new Set(Object.values(assignments).map((a) => a.cSpan + "x" + a.rSpan));
+      return sizes.size <= this.max;
+    }
+  };
+  var field = (name) => new FieldConstraint(name);
+  var align = (a, b) => new AlignConstraint(a, b);
+  var below = (a, b) => new OrderConstraint(a, b, "below");
+  var above = (a, b) => new OrderConstraint(a, b, "above");
+  var whitespace = () => new WhitespaceConstraint();
+  var distinctSizes = () => new DistinctSizesConstraint();
+
+  // src/random.js
+  function xmur3(str) {
+    let h = 1779033703 ^ str.length;
+    for (let i = 0; i < str.length; i++) {
+      h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+      h = h << 13 | h >>> 19;
+    }
+    return function() {
+      h = Math.imul(h ^ h >>> 16, 2246822507);
+      h = Math.imul(h ^ h >>> 13, 3266489909);
+      return (h ^= h >>> 16) >>> 0;
+    };
+  }
+  function sfc32(a, b, c, d) {
+    return function() {
+      a >>>= 0;
+      b >>>= 0;
+      c >>>= 0;
+      d >>>= 0;
+      let t = a + b | 0;
+      a = b ^ b >>> 9;
+      b = c + (c << 3) | 0;
+      c = c << 21 | c >>> 11;
+      d = d + 1 | 0;
+      t = t + d | 0;
+      c = c + t | 0;
+      return (t >>> 0) / 4294967296;
+    };
+  }
+  var Rand = class {
+    constructor(seed) {
+      const s = String(seed);
+      const h = xmur3(s);
+      this.r = sfc32(h(), h(), h(), h());
+    }
+    // float in [0, 1)
+    dec() {
+      return this.r();
+    }
+    // float in [a, b)
+    num(a, b) {
+      return a + (b - a) * this.r();
+    }
+    // integer in [a, b] inclusive
+    int(a, b) {
+      return Math.floor(this.num(a, b + 1));
+    }
+    // pick one element
+    choice(arr) {
+      return arr[this.int(0, arr.length - 1)];
+    }
+    // true with probability p
+    bool(p = 0.5) {
+      return this.r() < p;
+    }
+    // Fisher-Yates shuffle (returns a new array)
+    shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = this.int(0, i);
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+  };
+
+  // src/score.js
+  var DEFAULT_WEIGHTS = {
+    sharedEdges: 1,
+    // alignment axes calm the page (MB pp.60, 91)
+    fewSizes: 2,
+    // fewer distinct sizes = quieter (MB p.11)
+    whitespaceTarget: 2,
+    // pictures must dominate their whitespace, but a
+    // rest zone matters (MB pp.69-70) — target band, not max
+    balance: 1
+    // type area floats high; mass shouldn't sink (MB p.51)
+  };
+  function scoreLayout(assignments, g, weights = DEFAULT_WEIGHTS) {
+    const items = Object.values(assignments);
+    if (items.length === 0) return 0;
+    const C = g.columns.length, R = g.rows.length;
+    let shared = 0;
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+      const a = items[i], b = items[j];
+      if (a.c === b.c) shared++;
+      if (a.c + a.cSpan === b.c + b.cSpan) shared++;
+      if (a.r === b.r) shared++;
+      if (a.r + a.rSpan === b.r + b.rSpan) shared++;
+    }
+    const sharedScore = shared / (items.length * 2);
+    const sizes = new Set(items.map((a) => a.cSpan + "x" + a.rSpan)).size;
+    const fewScore = sizes <= 2 ? 1 : Math.max(0, 1 - (sizes - 2) * 0.34);
+    const occupied = /* @__PURE__ */ new Set();
+    for (const a of items) for (let c = a.c; c < a.c + a.cSpan; c++) for (let r = a.r; r < a.r + a.rSpan; r++) occupied.add(c + ":" + r);
+    const ws = 1 - occupied.size / (C * R);
+    const wsScore = ws < 0.15 ? ws / 0.15 : ws > 0.45 ? Math.max(0, 1 - (ws - 0.45) / 0.35) : 1;
+    let mass = 0, my = 0;
+    for (const key of occupied) {
+      my += (+key.split(":")[1] + 0.5) / R;
+      mass++;
+    }
+    const comY = my / mass;
+    const balScore = comY <= 0.5 ? 1 - Math.abs(comY - 0.42) : Math.max(0, 1 - (comY - 0.5) * 2.5);
+    return weights.sharedEdges * sharedScore + weights.fewSizes * fewScore + weights.whitespaceTarget * wsScore + weights.balance * balScore;
+  }
+
+  // src/programme.js
+  function programme({ grid: g, content, constraints = [], scoring } = {}) {
+    if (!g || !g.fields) throw new Error("programme requires a grid geometry");
+    if (!content || Object.keys(content).length === 0) throw new Error("programme requires content items");
+    const C = g.columns.length, R = g.rows.length;
+    const names = Object.keys(content);
+    const weights = { ...DEFAULT_WEIGHTS, ...scoring || {} };
+    const unary = /* @__PURE__ */ new Map();
+    const binary = [];
+    const globals = [];
+    for (const con of constraints) {
+      if (con.kind === "unary") {
+        if (!names.includes(con.name)) throw new Error(`Constraint on unknown item '${con.name}'`);
+        if (!unary.has(con.name)) unary.set(con.name, []);
+        unary.get(con.name).push(con);
+      } else if (con.kind === "binary") {
+        for (const n of [con.a, con.b]) if (!names.includes(n)) throw new Error(`Constraint on unknown item '${n}'`);
+        binary.push(con);
+      } else if (con.kind === "global") {
+        globals.push(con);
+      } else throw new Error("Unknown constraint kind");
+    }
+    function spanRange(v, max) {
+      if (v == null) return [1, max];
+      if (typeof v === "number") return [v, v];
+      return [v[0], v[1]];
+    }
+    function candidatesFor(name) {
+      const spec = content[name] || {};
+      const [minC, maxC] = spanRange(spec.cols, C);
+      const [minR, maxR] = spanRange(spec.rows, R);
+      const tests = unary.get(name) || [];
+      const out = [];
+      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+        for (let rSpan = minR; rSpan <= Math.min(maxR, R - r); rSpan++) {
+          for (let cSpan = minC; cSpan <= Math.min(maxC, C - c); cSpan++) {
+            const a = { c, r, cSpan, rSpan };
+            if (tests.every((t) => t.test(a, g))) out.push(a);
+          }
+        }
+      }
+      return out;
+    }
+    const overlaps = (a, b) => a.c < b.c + b.cSpan && b.c < a.c + a.cSpan && a.r < b.r + b.rSpan && b.r < a.r + a.rSpan;
+    function* enumerate(locks = {}) {
+      const cand = names.map((n) => locks[n] ? [locks[n]] : candidatesFor(n));
+      const placed = {};
+      function* place(i) {
+        if (i === names.length) {
+          if (globals.every((con) => con.test(placed, g))) yield { ...placed };
+          return;
+        }
+        const name = names[i];
+        outer: for (const a of cand[i]) {
+          for (let j = 0; j < i; j++) if (overlaps(a, placed[names[j]])) continue outer;
+          for (const con of binary) {
+            const pa = con.a === name ? a : placed[con.a];
+            const pb = con.b === name ? a : placed[con.b];
+            if (pa && pb && (con.a === name || con.b === name)) {
+              if (!con.test(pa, pb)) continue outer;
+            }
+          }
+          placed[name] = a;
+          yield* place(i + 1);
+          delete placed[name];
+        }
+      }
+      yield* place(0);
+    }
+    function toLayout(assignments, meta = {}) {
+      const rects = {};
+      for (const [n, a] of Object.entries(assignments)) rects[n] = g.field(a.c, a.r, a.cSpan, a.rSpan);
+      return {
+        assignments,
+        rects,
+        grid: g,
+        score: scoreLayout(assignments, g, weights),
+        ...meta
+      };
+    }
+    const api = {
+      grid: g,
+      // Every valid layout (deterministic order), up to `limit`.
+      solutions({ limit = 1e4, locks = {} } = {}) {
+        const out = [];
+        for (const a of enumerate(locks)) {
+          out.push(toLayout(a, { index: out.length }));
+          if (out.length >= limit) break;
+        }
+        return out;
+      },
+      count({ limit = 1e6, locks = {} } = {}) {
+        let n = 0;
+        for (const _ of enumerate(locks)) if (++n >= limit) break;
+        return n;
+      },
+      // Seed → one layout. Enumerates a pool, scores it, and lets the seed pick
+      // from the top `elite` fraction — sampling the good region, not merely the
+      // legal one. Deterministic: same seed, same layout.
+      layout(seed, { pool = 2e4, elite = 0.2, locks = {} } = {}) {
+        const sols = this.solutions({ limit: pool, locks });
+        if (sols.length === 0) throw new Error("Programme has no valid layouts under these constraints");
+        const ranked = sols.slice().sort((a, b) => b.score - a.score || a.index - b.index);
+        const take = Math.max(1, Math.floor(ranked.length * elite));
+        const pick = ranked[new Rand("layout:" + seed).int(0, take - 1)];
+        return { ...pick, seed };
+      },
+      // Keep some placements from a previous layout, re-solve the rest.
+      reroll(seed, { lock = [], from, ...opts } = {}) {
+        if (!from) throw new Error("reroll needs { from: previousLayout }");
+        const locks = {};
+        for (const n of lock) {
+          if (!from.assignments[n]) throw new Error(`Cannot lock unknown item '${n}'`);
+          locks[n] = from.assignments[n];
+        }
+        return this.layout(seed, { ...opts, locks });
+      }
+    };
+    return api;
+  }
+
+  // src/render/svg.js
+  var esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  var STYLE = {
+    page: "fill:white;stroke:#222;stroke-width:0.75",
+    typeArea: "fill:none;stroke:#c8102e;stroke-width:0.5;stroke-dasharray:4 3",
+    fieldStroke: "fill:none;stroke:#c8102e;stroke-width:0.5",
+    baseline: "stroke:#c8102e;stroke-width:0.25;opacity:0.35",
+    block: "fill:#9a9a9a;fill-opacity:0.85",
+    diagonal: "stroke:#c8102e;stroke-width:0.6",
+    label: "font-family:Helvetica,Arial,sans-serif;fill:white",
+    unitLine: "stroke:#c8102e;stroke-width:0.2;opacity:0.3"
+  };
+  function renderSVG(subject, opts = {}) {
+    if (subject && subject.byDivision) return renderMobile(subject, opts);
+    if (subject && subject.rects && subject.grid) return renderLayout(subject, opts);
+    if (subject && subject.fields) return renderGrid(subject, opts);
+    throw new Error("renderSVG: pass a grid geometry, a layout, or a mobile grid");
+  }
+  function open(w, h, scale) {
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f(w)} ${f(h)}" width="${f(w * scale)}" height="${f(h * scale)}">`;
+  }
+  var f = (x) => +x.toFixed(2);
+  function gridLayers(g, { showGrid = true, showBaselines = false, showTypeArea = true } = {}) {
+    let s = "";
+    if (showTypeArea) {
+      const ta = g.typeArea;
+      s += `<rect x="${f(ta.x)}" y="${f(ta.y)}" width="${f(ta.w)}" height="${f(ta.h)}" style="${STYLE.typeArea}"/>`;
+    }
+    if (showBaselines && g.line) {
+      for (const y of g.baselines()) {
+        s += `<line x1="${f(g.typeArea.x)}" y1="${f(y)}" x2="${f(g.typeArea.x + g.typeArea.w)}" y2="${f(y)}" style="${STYLE.baseline}"/>`;
+      }
+    }
+    if (showGrid) {
+      for (const fld of g.fields) {
+        s += `<rect x="${f(fld.x)}" y="${f(fld.y)}" width="${f(fld.w)}" height="${f(fld.h)}" style="${STYLE.fieldStroke}"/>`;
+      }
+    }
+    return s;
+  }
+  function renderGrid(g, opts = {}) {
+    const scale = opts.scale ?? 1;
+    let s = open(g.page.w, g.page.h, scale);
+    s += `<rect x="0" y="0" width="${f(g.page.w)}" height="${f(g.page.h)}" style="${STYLE.page}"/>`;
+    s += gridLayers(g, opts);
+    return s + "</svg>";
+  }
+  function renderLayout(layout, opts = {}) {
+    const g = layout.grid;
+    const scale = opts.scale ?? 1;
+    const labelSize = opts.labelSize ?? Math.max(6, (g.line || 12) * 0.75);
+    let s = open(g.page.w, g.page.h, scale);
+    s += `<rect x="0" y="0" width="${f(g.page.w)}" height="${f(g.page.h)}" style="${STYLE.page}"/>`;
+    s += gridLayers(g, opts);
+    for (const [name, r] of Object.entries(layout.rects)) {
+      s += `<rect x="${f(r.x)}" y="${f(r.y)}" width="${f(r.w)}" height="${f(r.h)}" style="${STYLE.block}"/>`;
+      if (opts.showDiagonals !== false) {
+        s += `<line x1="${f(r.x)}" y1="${f(r.y + r.h)}" x2="${f(r.x + r.w)}" y2="${f(r.y)}" style="${STYLE.diagonal}"/>`;
+      }
+      if (opts.showLabels !== false) {
+        s += `<text x="${f(r.x + 3)}" y="${f(r.y + labelSize + 2)}" font-size="${f(labelSize)}" style="${STYLE.label}">${esc(name)}</text>`;
+      }
+    }
+    return s + "</svg>";
+  }
+  function renderMobile(mg, opts = {}) {
+    const scale = opts.scale ?? 1;
+    const pad = opts.pad ?? mg.unit * 2;
+    const W = mg.size.w + pad * 2, H = mg.size.h + pad * 2;
+    let s = open(W, H, scale);
+    s += `<rect x="0" y="0" width="${f(W)}" height="${f(H)}" style="${STYLE.page}"/>`;
+    s += `<g transform="translate(${f(pad - mg.origin.x)},${f(pad - mg.origin.y)})">`;
+    if (opts.showUnits) {
+      const { vertical, horizontal } = mg.unitLines();
+      for (const x of vertical) s += `<line x1="${f(x)}" y1="${f(mg.origin.y)}" x2="${f(x)}" y2="${f(mg.origin.y + mg.size.h)}" style="${STYLE.unitLine}"/>`;
+      for (const y of horizontal) s += `<line x1="${f(mg.origin.x)}" y1="${f(y)}" x2="${f(mg.origin.x + mg.size.w)}" y2="${f(y)}" style="${STYLE.unitLine}"/>`;
+    }
+    const shown = opts.divisions ?? mg.divisions;
+    for (const n of shown) {
+      const d = mg.byDivision[n];
+      if (!d) continue;
+      for (const col of d.columns) for (const row of d.rows) {
+        s += `<rect x="${f(col.x)}" y="${f(row.y)}" width="${f(col.w)}" height="${f(row.h)}" style="${STYLE.fieldStroke}"/>`;
+      }
+    }
+    return s + "</g></svg>";
+  }
+
+  // src/type.js
+  var HELVETICA = {
+    " ": 278,
+    "!": 278,
+    '"': 355,
+    "#": 556,
+    "$": 556,
+    "%": 889,
+    "&": 667,
+    "'": 191,
+    "(": 333,
+    ")": 333,
+    "*": 389,
+    "+": 584,
+    ",": 278,
+    "-": 333,
+    ".": 278,
+    "/": 278,
+    "0": 556,
+    "1": 556,
+    "2": 556,
+    "3": 556,
+    "4": 556,
+    "5": 556,
+    "6": 556,
+    "7": 556,
+    "8": 556,
+    "9": 556,
+    ":": 278,
+    ";": 278,
+    "<": 584,
+    "=": 584,
+    ">": 584,
+    "?": 556,
+    "@": 1015,
+    A: 667,
+    B: 667,
+    C: 722,
+    D: 722,
+    E: 667,
+    F: 611,
+    G: 778,
+    H: 722,
+    I: 278,
+    J: 500,
+    K: 667,
+    L: 556,
+    M: 833,
+    N: 722,
+    O: 778,
+    P: 667,
+    Q: 778,
+    R: 722,
+    S: 667,
+    T: 611,
+    U: 722,
+    V: 667,
+    W: 944,
+    X: 667,
+    Y: 667,
+    Z: 611,
+    "[": 278,
+    "\\": 278,
+    "]": 278,
+    "^": 469,
+    "_": 556,
+    "`": 333,
+    a: 556,
+    b: 556,
+    c: 500,
+    d: 556,
+    e: 556,
+    f: 278,
+    g: 556,
+    h: 556,
+    i: 222,
+    j: 222,
+    k: 500,
+    l: 222,
+    m: 833,
+    n: 556,
+    o: 556,
+    p: 556,
+    q: 556,
+    r: 333,
+    s: 500,
+    t: 278,
+    u: 556,
+    v: 500,
+    w: 722,
+    x: 500,
+    y: 500,
+    z: 500,
+    "{": 334,
+    "|": 260,
+    "}": 334,
+    "~": 584
+  };
+  var TIMES = {
+    " ": 250,
+    "!": 333,
+    '"': 408,
+    "#": 500,
+    "$": 500,
+    "%": 833,
+    "&": 778,
+    "'": 180,
+    "(": 333,
+    ")": 333,
+    "*": 500,
+    "+": 564,
+    ",": 250,
+    "-": 333,
+    ".": 250,
+    "/": 278,
+    "0": 500,
+    "1": 500,
+    "2": 500,
+    "3": 500,
+    "4": 500,
+    "5": 500,
+    "6": 500,
+    "7": 500,
+    "8": 500,
+    "9": 500,
+    ":": 278,
+    ";": 278,
+    "<": 564,
+    "=": 564,
+    ">": 564,
+    "?": 444,
+    "@": 921,
+    A: 722,
+    B: 667,
+    C: 667,
+    D: 722,
+    E: 611,
+    F: 556,
+    G: 722,
+    H: 722,
+    I: 333,
+    J: 389,
+    K: 722,
+    L: 611,
+    M: 889,
+    N: 722,
+    O: 722,
+    P: 556,
+    Q: 722,
+    R: 667,
+    S: 556,
+    T: 611,
+    U: 722,
+    V: 722,
+    W: 944,
+    X: 722,
+    Y: 722,
+    Z: 611,
+    "[": 333,
+    "\\": 278,
+    "]": 333,
+    "^": 469,
+    "_": 500,
+    "`": 333,
+    a: 444,
+    b: 500,
+    c: 444,
+    d: 500,
+    e: 444,
+    f: 333,
+    g: 500,
+    h: 500,
+    i: 278,
+    j: 278,
+    k: 500,
+    l: 278,
+    m: 778,
+    n: 500,
+    o: 500,
+    p: 500,
+    q: 500,
+    r: 333,
+    s: 389,
+    t: 278,
+    u: 500,
+    v: 500,
+    w: 722,
+    x: 500,
+    y: 500,
+    z: 444,
+    "{": 480,
+    "|": 200,
+    "}": 480,
+    "~": 541
+  };
+  var METRICS = {
+    helvetica: { widths: HELVETICA, fallbackWidth: 556, capHeight: 0.717, xHeight: 0.523, descent: 0.207, family: "Helvetica, Arial, sans-serif" },
+    times: { widths: TIMES, fallbackWidth: 500, capHeight: 0.662, xHeight: 0.45, descent: 0.217, family: '"Times New Roman", Times, serif' }
+  };
+  var BOLD_FACTOR = 1.06;
+  var FONT_FACES = [];
+  function registerFont(name, {
+    family,
+    widths,
+    fallbackWidth = 500,
+    capHeight,
+    xHeight,
+    descent,
+    dataUri,
+    format = "woff2",
+    weight = "normal",
+    fontStyle = "normal"
+  } = {}) {
+    if (!family || !widths || !capHeight || !descent) {
+      throw new Error("registerFont needs family, widths, capHeight, descent");
+    }
+    METRICS[name] = { widths, fallbackWidth, capHeight, xHeight: xHeight ?? 0.5, descent, family };
+    if (dataUri) {
+      FONT_FACES.push(
+        `@font-face{font-family:${JSON.stringify(family.split(",")[0].trim())};src:url(${dataUri}) format("${format}");font-weight:${weight};font-style:${fontStyle};}`
+      );
+    }
+    return METRICS[name];
+  }
+  function fontFaceCSS() {
+    return FONT_FACES.join("\n");
+  }
+  function fontMetrics(font = "helvetica") {
+    const m = METRICS[font];
+    if (!m) throw new Error(`Unknown font '${font}' (have: ${Object.keys(METRICS).join(", ")})`);
+    return m;
+  }
+  function style(size, leading, opts = {}) {
+    const s = { size, leading, lineHeight: size + leading, font: opts.font ?? "helvetica", weight: opts.weight ?? "normal", italic: !!opts.italic };
+    fontMetrics(s.font);
+    return s;
+  }
+  function measure(text, st) {
+    const m = fontMetrics(st.font);
+    let units = 0;
+    for (const ch of text) units += m.widths[ch] ?? m.fallbackWidth;
+    let w = units / 1e3 * st.size;
+    if (st.weight === "bold" || st.weight === "semibold") w *= BOLD_FACTOR;
+    return w;
+  }
+  function breakLines(text, width, st) {
+    const words = text.split(/\s+/).filter(Boolean);
+    const lines = [];
+    let line = "";
+    for (const w of words) {
+      const candidate = line ? line + " " + w : w;
+      if (line && measure(candidate, st) > width) {
+        lines.push(line);
+        line = w;
+      } else line = candidate;
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+  function wordsPerLine(width, st, averageWordChars = 5.5) {
+    const avgWord = measure("n".repeat(Math.round(averageWordChars)), st) + measure(" ", st);
+    return width / avgWord;
+  }
+  function typeSystem({ module, roles }) {
+    const problems = [];
+    for (const [name, st] of Object.entries(roles)) {
+      const lh = st.lineHeight;
+      const divides = module % lh === 0 || lh % module === 0;
+      if (!divides) {
+        problems.push(`${name}: line height ${lh}pt does not register with the ${module}pt module (need module % lineHeight == 0 or lineHeight % module == 0; MB pp.59, 66)`);
+      }
+    }
+    if (problems.length) throw new Error("Type system breaks baseline register:\n  " + problems.join("\n  "));
+    return { module, roles };
+  }
+
+  // src/render/page.js
+  var f2 = (x) => +x.toFixed(2);
+  var esc2 = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  function renderPage({ grid: g, page, items = [], showGrid = false, showBaselines = false, background = "white", scale = 1 } = {}) {
+    const pg = page ?? g?.page;
+    if (!pg) throw new Error("renderPage requires a grid geometry or an explicit page {w, h}");
+    let defs = "";
+    let body = "";
+    let clipId = 0;
+    body += `<rect x="0" y="0" width="${f2(pg.w)}" height="${f2(pg.h)}" fill="${background}" stroke="#222" stroke-width="0.75"/>`;
+    if (g && showBaselines && g.line) {
+      for (const y of g.baselines()) {
+        body += `<line x1="${f2(g.typeArea.x)}" y1="${f2(y)}" x2="${f2(g.typeArea.x + g.typeArea.w)}" y2="${f2(y)}" stroke="#c8102e" stroke-width="0.25" opacity="0.3"/>`;
+      }
+    }
+    if (g && showGrid) {
+      for (const fld of g.fields) {
+        body += `<rect x="${f2(fld.x)}" y="${f2(fld.y)}" width="${f2(fld.w)}" height="${f2(fld.h)}" fill="none" stroke="#c8102e" stroke-width="0.4" opacity="0.6"/>`;
+      }
+    }
+    for (const item of items) {
+      const rect = item.rect ?? g.field(...item.at);
+      if (!rect) throw new Error("item needs rect or at");
+      if (item.kind === "text") body += textItem(rect, item);
+      else if (item.kind === "image") {
+        const r = imageItem(rect, item, clipId++);
+        defs += r.defs;
+        body += r.body;
+      } else if (item.kind === "block") body += `<rect x="${f2(rect.x)}" y="${f2(rect.y)}" width="${f2(rect.w)}" height="${f2(rect.h)}" fill="${item.fill ?? "#9a9a9a"}"/>`;
+      else if (item.kind === "rule") body += `<line x1="${f2(rect.x)}" y1="${f2(rect.y)}" x2="${f2(rect.x + rect.w)}" y2="${f2(rect.y)}" stroke="${item.color ?? "#111"}" stroke-width="${item.width ?? 1}"/>`;
+      else throw new Error(`Unknown item kind '${item.kind}'`);
+    }
+    const faces = fontFaceCSS();
+    if (faces) defs += `<style>${faces}</style>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f2(pg.w)} ${f2(pg.h)}" width="${f2(pg.w * scale)}" height="${f2(pg.h * scale)}">` + (defs ? `<defs>${defs}</defs>` : "") + body + "</svg>";
+  }
+  function textItem(rect, item) {
+    const st = item.style;
+    if (!st || !st.lineHeight) throw new Error(`text item needs a style() (got: ${JSON.stringify(st)})`);
+    const m = fontMetrics(st.font);
+    const lh = st.lineHeight;
+    let tintSvg = "";
+    let textRect = rect;
+    if (item.tint) {
+      const pad = item.tint.pad ?? Math.max(3, st.size * 0.5);
+      const fill2 = item.tint.fill ?? "#c8102e";
+      if ((item.tint.mode ?? "inset") === "inset") {
+        tintSvg = `<rect x="${f2(rect.x)}" y="${f2(rect.y)}" width="${f2(rect.w)}" height="${f2(rect.h)}" fill="${fill2}"/>`;
+        textRect = { x: rect.x + pad, y: rect.y, w: rect.w - 2 * pad, h: rect.h };
+      } else {
+        tintSvg = `<rect x="${f2(rect.x - pad)}" y="${f2(rect.y)}" width="${f2(rect.w + 2 * pad)}" height="${f2(rect.h)}" fill="${fill2}"/>`;
+      }
+    }
+    rect = textRect;
+    const maxLines = Math.max(0, Math.floor(rect.h / lh + 1e-6));
+    const lines = (item.lines ?? breakLines(item.text, rect.w, st)).slice(0, maxLines);
+    if (lines.length === 0) return tintSvg;
+    const descent = m.descent * st.size;
+    const startSlot = item.anchor === "bottom" ? maxLines - lines.length : 0;
+    const fontAttrs = `font-family='${m.family.replace(/'/g, "")}' font-size="${f2(st.size)}"` + (st.weight && st.weight !== "normal" ? ` font-weight="${st.weight === "semibold" ? 600 : st.weight}"` : "") + (st.italic ? ' font-style="italic"' : "");
+    const fill = item.color ?? "#111";
+    const anchor = item.align === "center" ? ` text-anchor="middle"` : "";
+    const tx = item.align === "center" ? rect.x + rect.w / 2 : rect.x;
+    let s = tintSvg + `<g ${fontAttrs} fill="${fill}"${anchor}>`;
+    lines.forEach((line, i) => {
+      const baseline = rect.y + (startSlot + i + 1) * lh - descent;
+      s += `<text x="${f2(tx)}" y="${f2(baseline)}">${esc2(line)}</text>`;
+    });
+    return s + "</g>";
+  }
+  function imageItem(rect, item, id) {
+    const clip = `clip-g${id}`;
+    const defs = `<clipPath id="${clip}"><rect x="${f2(rect.x)}" y="${f2(rect.y)}" width="${f2(rect.w)}" height="${f2(rect.h)}"/></clipPath>`;
+    if (item.href) {
+      const body2 = `<image href="${esc2(item.href)}" x="${f2(rect.x)}" y="${f2(rect.y)}" width="${f2(rect.w)}" height="${f2(rect.h)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clip})"/>`;
+      return { defs, body: body2 };
+    }
+    const rand = new Rand("img:" + (item.seed ?? id));
+    const tones = item.tone === "warm" ? ["#2b2b2b", "#494540", "#6e675e", "#8f867a", "#b3a898"] : ["#20242a", "#3a4149", "#565f6a", "#79838f", "#9aa4b0"];
+    let body = `<g clip-path="url(#${clip})">`;
+    body += `<rect x="${f2(rect.x)}" y="${f2(rect.y)}" width="${f2(rect.w)}" height="${f2(rect.h)}" fill="${tones[0]}"/>`;
+    const n = 7 + rand.int(0, 5);
+    for (let i = 0; i < n; i++) {
+      const cx = rect.x + rand.dec() * rect.w;
+      const cy = rect.y + rand.dec() * rect.h;
+      const r = (0.12 + rand.dec() * 0.45) * Math.min(rect.w, rect.h);
+      body += `<circle cx="${f2(cx)}" cy="${f2(cy)}" r="${f2(r)}" fill="${rand.choice(tones.slice(1))}" opacity="${f2(0.5 + rand.dec() * 0.5)}"/>`;
+    }
+    body += "</g>";
+    return { defs, body };
+  }
+
+  // src/box.js
+  function morphologicalBox(spec) {
+    const params = [];
+    for (const [k, v] of Object.entries(spec)) {
+      if (Array.isArray(v)) params.push({ key: k, components: v });
+      else for (const [p, comps] of Object.entries(v)) params.push({ key: `${k}.${p}`, components: comps });
+    }
+    if (!params.length) throw new Error("morphologicalBox needs at least one parameter");
+    for (const p of params) if (!p.components.length) throw new Error(`Parameter ${p.key} has no components`);
+    const count = params.reduce((n, p) => n * p.components.length, 1);
+    return {
+      params,
+      count,
+      // The i-th chain in mixed-radix order (deterministic).
+      at(i) {
+        if (i < 0 || i >= count) throw new Error(`Chain index ${i} outside 0..${count - 1}`);
+        const sel = {};
+        let rest = i;
+        for (let k = params.length - 1; k >= 0; k--) {
+          const p = params[k];
+          sel[p.key] = p.components[rest % p.components.length];
+          rest = Math.floor(rest / p.components.length);
+        }
+        return sel;
+      },
+      // Seed → chain. Same seed, same selection, forever.
+      pick(seed) {
+        const r = new Rand("box:" + seed);
+        const sel = {};
+        for (const p of params) sel[p.key] = p.components[r.int(0, p.components.length - 1)];
+        return sel;
+      },
+      // Enumerate chains (capped — boxes hold "thousands of solutions").
+      enumerate(limit = 1e3) {
+        const out = [];
+        for (let i = 0; i < Math.min(count, limit); i++) out.push(this.at(i));
+        return out;
+      },
+      // Validate a hand-built chain against the box.
+      chain(selection) {
+        for (const p of params) {
+          if (!(p.key in selection)) throw new Error(`Chain missing parameter ${p.key}`);
+          if (!p.components.includes(selection[p.key])) {
+            throw new Error(`Chain has '${selection[p.key]}' for ${p.key}; box offers: ${p.components.join(", ")}`);
+          }
+        }
+        return { ...selection };
+      }
+    };
+  }
+  var GERSTNER_TYPOGRAM = {
+    basis: {
+      components: ["word", "abbreviation", "word group", "combined"],
+      typeface: ["sans-serif", "roman", "german", "some other", "combined"],
+      technique: ["written", "drawn", "composed", "some other", "combined"]
+    },
+    colour: {
+      shade: ["light", "medium", "dark", "combined"],
+      value: ["chromatic", "achromatic", "mixed", "combined"]
+    },
+    appearance: {
+      size: ["small", "medium", "large", "combined"],
+      proportion: ["narrow", "usual", "broad", "combined"],
+      boldness: ["lean", "normal", "fat", "combined"],
+      inclination: ["upright", "oblique", "combined"]
+    },
+    expression: {
+      readingDirection: ["from left to right", "from top to bottom", "from bottom to top", "otherwise", "combined"],
+      spacing: ["narrow", "normal", "wide", "combined"],
+      form: ["unmodified", "mutilated", "projected", "something else", "combined"],
+      design: ["unmodified", "something omitted", "something replaced", "something added", "combined"]
+    }
+  };
+
+  // src/helpers.js
+  function folio(g, pageNumber, { placement = "second-column", lines = 2, style: st } = {}) {
+    if (!st) throw new Error("folio needs the body style (folio size = body size, MB p.44)");
+    const ta = g.typeArea;
+    const y = ta.y + ta.h + (lines - 1) * (g.line ?? st.lineHeight);
+    const rect = { y, w: 60, h: st.lineHeight };
+    if (placement === "second-column") rect.x = g.columns[Math.min(1, g.columns.length - 1)].x;
+    else if (placement === "left") rect.x = ta.x;
+    else if (placement === "outer") rect.x = ta.x + ta.w - measure(String(pageNumber), st);
+    else if (placement === "center") rect.x = ta.x + ta.w / 2 - measure(String(pageNumber), st) / 2;
+    else throw new Error(`folio: unknown placement '${placement}'`);
+    return { kind: "text", rect, text: String(pageNumber), style: st };
+  }
+  function captionBelow(imageRect, text, st, { lines = 2, gapLines = 1 } = {}) {
+    const lh = st.lineHeight;
+    return {
+      kind: "text",
+      rect: {
+        x: imageRect.x,
+        y: imageRect.y + imageRect.h + gapLines * lh,
+        w: imageRect.w,
+        h: lines * lh
+      },
+      text,
+      style: st,
+      anchor: "top"
+    };
+  }
+  function captionFit(g, st, airPt = 4) {
+    if (!g.rowGutter) return 0;
+    return Math.max(0, Math.floor((g.rowGutter - airPt) / st.lineHeight));
+  }
+  function gutterCaption(g, imageRect, text, st) {
+    const bottom = imageRect.y + imageRect.h;
+    if (bottom >= g.typeArea.y + g.typeArea.h - 1e-6) {
+      throw new Error("No row gutter below the last field row \u2014 place the picture clear of the bottom row or caption it elsewhere");
+    }
+    const lines = captionFit(g, st);
+    if (lines < 1) {
+      throw new Error(
+        `Row gutter (${g.rowGutter}pt) has no room for a ${st.lineHeight}pt caption line \u2014 construct the grid with caption lines in the gutter (MB p.63)`
+      );
+    }
+    const used = lines * st.lineHeight;
+    return {
+      kind: "text",
+      rect: {
+        x: imageRect.x,
+        y: imageRect.y + imageRect.h + (g.rowGutter - used) / 2,
+        w: imageRect.w,
+        h: used
+      },
+      text,
+      style: st,
+      anchor: "top"
+    };
+  }
+  function figure(imageRect, caption, st, {
+    captionLines = 2,
+    gapLines = 1,
+    bodyLine = null,
+    clearLines = 1,
+    image = {}
+  } = {}) {
+    const capItem = captionBelow(imageRect, caption, st, { lines: captionLines, gapLines });
+    const rawH = capItem.rect.y + capItem.rect.h - imageRect.y;
+    const line = bodyLine ?? st.lineHeight;
+    const snappedH = Math.ceil(rawH / line) * line;
+    return {
+      items: [
+        { rect: imageRect, kind: "image", ...image },
+        capItem
+      ],
+      // The extent everything below must clear (includes the empty-line gap).
+      rect: { x: imageRect.x, y: imageRect.y, w: imageRect.w, h: snappedH + clearLines * line }
+    };
+  }
+  function subtitleSlot(g, column, lineIndex, { lines = 1 } = {}) {
+    const lh = g.line;
+    if (!lh) throw new Error("subtitleSlot needs a grid with a line");
+    const col = g.columns[column];
+    return { x: col.x, y: g.typeArea.y + lineIndex * lh, w: col.w, h: lines * lh };
+  }
+
+  // src/mobileProgramme.js
+  var MField = class {
+    constructor(name) {
+      this.kind = "unary";
+      this.name = name;
+      this.tests = [];
+    }
+    _add(fn) {
+      this.tests.push(fn);
+      return this;
+    }
+    test(a, mg) {
+      return this.tests.every((t) => t(a, mg));
+    }
+    division(n) {
+      return this._add((a) => a.n === n);
+    }
+    divisions(list) {
+      return this._add((a) => list.includes(a.n));
+    }
+    rowDivision(m) {
+      return this._add((a) => a.m === m);
+    }
+    cols(n) {
+      return this._add((a) => a.cSpan === n);
+    }
+    minCols(n) {
+      return this._add((a) => a.cSpan >= n);
+    }
+    maxCols(n) {
+      return this._add((a) => a.cSpan <= n);
+    }
+    rows(n) {
+      return this._add((a) => a.rSpan === n);
+    }
+    minRows(n) {
+      return this._add((a) => a.rSpan >= n);
+    }
+    maxRows(n) {
+      return this._add((a) => a.rSpan <= n);
+    }
+    fullWidth() {
+      return this._add((a) => a.cSpan === a.n);
+    }
+    // band by unit-space fraction of the area's height
+    inBand(where, frac = 1 / 3) {
+      return this._add((a, mg) => {
+        const M = mg.unitsDown;
+        const depth = M * frac;
+        if (where === "top") return a.uy + a.uh <= depth + 1e-9;
+        if (where === "bottom") return a.uy >= M - depth - 1e-9;
+        if (where === "middle") return a.uy >= (M - depth) / 2 - 1e-9 && a.uy + a.uh <= (M + depth) / 2 + 1e-9;
+        throw new Error(`inBand: unknown band '${where}'`);
+      });
+    }
+  };
+  var MAlign = class {
+    constructor(a, b) {
+      this.kind = "binary";
+      this.a = a;
+      this.b = b;
+      this.tests = [];
+    }
+    _add(fn) {
+      this.tests.push(fn);
+      return this;
+    }
+    test(pa, pb) {
+      return this.tests.every((t) => t(pa, pb));
+    }
+    left() {
+      return this._add((pa, pb) => Math.abs(pa.ux - pb.ux) < 1e-9);
+    }
+    right() {
+      return this._add((pa, pb) => Math.abs(pa.ux + pa.uw - (pb.ux + pb.uw)) < 1e-9);
+    }
+    top() {
+      return this._add((pa, pb) => Math.abs(pa.uy - pb.uy) < 1e-9);
+    }
+    bottom() {
+      return this._add((pa, pb) => Math.abs(pa.uy + pa.uh - (pb.uy + pb.uh)) < 1e-9);
+    }
+  };
+  var MBelow = class {
+    constructor(a, b, dir) {
+      this.kind = "binary";
+      this.a = a;
+      this.b = b;
+      this.dir = dir;
+      this.gapUnits = 0;
+    }
+    byAtLeast(units) {
+      this.gapUnits = units;
+      return this;
+    }
+    test(pa, pb) {
+      if (this.dir === "below") return pa.uy >= pb.uy + pb.uh + this.gapUnits - 1e-9;
+      return pa.uy + pa.uh + this.gapUnits <= pb.uy + 1e-9;
+    }
+  };
+  var MWhitespace = class {
+    constructor() {
+      this.kind = "global";
+      this.min = 0;
+    }
+    atLeast(frac) {
+      this.min = frac;
+      return this;
+    }
+    test(assignments, mg) {
+      const total = mg.units * mg.unitsDown;
+      let filled = 0;
+      for (const a of Object.values(assignments)) filled += a.uw * a.uh;
+      return 1 - filled / total >= this.min;
+    }
+  };
+  var mfield = (name) => new MField(name);
+  var malign = (a, b) => new MAlign(a, b);
+  var mbelow = (a, b) => new MBelow(a, b, "below");
+  var mabove = (a, b) => new MBelow(a, b, "above");
+  var mwhitespace = () => new MWhitespace();
+  function unitRect(mg, colDiv, rowDiv, c, r, cSpan, rSpan) {
+    const cu = mg.byDivision[colDiv].columnUnits;
+    const ru = mg.byDivision[rowDiv].rowUnits;
+    const g = mg.gutter;
+    return {
+      ux: c * (cu + g),
+      uy: r * (ru + g),
+      uw: cSpan * cu + (cSpan - 1) * g,
+      uh: rSpan * ru + (rSpan - 1) * g
+    };
+  }
+  var overlap = (a, b) => a.ux < b.ux + b.uw - 1e-9 && b.ux < a.ux + a.uw - 1e-9 && a.uy < b.uy + b.uh - 1e-9 && b.uy < a.uy + a.uh - 1e-9;
+  function score(assignments, mg) {
+    const items = Object.values(assignments);
+    const M = mg.unitsDown, N = mg.units;
+    let shared = 0;
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+      const a = items[i], b = items[j];
+      if (Math.abs(a.ux - b.ux) < 1e-9) shared++;
+      if (Math.abs(a.ux + a.uw - (b.ux + b.uw)) < 1e-9) shared++;
+      if (Math.abs(a.uy - b.uy) < 1e-9) shared++;
+      if (Math.abs(a.uy + a.uh - (b.uy + b.uh)) < 1e-9) shared++;
+    }
+    let filled = 0, my = 0;
+    for (const a of items) {
+      filled += a.uw * a.uh;
+      my += (a.uy + a.uh / 2) * a.uw * a.uh;
+    }
+    const ws = 1 - filled / (N * M);
+    const wsScore = ws < 0.15 ? ws / 0.15 : ws > 0.5 ? Math.max(0, 1 - (ws - 0.5) / 0.35) : 1;
+    const comY = filled ? my / filled / M : 0.5;
+    const balScore = comY <= 0.5 ? 1 - Math.abs(comY - 0.42) : Math.max(0, 1 - (comY - 0.5) * 2.5);
+    return shared / Math.max(1, items.length * 2) + 2 * wsScore + balScore;
+  }
+  function mobileProgramme({ grid: mg, content, constraints = [] } = {}) {
+    if (!mg || !mg.byDivision) throw new Error("mobileProgramme requires a mobileGrid");
+    if (!content || Object.keys(content).length === 0) throw new Error("mobileProgramme requires content");
+    const names = Object.keys(content);
+    const unary = /* @__PURE__ */ new Map(), binary = [], globals = [];
+    for (const con of constraints) {
+      if (con.kind === "unary") {
+        (unary.get(con.name) ?? unary.set(con.name, []).get(con.name)).push(con);
+      } else if (con.kind === "binary") binary.push(con);
+      else globals.push(con);
+    }
+    const range = (v, max) => v == null ? [1, max] : typeof v === "number" ? [v, v] : v;
+    function candidatesFor(name) {
+      const spec = content[name] || {};
+      const colDivs = (spec.divisions ?? mg.divisions).filter((n) => mg.byDivision[n]);
+      const tests = unary.get(name) || [];
+      const out = [];
+      for (const n of colDivs) {
+        const rowDivs = (spec.rowDivisions ?? [n]).filter((m) => mg.byDivision[m]);
+        for (const m of rowDivs) {
+          const [minC, maxC] = range(spec.cols, n);
+          const [minR, maxR] = range(spec.rows, m);
+          for (let r = 0; r < m; r++) for (let c = 0; c < n; c++) {
+            for (let rSpan = minR; rSpan <= Math.min(maxR, m - r); rSpan++) {
+              for (let cSpan = minC; cSpan <= Math.min(maxC, n - c); cSpan++) {
+                const a = { n, m, c, r, cSpan, rSpan, ...unitRect(mg, n, m, c, r, cSpan, rSpan) };
+                if (tests.every((t) => t.test(a, mg))) out.push(a);
+              }
+            }
+          }
+        }
+      }
+      return out;
+    }
+    function* enumerate(locks = {}) {
+      const cand = names.map((nm) => locks[nm] ? [locks[nm]] : candidatesFor(nm));
+      const placed = {};
+      function* place(i) {
+        if (i === names.length) {
+          if (globals.every((con) => con.test(placed, mg))) yield { ...placed };
+          return;
+        }
+        const name = names[i];
+        outer: for (const a of cand[i]) {
+          for (let j = 0; j < i; j++) if (overlap(a, placed[names[j]])) continue outer;
+          for (const con of binary) {
+            const pa = con.a === name ? a : placed[con.a];
+            const pb = con.b === name ? a : placed[con.b];
+            if (pa && pb && (con.a === name || con.b === name) && !con.test(pa, pb)) continue outer;
+          }
+          placed[name] = a;
+          yield* place(i + 1);
+          delete placed[name];
+        }
+      }
+      yield* place(0);
+    }
+    function toLayout(assignments, meta = {}) {
+      const rects = {};
+      for (const [nm, a] of Object.entries(assignments)) {
+        rects[nm] = mg.fieldCR({ colDiv: a.n, rowDiv: a.m, c: a.c, r: a.r, cSpan: a.cSpan, rSpan: a.rSpan });
+      }
+      return { assignments, rects, grid: mg, score: score(assignments, mg), ...meta };
+    }
+    return {
+      grid: mg,
+      solutions({ limit = 1e4, locks = {} } = {}) {
+        const out = [];
+        for (const a of enumerate(locks)) {
+          out.push(toLayout(a, { index: out.length }));
+          if (out.length >= limit) break;
+        }
+        return out;
+      },
+      count({ limit = 1e6, locks = {} } = {}) {
+        let n = 0;
+        for (const _ of enumerate(locks)) if (++n >= limit) break;
+        return n;
+      },
+      layout(seed, { pool = 2e4, elite = 0.2, locks = {} } = {}) {
+        const sols = this.solutions({ limit: pool, locks });
+        if (!sols.length) throw new Error("Mobile programme has no valid layouts under these constraints");
+        const ranked = sols.slice().sort((a, b) => b.score - a.score || a.index - b.index);
+        const take = Math.max(1, Math.floor(ranked.length * elite));
+        return { ...ranked[new Rand("mobile:" + seed).int(0, take - 1)], seed };
+      },
+      reroll(seed, { lock = [], from, ...opts } = {}) {
+        if (!from) throw new Error("reroll needs { from: previousLayout }");
+        const locks = {};
+        for (const nm of lock) {
+          locks[nm] = from.assignments[nm];
+        }
+        return this.layout(seed, { ...opts, locks });
+      }
+    };
+  }
+  return __toCommonJS(index_exports);
+})();

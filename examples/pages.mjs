@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import {
   presets, grid, programme, field, align, below, whitespace,
   mobileGrid, mobileProgramme, mfield, mbelow, mwhitespace,
-  style, typeSystem, renderPage, folio, captionBelow,
+  style, typeSystem, renderPage, folio, gutterCaption,
 } from '../src/index.js';
 
 const out = join(dirname(fileURLToPath(import.meta.url)), 'out', 'pages');
@@ -38,7 +38,7 @@ const COPY = {
 // ————— Plate reproduction: MB p.89 (the book's own 32-field page) —————
 {
   const g = presets.mb32();
-  const img = g.field(2, 5, 2, 3); // right half, lower — pictures dominate their whitespace
+  const img = g.field(2, 5, 2, 2); // right half, lower — the row gutter below carries the caption
   save('plate-mb89.svg', renderPage({
     grid: g, showGrid: true, showBaselines: true,
     items: [
@@ -46,7 +46,7 @@ const COPY = {
       { at: [0, 2, 2, 6], kind: 'text', text: COPY.body, style: T.body },
       { at: [2, 0, 2, 5], kind: 'text', text: COPY.body2 + ' ' + COPY.lead, style: T.body },
       { rect: img, kind: 'image', seed: 'mb89' },
-      captionBelow({ ...img, y: img.y, h: img.h }, COPY.cap1, T.caption, { lines: 2, gapLines: 0 }),
+      gutterCaption(g, img, COPY.cap1, T.caption),
       folio(g, 89, { style: T.body }),
     ],
   }));
@@ -62,7 +62,7 @@ const COPY = {
       { at: [0, 0, 2, 1], kind: 'text', text: 'Grid systems in graphic design', style: T.display },
       { at: [0, 1, 1, 3], kind: 'text', text: COPY.lead + ' ' + COPY.body, style: T.body },
       { rect: img, kind: 'image', seed: 'mb74', tone: 'warm' },
-      captionBelow(img, COPY.cap2, T.caption, { lines: 3 }),
+      gutterCaption(g, img, COPY.cap2, T.caption),
       { at: [1, 3, 1, 1], kind: 'text', text: COPY.body2, style: T.body },
       folio(g, 74, { style: T.body, placement: 'left' }),
     ],
@@ -85,6 +85,8 @@ const COPY = {
       below('image', 'headline'),
       below('body', 'headline'),
       align('body', 'headline').leftEdge(),
+      // image stays clear of the last row so its caption has a gutter to live in
+      field('image').inBand('top', 4 / 5),
       whitespace().atLeast(0.1),
     ],
   });
@@ -96,7 +98,7 @@ const COPY = {
     const items = [
       { rect: L.rects.headline, kind: 'text', text: COPY.head, style: T.display },
       { rect: L.rects.image, kind: 'image', seed },
-      captionBelow(L.rects.image, COPY.cap1, T.caption, { lines: 2 }),
+      gutterCaption(g, L.rects.image, COPY.cap1, T.caption),
       { rect: L.rects.body, kind: 'text', text: COPY.body, style: T.body },
       { rect: L.rects.sidebar, kind: 'text', text: COPY.body2, style: T.caption },
       folio(g, i, { style: T.body }),
@@ -160,6 +162,7 @@ ${cells.map((c) => `  <figure><img src="${c.name}" alt="${c.seed}"><figcaption><
       mfield('title').inBand('top', 0.3),
       mbelow('image', 'title'),
       mbelow('text', 'image'),
+      mfield('note').inBand('bottom', 0.25),
       mwhitespace().atLeast(0.25),
     ],
   });

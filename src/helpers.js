@@ -39,6 +39,66 @@ export function captionBelow(imageRect, text, st, { lines = 2, gapLines = 1 } = 
   };
 }
 
+// How many caption lines fit in this grid's row gutter (MB p.63: grids are
+// constructed with 1, 3, ... caption lines living IN the gutter). Returns the
+// count with at least `airPt` of air remaining.
+export function captionFit(g, st, airPt = 4) {
+  if (!g.rowGutter) return 0;
+  return Math.max(0, Math.floor((g.rowGutter - airPt) / st.lineHeight));
+}
+
+// Caption living IN the row gutter (MB p.65: "between the grid fields there
+// is always 1 line of leading which is left as empty space or used for
+// captions"). Vertically centred in the gutter so the air splits evenly.
+// Throws if the gutter was not constructed to hold it — that is a grid
+// construction problem, not a nudging problem (p.63).
+export function gutterCaption(g, imageRect, text, st) {
+  const bottom = imageRect.y + imageRect.h;
+  if (bottom >= g.typeArea.y + g.typeArea.h - 1e-6) {
+    throw new Error('No row gutter below the last field row — place the picture clear of the bottom row or caption it elsewhere');
+  }
+  const lines = captionFit(g, st);
+  if (lines < 1) {
+    throw new Error(
+      `Row gutter (${g.rowGutter}pt) has no room for a ${st.lineHeight}pt caption line — ` +
+      `construct the grid with caption lines in the gutter (MB p.63)`
+    );
+  }
+  const used = lines * st.lineHeight;
+  return {
+    kind: 'text',
+    rect: {
+      x: imageRect.x,
+      y: imageRect.y + imageRect.h + (g.rowGutter - used) / 2,
+      w: imageRect.w,
+      h: used,
+    },
+    text, style: st, anchor: 'top',
+  };
+}
+
+// Picture + caption as ONE unit. The caption may exceed the gutter; the
+// figure's consumed extent is snapped UP to whole body lines so content
+// placed below `figure.rect` starts on a baseline (no half lines, MB p.134),
+// with `clearLines` empty body lines of separation (p.110: two empty lines
+// between picture and text).
+export function figure(imageRect, caption, st, {
+  captionLines = 2, gapLines = 1, bodyLine = null, clearLines = 1, image = {},
+} = {}) {
+  const capItem = captionBelow(imageRect, caption, st, { lines: captionLines, gapLines });
+  const rawH = (capItem.rect.y + capItem.rect.h) - imageRect.y;
+  const line = bodyLine ?? st.lineHeight;
+  const snappedH = Math.ceil(rawH / line) * line;
+  return {
+    items: [
+      { rect: imageRect, kind: 'image', ...image },
+      capItem,
+    ],
+    // The extent everything below must clear (includes the empty-line gap).
+    rect: { x: imageRect.x, y: imageRect.y, w: imageRect.w, h: snappedH + clearLines * line },
+  };
+}
+
 // Subtitle register rule (MB p.106): same size as text, one empty line before
 // and after — returns the rect the subtitle occupies given a field-column x
 // position and the line index it starts at.

@@ -44,6 +44,30 @@ const METRICS = {
 
 const BOLD_FACTOR = 1.06; // bold cuts run a touch wider
 
+const FONT_FACES = [];
+
+// Register a real font: exact widths (per-1000-em map), vertical metrics, and
+// optionally the font file itself as a data URI so SVGs embed it and render
+// pixel-true everywhere. Extract all of this from a TTF/OTF with
+// tools/font-metrics.mjs.
+export function registerFont(name, {
+  family, widths, fallbackWidth = 500, capHeight, xHeight, descent, dataUri, format = 'woff2', weight = 'normal', fontStyle = 'normal',
+} = {}) {
+  if (!family || !widths || !capHeight || !descent) {
+    throw new Error('registerFont needs family, widths, capHeight, descent');
+  }
+  METRICS[name] = { widths, fallbackWidth, capHeight, xHeight: xHeight ?? 0.5, descent, family };
+  if (dataUri) {
+    FONT_FACES.push(
+      `@font-face{font-family:${JSON.stringify(family.split(',')[0].trim())};` +
+      `src:url(${dataUri}) format("${format}");font-weight:${weight};font-style:${fontStyle};}`
+    );
+  }
+  return METRICS[name];
+}
+
+export function fontFaceCSS() { return FONT_FACES.join('\n'); }
+
 export function fontMetrics(font = 'helvetica') {
   const m = METRICS[font];
   if (!m) throw new Error(`Unknown font '${font}' (have: ${Object.keys(METRICS).join(', ')})`);
