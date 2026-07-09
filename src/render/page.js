@@ -1,0 +1,108 @@
+// Typeset page renderer. Takes a grid plus a list of placed items and emits a
+// self-contained SVG page: text flowed into fields on the baseline lock,
+// images clipped to field rects, rules, blocks. This is where the grid stops
+// being a diagram and becomes a page.
+
+import { fontMetrics, breakLines } from '../type.js';
+import { Rand } from '../random.js';
+
+const f = (x) => +x.toFixed(2);
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// renderPage({ grid, items, showGrid, showBaselines, background })
+// Each item: { rect } or { at: [c, r, cSpan, rSpan] }, plus one of:
+//   kind:'text'  — { text, style, anchor:'top'|'bottom', color, align:'left'|'center' }
+//   kind:'image' — { href } or procedural placeholder { seed, tone }
+//   kind:'block' — { fill }
+//   kind:'rule'  — horizontal rule at rect top { color, width }
+export function renderPage({ grid: g, page, items = [], showGrid = false, showBaselines = false, background = 'white', scale = 1 } = {}) {
+  const pg = page ?? g?.page;
+  if (!pg) throw new Error('renderPage requires a grid geometry or an explicit page {w, h}');
+  let defs = '';
+  let body = '';
+  let clipId = 0;
+
+  body += `<rect x="0" y="0" width="${f(pg.w)}" height="${f(pg.h)}" fill="${background}" stroke="#222" stroke-width="0.75"/>`;
+
+  if (g && showBaselines && g.line) {
+    for (const y of g.baselines()) {
+      body += `<line x1="${f(g.typeArea.x)}" y1="${f(y)}" x2="${f(g.typeArea.x + g.typeArea.w)}" y2="${f(y)}" stroke="#c8102e" stroke-width="0.25" opacity="0.3"/>`;
+    }
+  }
+  if (g && showGrid) {
+    for (const fld of g.fields) {
+      body += `<rect x="${f(fld.x)}" y="${f(fld.y)}" width="${f(fld.w)}" height="${f(fld.h)}" fill="none" stroke="#c8102e" stroke-width="0.4" opacity="0.6"/>`;
+    }
+  }
+
+  for (const item of items) {
+    const rect = item.rect ?? g.field(...item.at);
+    if (!rect) throw new Error('item needs rect or at');
+    if (item.kind === 'text') body += textItem(rect, item);
+    else if (item.kind === 'image') { const r = imageItem(rect, item, clipId++); defs += r.defs; body += r.body; }
+    else if (item.kind === 'block') body += `<rect x="${f(rect.x)}" y="${f(rect.y)}" width="${f(rect.w)}" height="${f(rect.h)}" fill="${item.fill ?? '#9a9a9a'}"/>`;
+    else if (item.kind === 'rule') body += `<line x1="${f(rect.x)}" y1="${f(rect.y)}" x2="${f(rect.x + rect.w)}" y2="${f(rect.y)}" stroke="${item.color ?? '#111'}" stroke-width="${item.width ?? 1}"/>`;
+    else throw new Error(`Unknown item kind '${item.kind}'`);
+  }
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f(pg.w)} ${f(pg.h)}" width="${f(pg.w * scale)}" height="${f(pg.h * scale)}">` +
+    (defs ? `<defs>${defs}</defs>` : '') + body + '</svg>';
+}
+
+function textItem(rect, item) {
+  const st = item.style;
+  if (!st || !st.lineHeight) throw new Error(`text item needs a style() (got: ${JSON.stringify(st)})`);
+  const m = fontMetrics(st.font);
+  const lh = st.lineHeight;
+  const maxLines = Math.max(0, Math.floor(rect.h / lh + 1e-6));
+  const lines = (item.lines ?? breakLines(item.text, rect.w, st)).slice(0, maxLines);
+  if (lines.length === 0) return '';
+
+  // Baseline of line i sits at the bottom of its line slot, minus the descender
+  // — so the LAST line "stands on the bottom limit" of a full field (MB p.58).
+  const descent = m.descent * st.size;
+  const startSlot = item.anchor === 'bottom' ? maxLines - lines.length : 0;
+
+  const fontAttrs =
+    `font-family='${m.family.replace(/'/g, '')}' font-size="${f(st.size)}"` +
+    (st.weight && st.weight !== 'normal' ? ` font-weight="${st.weight === 'semibold' ? 600 : st.weight}"` : '') +
+    (st.italic ? ' font-style="italic"' : '');
+  const fill = item.color ?? '#111';
+  const anchor = item.align === 'center' ? ` text-anchor="middle"` : '';
+  const tx = item.align === 'center' ? rect.x + rect.w / 2 : rect.x;
+
+  let s = `<g ${fontAttrs} fill="${fill}"${anchor}>`;
+  lines.forEach((line, i) => {
+    const baseline = rect.y + (startSlot + i + 1) * lh - descent;
+    s += `<text x="${f(tx)}" y="${f(baseline)}">${esc(line)}</text>`;
+  });
+  return s + '</g>';
+}
+
+function imageItem(rect, item, id) {
+  const clip = `clip-g${id}`;
+  const defs = `<clipPath id="${clip}"><rect x="${f(rect.x)}" y="${f(rect.y)}" width="${f(rect.w)}" height="${f(rect.h)}"/></clipPath>`;
+  if (item.href) {
+    const body =
+      `<image href="${esc(item.href)}" x="${f(rect.x)}" y="${f(rect.y)}" width="${f(rect.w)}" height="${f(rect.h)}" ` +
+      `preserveAspectRatio="xMidYMid slice" clip-path="url(#${clip})"/>`;
+    return { defs, body };
+  }
+  // Procedural placeholder: deterministic duotone composition, honest about
+  // being a stand-in but respectable enough to judge the layout by.
+  const rand = new Rand('img:' + (item.seed ?? id));
+  const tones = item.tone === 'warm'
+    ? ['#2b2b2b', '#494540', '#6e675e', '#8f867a', '#b3a898']
+    : ['#20242a', '#3a4149', '#565f6a', '#79838f', '#9aa4b0'];
+  let body = `<g clip-path="url(#${clip})">`;
+  body += `<rect x="${f(rect.x)}" y="${f(rect.y)}" width="${f(rect.w)}" height="${f(rect.h)}" fill="${tones[0]}"/>`;
+  const n = 7 + rand.int(0, 5);
+  for (let i = 0; i < n; i++) {
+    const cx = rect.x + rand.dec() * rect.w;
+    const cy = rect.y + rand.dec() * rect.h;
+    const r = (0.12 + rand.dec() * 0.45) * Math.min(rect.w, rect.h);
+    body += `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r)}" fill="${rand.choice(tones.slice(1))}" opacity="${f(0.5 + rand.dec() * 0.5)}"/>`;
+  }
+  body += '</g>';
+  return { defs, body };
+}

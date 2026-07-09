@@ -31,6 +31,18 @@ same layout, forever.
 - **SVG renderer** (`render/svg.js`) — grids, layouts, and mobile-grid figures
   drawn in the book's own conventions (red hairlines, grey blocks, the
   proportional diagonal)
+- **Typography** (`type.js`) — styles, AFM metrics (Helvetica/Times), ragged
+  line breaking, and `typeSystem()` enforcing MB's cross-size register: every
+  style's line height must meet the shared module (24pt canon)
+- **Typeset pages** (`render/page.js`) — text flowed into fields on the
+  baseline lock (last line stands on the field bottom, MB p.58), images clipped
+  to field rects (or deterministic placeholders), rules and blocks
+- **Placement helpers** (`helpers.js`) — folio placement per MB pp.42-44/68,
+  bottom-anchored captions (p.108), subtitle slots (p.106)
+- **Mobile programmes** (`mobileProgramme.js`) — the solver over Gerstner's
+  compound grid, with column division and row division chosen independently
+  per item (2-division wide, 6-division deep) — cross-division layouts nobody
+  else ships
 
 ## Quick taste
 

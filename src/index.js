@@ -11,3 +11,7 @@ export { programme } from './programme.js';
 export { scoreLayout, DEFAULT_WEIGHTS } from './score.js';
 export { Rand, xmur3, sfc32 } from './random.js';
 export { renderSVG } from './render/svg.js';
+export { renderPage } from './render/page.js';
+export { style, typeSystem, measure, breakLines, wordsPerLine, fontMetrics } from './type.js';
+export { folio, captionBelow, subtitleSlot } from './helpers.js';
+export { mobileProgramme, mfield, malign, mbelow, mabove, mwhitespace } from './mobileProgramme.js';

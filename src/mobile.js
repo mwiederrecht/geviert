@@ -62,6 +62,24 @@ export function mobileGrid({
       };
     },
 
+    // Compound field: column division and row division chosen INDEPENDENTLY —
+    // a block can be 2-division wide and 6-division deep. This is the real
+    // freedom of the mobile grid: all divisions coexist on both axes.
+    fieldCR({ colDiv, rowDiv, c, r, cSpan = 1, rSpan = 1 }) {
+      const dc = byDivision[colDiv], dr = byDivision[rowDiv];
+      if (!dc || !dr) throw new Error(`Divisions ${colDiv}/${rowDiv} not in this grid`);
+      if (c < 0 || r < 0 || c + cSpan > colDiv || r + rSpan > rowDiv) {
+        throw new Error(`fieldCR outside ${colDiv}×${rowDiv} division`);
+      }
+      const cu = dc.columnUnits, ru = dr.rowUnits;
+      return {
+        x: origin.x + c * (cu + gutter) * unit,
+        y: origin.y + r * (ru + gutter) * unit,
+        w: (cSpan * cu + (cSpan - 1) * gutter) * unit,
+        h: (rSpan * ru + (rSpan - 1) * gutter) * unit,
+      };
+    },
+
     // Every unit boundary (the fine mesh the divisions all live on).
     unitLines() {
       const v = [], h = [];
