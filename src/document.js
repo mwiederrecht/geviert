@@ -357,9 +357,9 @@ export function composeDocument({
               kind: 'text', role: 'initial', text: ini.letter, style: ini.initial.style,
               rect: {
                 x: b.rect.x,
-                y: b.rect.y + ini.line * styles.body.lineHeight,
+                y: b.rect.y + ini.line * styles.body.lineHeight + (ini.initial.offsetY ?? 0),
                 w: ini.initial.width,
-                h: ini.initial.lines * styles.body.lineHeight,
+                h: ini.initial.lines * styles.body.lineHeight + (ini.initial.offsetY ?? 0),
               },
               color: ini.initial.color,
             });

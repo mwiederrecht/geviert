@@ -103,3 +103,17 @@ test('square pages are just a page size', () => {
   assert.equal(g.page.w, g.page.h);
   assert.equal(g.fields.length, 20);
 });
+
+test('dropCap derives its size and well instead of guessing', async () => {
+  const { dropCap, fontMetrics } = await import('../src/index.js');
+  const body = style(10, 2);              // lineHeight 12
+  const d = dropCap('C', { bodyStyle: body, lines: 3 });
+  const m = fontMetrics(d.style.font);
+  // cap height equals exactly three body lines
+  assert.ok(Math.abs(m.capHeight * d.style.size - 36) < 0.01, 'cap height = 3 lines');
+  // the well is the letter's ink plus one word space — no arbitrary padding
+  const ink = measure('C', d.style);
+  assert.ok(Math.abs(d.width - (ink + measure(' ', body))) < 0.01, 'well = ink + sidebearing');
+  // and it occupies the depth it claims
+  assert.equal(d.lines, 3);
+});

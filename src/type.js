@@ -111,6 +111,30 @@ export function wordsPerLine(width, st, averageWordChars = 5.5) {
   return width / avgWord;
 }
 
+// A dropped initial, derived rather than guessed (MB p.36). Two rules:
+//   1. the letter's CAP HEIGHT equals exactly `lines` lines of body text, so
+//      its top rides the first line's cap line and its foot stands on the
+//      `lines`-th baseline;
+//   2. the well beside it is the letter's own ink width plus ONE sidebearing —
+//      a word space by default — and nothing more.
+// Returns { letter, style, width, lines, offsetY } for composeDocument.
+export function dropCap(letter, { bodyStyle, lines = 3, font, weight = 'bold', italic = false, color, sidebearing } = {}) {
+  if (!bodyStyle) throw new Error('dropCap needs the bodyStyle it must register with');
+  const f = font ?? bodyStyle.font;
+  const m = fontMetrics(f);
+  const target = lines * bodyStyle.lineHeight;      // cap height to hit
+  const size = target / m.capHeight;
+  const st = style(size, lines * bodyStyle.lineHeight - size, { font: f, weight, italic });
+  const ink = measure(letter, st);
+  const side = sidebearing ?? measure(' ', bodyStyle);
+  // Its baseline must land on the body's, not on its own deeper descender:
+  // the renderer draws at rect.y + lineHeight − descent, so shift by the
+  // difference of the two descenders.
+  const bodyDescent = fontMetrics(bodyStyle.font).descent * bodyStyle.size;
+  const offsetY = m.descent * size - bodyDescent;
+  return { letter, style: st, width: ink + side, lines, offsetY, color };
+}
+
 // typeSystem({ module, roles: { body: style(9,3), caption: style(7,1), ... } })
 // Validates MB's register law: every role's lineHeight must divide the module
 // or be a whole multiple of it, so all baselines meet every `module` points.

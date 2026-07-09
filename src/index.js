@@ -12,7 +12,7 @@ export { scoreLayout, DEFAULT_WEIGHTS } from './score.js';
 export { Rand, xmur3, sfc32 } from './random.js';
 export { renderSVG } from './render/svg.js';
 export { renderPage } from './render/page.js';
-export { style, typeSystem, measure, breakLines, wordsPerLine, fontMetrics, registerFont, fontFaceCSS } from './type.js';
+export { style, typeSystem, measure, breakLines, wordsPerLine, fontMetrics, registerFont, fontFaceCSS, dropCap } from './type.js';
 export { morphologicalBox, GERSTNER_TYPOGRAM } from './box.js';
 export { compoundProgramme, cfield, calign, cbelow, cabove, cwhitespace } from './compound.js';
 export { flowText, flowParagraphs, breakIndented, initialIndents, story } from './flow.js';

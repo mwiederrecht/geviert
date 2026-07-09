@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import '../examples/fonts/constantia.js';
 import '../examples/fonts/bahnschrift.js';
-import { composeDocument, grid, style, typeSystem, renderPage, measure } from '../src/index.js';
+import { composeDocument, grid, style, typeSystem, renderPage, measure, dropCap } from '../src/index.js';
 import { aspect } from '../tools/image-size.mjs';
 import { ESSAY, CAPTIONS, CREDITS, PLATE_FILES } from './margin-text.mjs';
 
@@ -34,7 +34,8 @@ const T = typeSystem({
   },
 }).roles;
 
-const INITIAL = { lines: 3, width: 46, style: style(34, 2, { font: 'constantia', weight: 'bold' }), color: RUBRIC };
+// Derived, not guessed: cap height = 3 body lines, well = ink + one word space.
+const INITIAL_FOR = (letter) => dropCap(letter, { bodyStyle: T.body, lines: 3, color: RUBRIC });
 const QUOTE_STYLE = style(15, 9, { font: 'constantia', italic: true });
 
 // ————— A SQUARE PAGE: 210 × 210 mm. The margin is enormous, and asymmetric:
@@ -52,7 +53,7 @@ const makeGrid = ({ side }) => grid({
 
 // Quotes are pulled out of the prose and re-anchored: they occupy fields just
 // as pictures do, and the text flows around them.
-const PROSE = ESSAY.filter((p) => !p.quote).map((p) => (p.initial ? { ...p, initial: INITIAL } : p));
+const PROSE = ESSAY.filter((p) => !p.quote).map((p) => (p.initial ? { ...p, initial: INITIAL_FOR(p.text.trimStart()[0]) } : p));
 const QUOTES = [
   { anchor: 'And the margin won.', text: ESSAY.find((p) => p.quote)?.quote },
   { anchor: 'Coleridge, who filled hundreds', text: ESSAY.filter((p) => p.quote)[1]?.quote },
