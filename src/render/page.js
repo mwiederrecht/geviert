@@ -150,8 +150,12 @@ function justifyLine(line, x, baseline, width, st) {
   const inkW = words.reduce((n, w) => n + measure(w, st), 0);
   const gaps = words.length - 1;
   const space = gaps > 0 ? (width - inkW) / gaps : 0;
-  // A line that would need grotesque word spaces is left ragged instead.
-  if (space > measure(' ', st) * 4 || space < 0) {
+  const natural = measure(' ', st);
+  // Word spaces are elastic in both directions — they stretch, and they SHRINK.
+  // (The line breaker relies on this: a line may be set tighter than natural.)
+  // Only a line demanding spaces outside the elastic limits is left ragged.
+  const MIN = natural * 0.55, MAX = natural * 4;
+  if (space > MAX || space < MIN) {
     return `<text x="${f(x)}" y="${f(baseline)}">${esc(line)}</text>`;
   }
   let cx = x, out = '';

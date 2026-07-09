@@ -13,6 +13,7 @@ export { Rand, xmur3, sfc32 } from './random.js';
 export { renderSVG } from './render/svg.js';
 export { renderPage } from './render/page.js';
 export { style, typeSystem, measure, breakLines, breakVariable, wordsPerLine, fontMetrics, registerFont, fontFaceCSS, dropCap } from './type.js';
+export { breakParagraph, KP_DEFAULTS } from './linebreak.js';
 export { setHyphenator, getHyphenator, syllablesFrom, breakPoints, HYPHEN_RULES } from './hyphenate.js';
 export { morphologicalBox, GERSTNER_TYPOGRAM } from './box.js';
 export { compoundProgramme, cfield, calign, cbelow, cabove, cwhitespace } from './compound.js';

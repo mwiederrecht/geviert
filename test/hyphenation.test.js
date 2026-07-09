@@ -39,21 +39,39 @@ test('breakPoints honours minimum stubs and word length', () => {
   setHyphenator(null);
 });
 
-test('hyphenation tightens lines and never loses a letter', () => {
+test('hyphenation tightens the greedy breaker and never loses a letter', () => {
   const W = 90;
   const text = 'A most typography interpretation consequential marvellous typography interpretation.';
   setHyphenator(null);
-  const ragged = breakLines(text, W, st);
+  const plain = breakLines(text, W, st, { optimal: false });
   setHyphenator(toy);
-  const hyphed = breakLines(text, W, st);
+  const hyphed = breakLines(text, W, st, { optimal: false });
   setHyphenator(null);
 
   const strip = (ls) => ls.join(' ').replace(/-\s+/g, '').replace(/\s+/g, ' ').trim();
-  assert.equal(strip(hyphed), strip(ragged), 'same words, no letters lost');
+  assert.equal(strip(hyphed), strip(plain), 'same words, no letters lost');
   assert.ok(hyphed.some((l) => l.endsWith('-')), 'some line ends in a hyphen');
   for (const l of hyphed) assert.ok(measure(l, st) <= W + 0.01, `"${l}" fits`);
   const slack = (ls) => ls.slice(0, -1).reduce((n, l) => n + (W - measure(l, st)), 0) / Math.max(1, ls.length - 1);
-  assert.ok(slack(hyphed) < slack(ragged), 'average slack falls');
+  assert.ok(slack(hyphed) < slack(plain), 'average slack falls');
+});
+
+test('optimal (Knuth–Plass) hyphenates when justifying, and sparingly when ragged', () => {
+  const W = 90;
+  const text = 'A most typography interpretation consequential marvellous typography interpretation.';
+  setHyphenator(toy);
+  const just = breakLines(text, W, st, { optimal: true, mode: 'justify' });
+  const rag = breakLines(text, W, st, { optimal: true, mode: 'left' });
+  setHyphenator(null);
+
+  const strip = (ls) => ls.join(' ').replace(/-\s+/g, '').replace(/\s+/g, ' ').trim();
+  assert.equal(strip(just), text, 'justified: no letters lost');
+  assert.equal(strip(rag), text, 'ragged: no letters lost');
+  for (const l of just) assert.ok(measure(l, st) <= W + 0.01, `"${l}" fits the measure`);
+  // Justified setting needs hyphens to close the gaps; ragged setting does not,
+  // and TeX hyphenates far less when there is nothing to justify.
+  assert.ok(just.filter((l) => l.endsWith('-')).length >= rag.filter((l) => l.endsWith('-')).length,
+    'justification hyphenates at least as much as ragged does');
 });
 
 test('punctuation does not prevent hyphenation (real prose wears commas)', () => {
@@ -99,4 +117,48 @@ test('the real hyphen package drives it, if installed', async (t) => {
   const lines = breakLines('An extraordinarily consequential interpretation of typography.', 100, st);
   for (const l of lines) assert.ok(measure(l, st) <= 100 + 0.01);
   setHyphenator(null);
+});
+
+test('Knuth–Plass beats greedy on total badness (the objective it optimises)', async () => {
+  const { breakVariable } = await import('../src/index.js');
+  setHyphenator(toy);
+  const text = 'A most typography interpretation consequential marvellous typography interpretation consequential typography.';
+  const widthFor = (i) => (i < 2 ? 70 : 100);       // a variable measure: a drop cap
+  const badness = (lines) => {
+    const space = measure(' ', st), stretch = space * 0.6, shrink = space * 0.32;
+    return lines.slice(0, -1).reduce((sum, l, i) => {
+      const gaps = l.split(' ').length - 1;
+      if (!gaps) return sum;
+      const slack = widthFor(i) - measure(l, st);
+      const r = slack >= 0 ? slack / (gaps * stretch) : slack / (gaps * shrink);
+      return sum + 100 * Math.abs(r) ** 3;
+    }, 0);
+  };
+  const greedy = breakVariable(text, widthFor, st, { optimal: false });
+  const kp = breakVariable(text, widthFor, st, { optimal: true, mode: 'justify' });
+  setHyphenator(null);
+
+  assert.ok(kp, 'KP found a breaking');
+  // A justified line may be set NARROWER than natural: its spaces shrink. What
+  // must hold is that it fits once shrunk to the elastic limit.
+  const space = measure(' ', st), shrink = space * 0.32;
+  for (const [i, l] of kp.entries()) {
+    if (i === kp.length - 1) continue;                    // the last line is free
+    const gaps = l.split(' ').length - 1;
+    assert.ok(measure(l, st) - gaps * shrink <= widthFor(i) + 0.01,
+      `line ${i} fits when its spaces shrink`);
+  }
+  const strip = (ls) => ls.join(' ').replace(/-\s+/g, '').replace(/\s+/g, ' ').trim();
+  assert.equal(strip(kp), strip(greedy), 'same text');
+  assert.ok(badness(kp) <= badness(greedy), `KP badness ${badness(kp).toFixed(0)} ≤ greedy ${badness(greedy).toFixed(0)}`);
+});
+
+test('the ladder rule is a HARD constraint in the optimal breaker too', () => {
+  setHyphenator(toy);
+  const text = 'typography interpretation consequential marvellous typography interpretation consequential marvellous';
+  const lines = breakLines(text, 62, st, { optimal: true, mode: 'justify' });
+  setHyphenator(null);
+  let run = 0, worst = 0;
+  for (const l of lines) { run = l.endsWith('-') ? run + 1 : 0; worst = Math.max(worst, run); }
+  assert.ok(worst <= HYPHEN_RULES.maxLadder, `ladder ${worst} exceeds ${HYPHEN_RULES.maxLadder}`);
 });

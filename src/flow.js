@@ -45,7 +45,11 @@ export function flowText(text, rects, st) {
 // line alone at a segment head.
 //
 // paragraphs: [{ text, keepWithNext?, spaceBefore? }] | [string]
-export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl = true } = {}) {
+// minLines: no box ever receives fewer than this many lines of a paragraph.
+// A single line stranded in a column is a widow whether it is a paragraph's
+// first line, its last, or a fragment from the middle — the reader cannot tell
+// and does not care. Two is the printer's minimum.
+export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl = true, minLines = 2, mode = 'left', optimal = true } = {}) {
   const paras = paragraphs.map((p) => (typeof p === 'string' ? { text: p } : p));
   const lh = st.lineHeight;
 
@@ -72,8 +76,8 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
     // only the SETTING changes, so the caller draws the initial and we indent.
     const init = para.initial;
     let lines = init
-      ? breakIndented(para.text, boxes[bi].rect.w, st, init.lines, init.width)
-      : breakLines(para.text, boxes[bi].rect.w, st);
+      ? breakIndented(para.text, boxes[bi].rect.w, st, init.lines, init.width, { mode, optimal })
+      : breakLines(para.text, boxes[bi].rect.w, st, { mode, optimal });
     let at = 0;
     let initialRecorded = false;
     let brokenAt = boxes[bi].rect.w;
@@ -108,13 +112,20 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
 
       if (room <= 0) { bi++; continue; }
 
+      // Never set fewer than `minLines` lines here — unless the whole
+      // remainder of the paragraph is shorter than that and fits, in which
+      // case it is not a fragment, it is the end.
+      const remaining = lines.length - at;
+      if (widowControl && room < minLines && remaining > room) { bi++; continue; }
+      if (widowControl && remaining >= minLines && room < minLines) { bi++; continue; }
+
       // The paragraph may have been broken against a different column before
       // keep-with-next or orphan control moved it. Re-break at the measure of
       // the box it actually lands in, or its lines will not fill.
       if (at === 0 && b.rect.w !== brokenAt) {
         lines = init
-          ? breakIndented(para.text, b.rect.w, st, init.lines, init.width)
-          : breakLines(para.text, b.rect.w, st);
+          ? breakIndented(para.text, b.rect.w, st, init.lines, init.width, { mode, optimal })
+          : breakLines(para.text, b.rect.w, st, { mode, optimal });
         brokenAt = b.rect.w;
       }
 
@@ -135,7 +146,7 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
         bi++;
         if (bi < boxes.length && boxes[bi].rect.w !== b.rect.w) {
           // re-break the remainder at the new measure
-          lines = lines.slice(0, at).concat(breakLines(lines.slice(at).join(' '), boxes[bi].rect.w, st));
+          lines = lines.slice(0, at).concat(breakLines(lines.slice(at).join(' '), boxes[bi].rect.w, st, { mode, optimal }));
         }
       }
     }
@@ -177,8 +188,8 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
 
 // Break text where the first `n` lines are narrower by `indent` (the initial
 // letter's width). Returns the lines; the caller supplies matching `indents`.
-export function breakIndented(text, width, st, n, indent) {
-  return breakVariable(text, (i) => (i < n ? width - indent : width), st);
+export function breakIndented(text, width, st, n, indent, opts = {}) {
+  return breakVariable(text, (i) => (i < n ? width - indent : width), st, opts);
 }
 
 // The indent array for a dropped initial: the first n lines are pushed right.

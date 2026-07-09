@@ -44,6 +44,8 @@ export function composeDocument({
   dispositions = { bands: [0, 1, 2], bandPull: 1.5, heroChance: 0.3, heroPull: 1.0 },
   // 'left' (ragged, the book's own demos) or 'justify' (flush both sides, MB p.80)
   bodyAlign = 'left',
+  // a text strip shallower than this many lines is left empty, never filled
+  minSegmentLines = 2,
 } = {}) {
   // `story` may be a string (one continuous flow) or an array of paragraphs
   // ({ text, keepWithNext } | string) — the latter gets paragraph spacing,
@@ -336,7 +338,10 @@ export function composeDocument({
           let t = 0;
           for (let ci = c; ci < c + span; ci++) t = Math.max(t, trimTop.get(ci + ':' + runStart) ?? 0);
           if (t > 0) { seg.y += t * g.line; seg.h -= t * g.line; }
-          if (seg.h > 0) segments.push(seg);
+          // A strip too shallow to hold `minSegmentLines` lines is not a text
+          // column; it is a sliver. Leave it as white space rather than strand
+          // a line in it (MB p.69: the empty space is an element of design).
+          if (Math.floor(seg.h / styles.body.lineHeight + 1e-6) >= minSegmentLines) segments.push(seg);
           runStart = null;
         }
       }
@@ -347,7 +352,7 @@ export function composeDocument({
       if (paraQueue.length) {
         // An initial letter belongs to the paragraph that starts a segment; if
         // pagination pushes that paragraph, the initial travels with it.
-        const flow = flowParagraphs(paraQueue, segments, styles.body);
+        const flow = flowParagraphs(paraQueue, segments, styles.body, { mode: bodyAlign === 'justify' ? 'justify' : 'left', minLines: minSegmentLines });
         flow.boxes.forEach((b, bi) => {
           if (!b.lines.length) return;
           items.push({ kind: 'text', rect: b.rect, lines: b.lines, text: '', style: styles.body, align: bodyAlign, indents: b.indents });

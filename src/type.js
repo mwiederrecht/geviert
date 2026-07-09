@@ -43,6 +43,7 @@ const METRICS = {
 };
 
 import { getHyphenator, breakPoints, HYPHEN_RULES } from './hyphenate.js';
+import { breakParagraph as breakParagraphOptimal } from './linebreak.js';
 
 const BOLD_FACTOR = 1.06; // bold cuts run a touch wider
 
@@ -104,7 +105,23 @@ export function breakLines(text, width, st, opts = {}) {
 
 // The same breaker where the measure may change line by line — which is what a
 // dropped initial requires. `widthFor(i)` gives the width of line i.
-export function breakVariable(text, widthFor, st, { hyphenate = true, rules = HYPHEN_RULES } = {}) {
+//
+// By default this is TeX's algorithm (Knuth–Plass): the whole paragraph is
+// broken at once, minimising total badness, rather than line by line. Pass
+// `optimal: false` for the greedy breaker, which is what the Swiss demos used
+// and what every browser still does.
+export function breakVariable(text, widthFor, st, opts = {}) {
+  const { optimal = true, mode = 'left' } = opts;
+  if (optimal) {
+    const lines = breakParagraphOptimal(text, widthFor, st, { ...opts, mode });
+    if (lines && lines.length) return lines;
+    // no feasible optimal breaking (a word wider than the measure, say):
+    // fall back to the greedy breaker, which always produces something.
+  }
+  return breakGreedy(text, widthFor, st, opts);
+}
+
+function breakGreedy(text, widthFor, st, { hyphenate = true, rules = HYPHEN_RULES } = {}) {
   const words = text.split(/\s+/).filter(Boolean);
   const lines = [];
   let line = '';
