@@ -109,8 +109,13 @@ test('dropCap derives its size and well instead of guessing', async () => {
   const body = style(10, 2);              // lineHeight 12
   const d = dropCap('C', { bodyStyle: body, lines: 3 });
   const m = fontMetrics(d.style.font);
-  // cap height equals exactly three body lines
-  assert.ok(Math.abs(m.capHeight * d.style.size - 36) < 0.01, 'cap height = 3 lines');
+  // cap height spans cap-line of line 1 → baseline of line 3:
+  // (lines-1)*lineHeight + the body's own cap height. NOT lines*lineHeight.
+  const { fontMetrics: fm } = await import('../src/index.js');
+  const bodyCap = fm(body.font).capHeight * body.size;
+  const want = 2 * body.lineHeight + bodyCap;
+  assert.ok(Math.abs(m.capHeight * d.style.size - want) < 0.01, 'cap spans to the third baseline');
+  assert.ok(m.capHeight * d.style.size < 36, 'and does not overshoot three line-heights');
   // the well is the letter's ink plus one word space — no arbitrary padding
   const ink = measure('C', d.style);
   assert.ok(Math.abs(d.width - (ink + measure(' ', body))) < 0.01, 'well = ink + sidebearing');

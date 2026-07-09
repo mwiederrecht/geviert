@@ -112,9 +112,11 @@ export function wordsPerLine(width, st, averageWordChars = 5.5) {
 }
 
 // A dropped initial, derived rather than guessed (MB p.36). Two rules:
-//   1. the letter's CAP HEIGHT equals exactly `lines` lines of body text, so
-//      its top rides the first line's cap line and its foot stands on the
-//      `lines`-th baseline;
+//   1. the letter's CAP HEIGHT spans from the CAP LINE of the first line to the
+//      BASELINE of the `lines`-th line. That distance is NOT `lines` line
+//      heights: it is (lines − 1) line heights plus the body's own cap height.
+//      (Setting it to lines × lineHeight makes the initial overshoot, which
+//      reads instantly as "too tall beside its lines".)
 //   2. the well beside it is the letter's own ink width plus ONE sidebearing —
 //      a word space by default — and nothing more.
 // Returns { letter, style, width, lines, offsetY } for composeDocument.
@@ -122,7 +124,8 @@ export function dropCap(letter, { bodyStyle, lines = 3, font, weight = 'bold', i
   if (!bodyStyle) throw new Error('dropCap needs the bodyStyle it must register with');
   const f = font ?? bodyStyle.font;
   const m = fontMetrics(f);
-  const target = lines * bodyStyle.lineHeight;      // cap height to hit
+  const bodyCap = fontMetrics(bodyStyle.font).capHeight * bodyStyle.size;
+  const target = (lines - 1) * bodyStyle.lineHeight + bodyCap;
   const size = target / m.capHeight;
   const st = style(size, lines * bodyStyle.lineHeight - size, { font: f, weight, italic });
   const ink = measure(letter, st);
