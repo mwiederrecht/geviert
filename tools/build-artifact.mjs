@@ -13,9 +13,17 @@ await G.useBrowserFonts({ families: { book: "Georgia, 'Times New Roman', serif",
 
 // The type is DERIVED from the measure, never fixed. "The width of the columns
 // influences the size of the typeface. As a rule the narrower the column, the
-// smaller the typeface." (MB p.57.) The only floor is legibility: 8 to 12
-// point for text (MB p.18). Everything else — leading, module, display,
-// caption — follows from the body, so the whole page stays in register.
+// smaller the typeface." (MB p.57.) Everything else — leading, module,
+// display, caption — follows from the body, so the whole page stays in
+// register at any size.
+//
+// MB p.18 puts the floor at 8 point, but that is a rule for the TEXT OF BOOKS,
+// meant to be read. This page is a demonstration of a grid, meant to be looked
+// at, and on a phone an 8pt floor makes a six-column grid unreachable: no span
+// narrow enough to show the grid can hold a line. So here the face is allowed
+// down to 4pt. The text goes grey and the grid becomes visible, which is the
+// trade this particular page wants. A real book passes min: 8.
+const MIN_SIZE = 4;
 const typeCache = new Map();
 function typeFor(measure) {
   const key = Math.round(measure);
@@ -23,10 +31,10 @@ function typeFor(measure) {
   return typeCache.get(key);
 }
 function buildType(measure) {
-  const b = G.sizeForMeasure(measure, { words: 8, font: 'book', min: 8, max: 12 });
+  const b = G.sizeForMeasure(measure, { words: 8, font: 'book', min: MIN_SIZE, max: 12 });
   const module = 2 * b.lineHeight;                       // two body lines
   const dSize = Math.round(module * 0.62);
-  const cSize = Math.max(7, b.size - 2);
+  const cSize = Math.max(MIN_SIZE, b.size - 2);
   const T = G.typeSystem({ module, roles: {
     display: G.style(dSize, module - dSize, { font: 'sans', weight: 'bold' }),
     body: G.style(b.size, b.leading, { font: 'book' }),
@@ -57,7 +65,9 @@ let pages = [], cursor = 0, seed = 'reader-1';
 // The grid is a variable. A measure is legal if the smallest legible face can
 // still put ~6.5 words on a line — below that the eye changes lines too often
 // (MB p.57). The type then shrinks to fit the column, as it should.
-const MIN_WORDS = 6.5;
+// A span is legal when the smallest face we allow can still put a few words on
+// a line — otherwise it is not a column of prose, it is a stack of hyphens.
+const MIN_WORDS = 4;
 let spec = { columns: 1, rows: 6, gutter: 12, textSpan: 1 };
 
 // width of a text column that spans "span" of "cols" grid columns
@@ -72,13 +82,22 @@ function randomGrid(pw) {
   const usable = pw * 0.81;
   const gutter = r(10, 18);
   const columns = r(1, 6);
-  // every span whose measure a legible face can still fill; text may leave
-  // spare columns standing as a margin (MB p.55)
+  // every span whose measure a face can still fill; text may leave spare
+  // columns standing as a margin (MB p.55)
   const legal = [];
   for (let s = 1; s <= columns; s++) {
     if (legalMeasure(measureFor(usable, columns, gutter, s))) legal.push(s);
   }
-  const textSpan = legal.length ? legal[r(0, legal.length - 1)] : columns;
+  if (!legal.length) return { columns, rows: r(4, 9), gutter, textSpan: columns };
+
+  // Weight the narrow spans up. Picking uniformly is not neutral here: the
+  // point of the button is to SEE the grid, and only a span narrower than the
+  // full column count shows it. 1/s puts most of the mass on the spans that
+  // give two, three, four columns of text.
+  const weights = legal.map((s) => 1 / s);
+  let t = Math.random() * weights.reduce((a, b) => a + b, 0);
+  let textSpan = legal[0];
+  for (let i = 0; i < legal.length; i++) { t -= weights[i]; if (t <= 0) { textSpan = legal[i]; break; } }
   return { columns, rows: r(4, 9), gutter, textSpan };
 }
 
