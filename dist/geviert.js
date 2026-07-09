@@ -2493,6 +2493,9 @@ var Geviert = (() => {
     // Two lines alone in a column still read as a fragment; three is the least
     // that reads as a column of prose.
     minSegmentLines = 3,
+    // Set captions in the margin column when the page has one. Pass false to keep
+    // them under their pictures even then.
+    marginCaptions = true,
     // Softmax temperature for the page composer's search. 0 = strict top-k, which
     // is a tunnel: the same corner of the space wins for every seed. Higher lets
     // a seed reach further out, at some cost in average page quality.
@@ -2589,6 +2592,9 @@ var Geviert = (() => {
       const spare = C - nTextCols * colStep;
       const colOffset = spare > 0 && side === "left" ? spare : 0;
       const colLimit = colOffset + nTextCols * colStep;
+      const marginRect = spare > 0 ? g.field(side === "left" ? 0 : colLimit, 0, spare, 1) : null;
+      const inMargin = marginRect && marginCaptions;
+      const marginTaken = [];
       const candidatesFor = (f3, occ, trims) => {
         const anchorCol = Math.min(C - 1, Math.floor((f3.wordIdx - cursor) / capacity * C));
         const sizeList = (f3.sizes ?? [{ cols: f3.cols ?? 1, rows: f3.rows ?? 1 }]).map((s) => ({ w: Math.min(s.cols, C), h: Math.min(s.rows, R) }));
@@ -2597,16 +2603,17 @@ var Geviert = (() => {
           if (snap && w % colStep !== 0) continue;
           let capLines = null, capH = 0, trim = 0;
           if (f3.caption) {
-            capLines = breakLines(f3.caption, g.field(0, 0, w, 1).w, capStyle).slice(0, 3);
+            const capW = inMargin ? marginRect.w : g.field(0, 0, w, 1).w;
+            capLines = breakLines(f3.caption, capW, capStyle).slice(0, inMargin ? 8 : 3);
             capH = capLines.length * capStyle.lineHeight;
-            trim = Math.ceil(Math.max(0, capH + CAP_AIR - g.rowGutter) / g.line);
+            if (!inMargin) trim = Math.ceil(Math.max(0, capH + CAP_AIR - g.rowGutter) / g.line);
           }
           const probe = g.field(0, 0, w, h);
           const aspectErr = f3.aspect ? Math.abs(Math.log(probe.w / probe.h / f3.aspect)) : 0;
           const cFrom = snap ? colOffset : 0;
           const cTo = snap ? colLimit : C;
           for (let c = cFrom; c + w <= cTo; c += snap ? colStep : 1) for (let r = 0; r + h <= R; r++) {
-            if (r + h === R && f3.caption) continue;
+            if (r + h === R && f3.caption && !inMargin) continue;
             let free = true;
             for (let ci = c; ci < c + w && free; ci++) {
               for (let ri = r; ri < r + h && free; ri++) {
@@ -2734,7 +2741,25 @@ var Geviert = (() => {
         } else {
           items.push({ kind: "image", rect, figure: f3.id, href: f3.href, seed: f3.seed ?? f3.id, duotone: f3.duotone, fit: f3.fit });
         }
-        if (f3.caption) {
+        if (f3.caption && inMargin) {
+          let y = fieldRect.y;
+          for (const [t, b] of marginTaken) {
+            if (y < b && t < y + capH) y = b + capStyle.lineHeight;
+          }
+          const foot = g.typeArea.y + g.typeArea.h;
+          if (y + capH > foot) y = Math.max(g.typeArea.y, foot - capH);
+          marginTaken.push([y, y + capH]);
+          items.push({
+            kind: "text",
+            role: "caption",
+            figure: f3.id,
+            rect: { x: marginRect.x, y, w: marginRect.w, h: capH },
+            lines: capLines,
+            text: "",
+            style: capStyle,
+            color: f3.captionColor
+          });
+        } else if (f3.caption) {
           const band = g.rowGutter + trim * g.line;
           items.push({
             kind: "text",

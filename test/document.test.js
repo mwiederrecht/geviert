@@ -134,3 +134,53 @@ test('the spare column is a margin column, and it mirrors', () => {
   assert.equal(startCol(pages[0]), 0, 'recto: text at the spine, margin at the fore edge');
   assert.equal(startCol(pages[1]), 1, 'verso: the margin column crosses to the other side');
 });
+
+// "The width of the pictures must match that of the columns of text" — and the
+// captions go in the caption column beside them (MB p.63; the book's own page,
+// p.87). When a page has a margin column, a caption is a narrow column level
+// with the top of its picture, not a band underneath it.
+test('captions set in the margin column when there is one, and mirror with it', () => {
+  const T = typeSystem({ module: 24, roles: {
+    display: style(18, 6, { font: 'helvetica', weight: 'bold' }),
+    body: style(9, 3),
+    caption: style(8, 4, { font: 'helvetica' }),
+  } }).roles;
+  const makeGrid = ({ side }) => grid({
+    page: { w: 420, h: 620 }, margins: { inner: 38, head: 38, outer: 42, tail: 56 },
+    columns: 4, columnGutter: 12, line: T.body.lineHeight, rows: 7, rowGutterLines: 1, side,
+  });
+  const cap = 'Plate 1. A caption belongs beside its picture.';
+  const run = (textSpan, storyWords) => composeDocument({
+    grid: makeGrid, styles: T, textSpan,
+    story: [('word ').repeat(storyWords) + '(Plate 1).', ('word ').repeat(200)],
+    figures: [{ id: 'p1', anchor: '(Plate 1)', sizes: [{ cols: textSpan, rows: 3 }], caption: cap }],
+    seed: 'cap',
+  });
+
+  const find = (pages, kind) => {
+    for (const p of pages) for (const it of p.items) {
+      if (kind === 'image' ? it.kind === 'image' : it.role === 'caption') return { it, p };
+    }
+    return {};
+  };
+
+  // recto: margin at the fore edge (right), caption in it, top level with the picture
+  const a = run(3, 120);
+  const img = find(a.pages, 'image'), capItem = find(a.pages, 'caption');
+  assert.equal(img.p.side, 'right');
+  assert.ok(capItem.it.rect.x > img.it.rect.x + img.it.rect.w, 'caption sits to the right of the picture');
+  assert.equal(capItem.it.rect.y, img.it.rect.y, 'their top edges are level');
+  assert.ok(capItem.it.rect.w < img.it.rect.w, 'a caption column is narrow');
+
+  // verso: the picture moves right, the caption crosses to the left margin
+  const b = run(3, 700);
+  const img2 = find(b.pages, 'image'), cap2 = find(b.pages, 'caption');
+  assert.equal(img2.p.side, 'left');
+  assert.ok(cap2.it.rect.x + cap2.it.rect.w <= img2.it.rect.x + 1e-6, 'caption is left of the picture');
+
+  // no margin column (the span divides the grid): the caption goes back under
+  const c = run(4, 120);
+  const img3 = find(c.pages, 'image'), cap3 = find(c.pages, 'caption');
+  assert.ok(cap3.it.rect.y > img3.it.rect.y + img3.it.rect.h, 'no margin: caption sits below');
+  assert.equal(Math.round(cap3.it.rect.x), Math.round(img3.it.rect.x));
+});

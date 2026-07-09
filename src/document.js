@@ -57,6 +57,9 @@ export function composeDocument({
   // Two lines alone in a column still read as a fragment; three is the least
   // that reads as a column of prose.
   minSegmentLines = 3,
+  // Set captions in the margin column when the page has one. Pass false to keep
+  // them under their pictures even then.
+  marginCaptions = true,
   // Softmax temperature for the page composer's search. 0 = strict top-k, which
   // is a tunnel: the same corner of the space wins for every seed. Higher lets
   // a seed reach further out, at some cost in average page quality.
@@ -193,6 +196,20 @@ export function composeDocument({
     const colOffset = spare > 0 && side === 'left' ? spare : 0;
     const colLimit = colOffset + nTextCols * colStep;
 
+    // The margin column is where the captions go (MB p.63; the caption columns
+    // of the book's own 32-field page, p.87, and the marginal setting p.120).
+    // A caption there is a narrow column beside its picture, its first line
+    // level with the picture's top edge — not a band underneath. So when a page
+    // HAS a margin column, the under-caption band disappears entirely and the
+    // pictures may run to the foot of the type area.
+    const marginRect = spare > 0
+      ? g.field(side === 'left' ? 0 : colLimit, 0, spare, 1)
+      : null;
+    const inMargin = marginRect && marginCaptions;
+    // captions already set in the margin, as [top, bottom] — a second picture
+    // on the same band must not print its caption over the first one's
+    const marginTaken = [];
+
     const candidatesFor = (f, occ, trims) => {
       const anchorCol = Math.min(C - 1, Math.floor(((f.wordIdx - cursor) / capacity) * C));
       const sizeList = (f.sizes ?? [{ cols: f.cols ?? 1, rows: f.rows ?? 1 }])
@@ -205,16 +222,19 @@ export function composeDocument({
         if (snap && (w % colStep !== 0)) continue;
         let capLines = null, capH = 0, trim = 0;
         if (f.caption) {
-          capLines = breakLines(f.caption, g.field(0, 0, w, 1).w, capStyle).slice(0, 3);
+          const capW = inMargin ? marginRect.w : g.field(0, 0, w, 1).w;
+          capLines = breakLines(f.caption, capW, capStyle).slice(0, inMargin ? 8 : 3);
           capH = capLines.length * capStyle.lineHeight;
-          trim = Math.ceil(Math.max(0, capH + CAP_AIR - g.rowGutter) / g.line);
+          // A caption beside the picture takes no band below it (MB p.64's rule
+          // is about captions that sit under one).
+          if (!inMargin) trim = Math.ceil(Math.max(0, capH + CAP_AIR - g.rowGutter) / g.line);
         }
         const probe = g.field(0, 0, w, h);
         const aspectErr = f.aspect ? Math.abs(Math.log((probe.w / probe.h) / f.aspect)) : 0;
         const cFrom = snap ? colOffset : 0;
         const cTo = snap ? colLimit : C;
         for (let c = cFrom; c + w <= cTo; c += (snap ? colStep : 1)) for (let r = 0; r + h <= R; r++) {
-          if (r + h === R && f.caption) continue;
+          if (r + h === R && f.caption && !inMargin) continue;
           let free = true;
           for (let ci = c; ci < c + w && free; ci++) {
             for (let ri = r; ri < r + h && free; ri++) {
@@ -340,7 +360,23 @@ export function composeDocument({
       } else {
         items.push({ kind: 'image', rect, figure: f.id, href: f.href, seed: f.seed ?? f.id, duotone: f.duotone, fit: f.fit });
       }
-      if (f.caption) {
+      if (f.caption && inMargin) {
+        // Beside the picture, in the margin column, top edges level. If another
+        // caption already holds that band, this one drops below it by whole
+        // lines — a caption never prints over a caption.
+        let y = fieldRect.y;
+        for (const [t, b] of marginTaken) {
+          if (y < b && t < y + capH) y = b + capStyle.lineHeight;
+        }
+        const foot = g.typeArea.y + g.typeArea.h;
+        if (y + capH > foot) y = Math.max(g.typeArea.y, foot - capH);
+        marginTaken.push([y, y + capH]);
+        items.push({
+          kind: 'text', role: 'caption', figure: f.id,
+          rect: { x: marginRect.x, y, w: marginRect.w, h: capH },
+          lines: capLines, text: '', style: capStyle, color: f.captionColor,
+        });
+      } else if (f.caption) {
         const band = g.rowGutter + trim * g.line;
         items.push({
           kind: 'text', role: 'caption', figure: f.id,
