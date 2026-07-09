@@ -7,9 +7,10 @@
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import '../examples/fonts/artifakt.js';
+import '../examples/fonts/bahnschrift.js';
 import '../examples/fonts/arialn.js';
 import { composeDocument, grid, style, typeSystem, renderPage } from '../src/index.js';
+import { aspect } from '../tools/image-size.mjs';
 import { ESSAY, CAPTIONS } from './stilleven-text.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -21,13 +22,14 @@ const BG = '#f3f1ea', INK = '#16161a', ACCENT = '#b8121b';
 const plate = (n) => 'data:image/jpeg;base64,' +
   readFileSync(join(out, 'plates', `plate-${String(n).padStart(2, '0')}.jpg`)).toString('base64');
 
-// Grotesque on a 30pt module: 3 caption lines = 2 body lines = 1 display line.
+// Bahnschrift (Microsoft's DIN 1451) on a 30pt module: the engineer's grotesque,
+// the letterform of German road signs and Swiss timetables.
 const T = typeSystem({
   module: 30,
   roles: {
-    display: style(24, 6, { font: 'artifakt', weight: 'bold' }), // 30
-    body: style(9, 6, { font: 'artifakt' }),                     // 15 → 2×15
-    caption: style(7, 3, { font: 'arialn' }),                    // 10 → 3×10
+    display: style(24, 6, { font: 'bahnschrift', weight: 'bold' }), // 30
+    body: style(9, 6, { font: 'bahnschrift' }),                     // 15 → 2×15
+    caption: style(7, 3, { font: 'arialn' }),                       // 10 → 3×10
   },
 }).roles;
 
@@ -39,17 +41,25 @@ const makeGrid = ({ side }) => grid({
   line: 15, rows: 4, rowGutterLines: 1, side,
 });
 
-// Plate vocabulary in this edition: wide and shallow, or tall and narrow.
-const SIZES = { s: { cols: 1, rows: 2 }, w: { cols: 2, rows: 2 }, b: { cols: 3, rows: 3 } };
-const GRADE = ['b','s','w','s','s','w','b','s','w','s','s','b','s','w','b','s','w','s','s','b'];
+// A graded vocabulary (MB p.11) — but now each plate may choose among a few
+// legal spans, and prefers the one whose proportion comes nearest its own.
+// The flowers are square, so the square-ish spans will win where they fit.
+const SMALL = [{ cols: 1, rows: 1 }, { cols: 1, rows: 2 }, { cols: 2, rows: 2 }];
+const BIG = [{ cols: 2, rows: 2 }, { cols: 3, rows: 3 }, { cols: 3, rows: 2 }];
+const GRADE = ['B','s','s','s','s','B','B','s','s','s','s','B','s','s','B','s','s','s','s','B'];
 
-const figures = CAPTIONS.map((caption, i) => ({
-  id: `plate-${i + 1}`,
-  anchor: `(Plate ${i + 1})`,
-  ...SIZES[GRADE[i]],
-  href: plate(i + 1),
-  caption,
-}));
+const figures = CAPTIONS.map((caption, i) => {
+  const href = plate(i + 1);
+  return {
+    id: `plate-${i + 1}`,
+    anchor: `(Plate ${i + 1})`,
+    sizes: GRADE[i] === 'B' ? BIG : SMALL,
+    aspect: aspect(href),   // the plate's true proportion, read from the file
+    aspectWeight: 3,        // a strong preference, still overridable by the anchor
+    href,
+    caption,
+  };
+});
 
 const { pages, report } = composeDocument({
   grid: makeGrid, styles: T, story: ESSAY, figures,
@@ -64,8 +74,8 @@ const coverGrid = makeGrid({ side: 'right' });
 const cover = renderPage({
   grid: coverGrid, background: BG,
   items: [
-    { rect: coverGrid.field(0, 0, 3, 1), kind: 'text', text: 'STILLEVEN', style: style(58, 10, { font: 'artifakt', weight: 'bold' }), color: INK },
-    { rect: coverGrid.field(0, 1, 3, 1), kind: 'text', text: 'On generativity, and impossibility made true through art', style: style(13, 5, { font: 'artifakt' }), color: ACCENT },
+    { rect: coverGrid.field(0, 0, 3, 1), kind: 'text', text: 'STILLEVEN', style: style(58, 10, { font: 'bahnschrift', weight: 'bold' }), color: INK },
+    { rect: coverGrid.field(0, 1, 3, 1), kind: 'text', text: 'On generativity, and impossibility made true through art', style: style(13, 5, { font: 'bahnschrift' }), color: ACCENT },
     { rect: coverGrid.field(4, 0, 2, 4), kind: 'image', href: plate(12) },
     { rect: coverGrid.field(0, 3, 2, 1), kind: 'text', text: 'Second edition · seed stilleven-B-7 · twenty plates', style: T.caption, color: INK, anchor: 'bottom' },
   ],
@@ -76,9 +86,9 @@ const colophon = renderPage({
   grid: colGrid, background: BG,
   items: [
     { rect: colGrid.field(0, 2, 3, 2), kind: 'text', style: T.caption, color: INK, text:
-      'Edition B. Set in Artifakt Element, 9 on 15, with captions in Arial Narrow, 7 on 10, three of which stand to two lines of text: ' +
+      'Edition B. Set in Bahnschrift (DIN 1451), 9 on 15, with captions in Arial Narrow, 7 on 10, three of which stand to two lines of text: ' +
       'the register is kept on a thirty-point module. Six columns, four field rows, landscape, deep at the head and shallow at the tail; ' +
-      'text runs three columns wide, plates one, two or three. Nothing here was placed by hand. The same essay, the same twenty plates, ' +
+      'text runs three columns wide, plates one, two or three columns, each preferring the span nearest its own square proportion. Nothing here was placed by hand. The same essay, the same twenty plates, ' +
       'the same programme, a different constant set: seed “stilleven-B-7”. Compare edition A and observe that neither is the original. ' +
       'Typeset by GEVIERT. Flowers from the studio library of Melissa Wiederrecht, 2026.' },
     { rect: colGrid.field(4, 2, 2, 2), kind: 'image', href: plate(20) },

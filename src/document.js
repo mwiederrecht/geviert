@@ -106,42 +106,53 @@ export function composeDocument({
     const capStyle = styles.caption ?? styles.body;
 
     for (const f of due) {
-      const w = Math.min(f.cols ?? 1, C);
-      const h = Math.min(f.rows ?? 1, R);
       const anchorCol = Math.min(C - 1, Math.floor(((f.wordIdx - cursor) / capacity) * C));
 
-      // Caption geometry is fixed by the figure's width, so compute it before
-      // scanning candidates: how many whole body lines the band below must
-      // grow (MB p.64: the distance grows with the caption).
-      let capLines = null, capH = 0, trim = 0;
-      if (f.caption) {
-        capLines = breakLines(f.caption, g.field(0, 0, w, 1).w, capStyle).slice(0, 3);
-        capH = capLines.length * capStyle.lineHeight;
-        trim = Math.ceil(Math.max(0, capH + CAP_AIR - g.rowGutter) / g.line);
-      }
+      // A figure may offer several legal sizes (a graded vocabulary, MB p.11).
+      // With `aspect` set, sizes whose RECT ratio comes nearest the source
+      // image's ratio are preferred — a preference, never a guarantee, since
+      // fields cannot be stretched (MB p.11: pictures take whole fields).
+      const sizeList = (f.sizes ?? [{ cols: f.cols ?? 1, rows: f.rows ?? 1 }])
+        .map((s) => ({ w: Math.min(s.cols, C), h: Math.min(s.rows, R) }));
 
       const candidates = [];
-      for (let c = 0; c + w <= C; c++) for (let r = 0; r + h <= R; r++) {
-        if (r + h === R && f.caption) continue; // caption needs a gutter below (MB p.63)
-        let free = true;
-        for (let ci = c; ci < c + w && free; ci++) {
-          for (let ri = r; ri < r + h && free; ri++) {
-            if (occupied.has(ci + ':' + ri)) free = false;
-            // a cell whose top carries an earlier figure's caption band cannot
-            // start a new figure — the band would be overprinted
-            if (ri === r && trimTop.has(ci + ':' + ri)) free = false;
-          }
-          // a caption band that eats into the row below needs that row free
-          // of figures across the whole span
-          if (free && trim > 0 && occupied.has(ci + ':' + (r + h))) free = false;
+      for (const { w, h } of sizeList) {
+        // Caption geometry depends on the figure's width (MB p.64).
+        let capLines = null, capH = 0, trim = 0;
+        if (f.caption) {
+          capLines = breakLines(f.caption, g.field(0, 0, w, 1).w, capStyle).slice(0, 3);
+          capH = capLines.length * capStyle.lineHeight;
+          trim = Math.ceil(Math.max(0, capH + CAP_AIR - g.rowGutter) / g.line);
         }
-        if (free) candidates.push({ c, r, d: Math.abs(c - anchorCol) });
+        const probe = g.field(0, 0, w, h);
+        const aspectErr = f.aspect ? Math.abs(Math.log((probe.w / probe.h) / f.aspect)) : 0;
+
+        for (let c = 0; c + w <= C; c++) for (let r = 0; r + h <= R; r++) {
+          if (r + h === R && f.caption) continue; // caption needs a gutter below (MB p.63)
+          let free = true;
+          for (let ci = c; ci < c + w && free; ci++) {
+            for (let ri = r; ri < r + h && free; ri++) {
+              if (occupied.has(ci + ':' + ri)) free = false;
+              if (ri === r && trimTop.has(ci + ':' + ri)) free = false;
+            }
+            if (free && trim > 0 && occupied.has(ci + ':' + (r + h))) free = false;
+          }
+          if (free) candidates.push({ c, r, w, h, capLines, capH, trim, aspectErr, d: Math.abs(c - anchorCol) });
+        }
       }
       if (!candidates.length) { pending.push(f); continue; } // drifts to next page
-      candidates.sort((a, b) => a.d - b.d || a.r - b.r || a.c - b.c);
-      const best = candidates.filter((x) => x.d === candidates[0].d);
+
+      // Rank: near the anchor first (the reader's need), then true to the
+      // image's own proportion, then the page's balance (MB pp.51, 70, 82).
+      const aw = f.aspectWeight ?? 1;
+      const score = (x) => x.d + aw * x.aspectErr * 2 + 0.5 * balancePenalty(x, C, R);
+      candidates.sort((a, b) => score(a) - score(b) || a.r - b.r || a.c - b.c);
+      const top = score(candidates[0]);
+      const best = candidates.filter((x) => Math.abs(score(x) - top) < 1e-9);
       const pick = best[rand.int(0, best.length - 1)];
-      const rect = g.field(pick.c, pick.r, w, h);
+
+      const { c: pc, r: pr, w, h, capLines, capH, trim } = pick;
+      const rect = g.field(pc, pr, w, h);
       items.push({ kind: 'image', rect, href: f.href, seed: f.seed ?? f.id });
       if (f.caption) {
         const band = g.rowGutter + trim * g.line;
@@ -151,15 +162,14 @@ export function composeDocument({
           lines: capLines, text: '', style: capStyle,
         });
         if (trim > 0) {
-          const below = pick.r + h;
-          for (let ci = pick.c; ci < pick.c + w; ci++) {
-            const key = ci + ':' + below;
+          for (let ci = pc; ci < pc + w; ci++) {
+            const key = ci + ':' + (pr + h);
             trimTop.set(key, Math.max(trimTop.get(key) ?? 0, trim));
           }
         }
       }
-      for (let ci = pick.c; ci < pick.c + w; ci++) for (let ri = pick.r; ri < pick.r + h; ri++) occupied.add(ci + ':' + ri);
-      f.placed = { page: pageNo, c: pick.c, r: pick.r, w, h };
+      for (let ci = pc; ci < pc + w; ci++) for (let ri = pr; ri < pr + h; ri++) occupied.add(ci + ':' + ri);
+      f.placed = { page: pageNo, c: pc, r: pr, w, h, aspectErr: pick.aspectErr };
     }
 
     // Free field-rows per column → whole-line text segments, reading order
@@ -229,6 +239,24 @@ export function composeDocument({
     }),
   };
   return { pages, report };
+}
+
+// Balance advisories, from the book:
+//  - "The pictures must dominate the unprinted white space in such a way as to
+//     activate it optically. Otherwise the page would look tedious and dull."
+//    (MB p.70) → a big picture that hugs an edge anchors better than one adrift
+//    in the middle of the page.
+//  - The type area floats high; a mass set low "looks as though it is going to
+//    fall out of the page" (MB p.51) → penalise weight in the bottom band.
+// Lower is better. Returns roughly 0..1.
+function balancePenalty({ c, r, w, h }, C, R) {
+  const cy = (r + h / 2) / R;           // 0 top … 1 bottom
+  const low = Math.max(0, cy - 0.55) * 1.6;   // sinking mass
+  const bigness = (w * h) / (C * R);
+  // a large figure prefers to sit against an edge (left, right, or top)
+  const touchesEdge = c === 0 || c + w === C || r === 0;
+  const adrift = bigness > 0.2 && !touchesEdge ? 0.5 : 0;
+  return low + adrift;
 }
 
 function estimateWordsPerLine(columnWidth, st) {
