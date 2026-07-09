@@ -7,7 +7,8 @@
 // their anchor as the page allows; drift is reported, never hidden.
 
 import { flowText } from './flow.js';
-import { gutterCaption, captionFit, folio as folioItem } from './helpers.js';
+import { breakLines } from './type.js';
+import { folio as folioItem } from './helpers.js';
 import { Rand } from './random.js';
 
 // composeDocument({
@@ -83,16 +84,42 @@ export function composeDocument({
     while (figPtr < figs.length && figs[figPtr].wordIdx < cursor + capacity) due.push(figs[figPtr++]);
 
     // Place due figures on legal field spans, nearest their anchor's column.
+    // trimTop: caption bands may eat whole lines from the top of the row
+    // below a captioned figure — "the vertical distance between pictures will
+    // be 1, 2, 3 or more empty lines" depending on the captions (MB p.64).
+    const trimTop = new Map(); // "c:r" → lines shaved off that cell's top
+    const CAP_AIR = 6;         // minimum breathing room around a caption, pt
+    const capStyle = styles.caption ?? styles.body;
+
     for (const f of due) {
       const w = Math.min(f.cols ?? 1, C);
       const h = Math.min(f.rows ?? 1, R);
       const anchorCol = Math.min(C - 1, Math.floor(((f.wordIdx - cursor) / capacity) * C));
+
+      // Caption geometry is fixed by the figure's width, so compute it before
+      // scanning candidates: how many whole body lines the band below must
+      // grow (MB p.64: the distance grows with the caption).
+      let capLines = null, capH = 0, trim = 0;
+      if (f.caption) {
+        capLines = breakLines(f.caption, g.field(0, 0, w, 1).w, capStyle).slice(0, 3);
+        capH = capLines.length * capStyle.lineHeight;
+        trim = Math.ceil(Math.max(0, capH + CAP_AIR - g.rowGutter) / g.line);
+      }
+
       const candidates = [];
       for (let c = 0; c + w <= C; c++) for (let r = 0; r + h <= R; r++) {
         if (r + h === R && f.caption) continue; // caption needs a gutter below (MB p.63)
         let free = true;
-        for (let ci = c; ci < c + w && free; ci++) for (let ri = r; ri < r + h && free; ri++) {
-          if (occupied.has(ci + ':' + ri)) free = false;
+        for (let ci = c; ci < c + w && free; ci++) {
+          for (let ri = r; ri < r + h && free; ri++) {
+            if (occupied.has(ci + ':' + ri)) free = false;
+            // a cell whose top carries an earlier figure's caption band cannot
+            // start a new figure — the band would be overprinted
+            if (ri === r && trimTop.has(ci + ':' + ri)) free = false;
+          }
+          // a caption band that eats into the row below needs that row free
+          // of figures across the whole span
+          if (free && trim > 0 && occupied.has(ci + ':' + (r + h))) free = false;
         }
         if (free) candidates.push({ c, r, d: Math.abs(c - anchorCol) });
       }
@@ -103,10 +130,18 @@ export function composeDocument({
       const rect = g.field(pick.c, pick.r, w, h);
       items.push({ kind: 'image', rect, href: f.href, seed: f.seed ?? f.id });
       if (f.caption) {
-        if (captionFit(g, styles.caption ?? styles.body) >= 1) {
-          items.push(gutterCaption(g, rect, f.caption, styles.caption ?? styles.body));
-        } else {
-          items.push({ kind: 'text', rect: { x: rect.x, y: rect.y + rect.h, w: rect.w, h: g.rowGutter }, text: f.caption, style: styles.caption ?? styles.body });
+        const band = g.rowGutter + trim * g.line;
+        items.push({
+          kind: 'text',
+          rect: { x: rect.x, y: rect.y + rect.h + (band - capH) / 2, w: rect.w, h: capH },
+          lines: capLines, text: '', style: capStyle,
+        });
+        if (trim > 0) {
+          const below = pick.r + h;
+          for (let ci = pick.c; ci < pick.c + w; ci++) {
+            const key = ci + ':' + below;
+            trimTop.set(key, Math.max(trimTop.get(key) ?? 0, trim));
+          }
         }
       }
       for (let ci = pick.c; ci < pick.c + w; ci++) for (let ri = pick.r; ri < pick.r + h; ri++) occupied.add(ci + ':' + ri);
@@ -114,7 +149,8 @@ export function composeDocument({
     }
 
     // Free field-rows per column → whole-line text segments, reading order
-    // column by column (MB's own book flows its columns this way).
+    // column by column (MB's own book flows its columns this way). A segment
+    // whose first row carries a caption band starts below it, whole lines.
     const segments = [];
     for (let c = 0; c < C; c++) {
       let runStart = null;
@@ -122,7 +158,10 @@ export function composeDocument({
         const free = r < R && !occupied.has(c + ':' + r);
         if (free && runStart === null) runStart = r;
         if (!free && runStart !== null) {
-          segments.push(g.field(c, runStart, 1, r - runStart));
+          const seg = g.field(c, runStart, 1, r - runStart);
+          const t = trimTop.get(c + ':' + runStart) ?? 0;
+          if (t > 0) { seg.y += t * g.line; seg.h -= t * g.line; }
+          if (seg.h > 0) segments.push(seg);
           runStart = null;
         }
       }
