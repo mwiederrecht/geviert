@@ -1,0 +1,174 @@
+// The document layer — what a generative artist actually wants to call:
+// one long story, figures anchored to points in the text ("see Fig. 3"),
+// a grid, a type system, a seed — and PAGES come back. No hand-drawn boxes,
+// no overflow babysitting. The classic pagination problem (TeX floats,
+// InDesign autoflow) solved on the Swiss grid: text flows column by column
+// through whole-line segments; figures take legal field spans as close to
+// their anchor as the page allows; drift is reported, never hidden.
+
+import { flowText } from './flow.js';
+import { gutterCaption, captionFit, folio as folioItem } from './helpers.js';
+import { Rand } from './random.js';
+
+// composeDocument({
+//   grid: () => geometry            — a fresh grid per page (or a single geometry, reused)
+//   styles: { body, caption, display }
+//   story: string
+//   title: string (optional, page 1, spans full width)
+//   titleRows: 2 (field rows reserved for the title)
+//   figures: [{ id, anchor, cols, rows, seed?, href?, caption? }]
+//             anchor = substring of the story the figure belongs beside
+//   seed: any                       — placement variation among legal slots
+//   folio: { start: 1, placement } | false
+//   maxPages: 50 (runaway guard)
+// })
+// → { pages: [{ number, grid, items }], report: { figures: [...], fits: bool, leftoverWords } }
+export function composeDocument({
+  grid, styles, story, title = null, titleRows = 2, figures = [],
+  seed = 'doc', folio = { start: 1 }, maxPages = 50,
+} = {}) {
+  if (!grid || !styles?.body || typeof story !== 'string') {
+    throw new Error('composeDocument needs grid, styles.body, and a story string');
+  }
+  const makeGrid = typeof grid === 'function' ? grid : () => grid;
+
+  const words = story.split(/\s+/).filter(Boolean);
+
+  // Resolve each figure's anchor to a word index.
+  const figs = figures.map((f, i) => {
+    let wordIdx = words.length - 1;
+    if (f.anchor) {
+      const charIdx = story.indexOf(f.anchor);
+      if (charIdx < 0) throw new Error(`Figure ${f.id ?? i}: anchor "${f.anchor}" not found in story`);
+      wordIdx = story.slice(0, charIdx).split(/\s+/).filter(Boolean).length;
+    }
+    return { ...f, id: f.id ?? `fig-${i + 1}`, wordIdx, placed: null };
+  }).sort((a, b) => a.wordIdx - b.wordIdx);
+
+  const pages = [];
+  let cursor = 0;         // words consumed
+  let pending = [];       // figures waiting for a slot
+  let figPtr = 0;
+
+  while ((cursor < words.length || figPtr < figs.length || pending.length) && pages.length < maxPages) {
+    const pageNo = (folio ? folio.start : 1) + pages.length;
+    const g = makeGrid();
+    const C = g.columns.length, R = g.rows.length;
+    const rand = new Rand(`doc:${seed}:page:${pageNo}`);
+    const occupied = new Set(); // "c:r"
+    const items = [];
+
+    // Title band on page 1.
+    if (title && pages.length === 0) {
+      const rect = g.field(0, 0, C, Math.min(titleRows, R));
+      items.push({ kind: 'text', rect, text: title, style: styles.display ?? styles.body });
+      for (let c = 0; c < C; c++) for (let r = 0; r < Math.min(titleRows, R); r++) occupied.add(c + ':' + r);
+    }
+
+    // Estimate this page's word span (text-only capacity) to know which
+    // figures come due; figures then reduce real capacity — that error only
+    // pulls figures EARLIER than their reference, which readers forgive.
+    const freeRows = R - (title && pages.length === 0 ? Math.min(titleRows, R) : 0);
+    const linesPerField = g.linesPerField ?? Math.floor(g.rows[0].h / g.line);
+    const wordsPerLine = estimateWordsPerLine(g.columns[0].w, styles.body);
+    const capacity = Math.max(1, Math.round(C * freeRows * linesPerField * wordsPerLine));
+    const due = [...pending];
+    pending = [];
+    while (figPtr < figs.length && figs[figPtr].wordIdx < cursor + capacity) due.push(figs[figPtr++]);
+
+    // Place due figures on legal field spans, nearest their anchor's column.
+    for (const f of due) {
+      const w = Math.min(f.cols ?? 1, C);
+      const h = Math.min(f.rows ?? 1, R);
+      const anchorCol = Math.min(C - 1, Math.floor(((f.wordIdx - cursor) / capacity) * C));
+      const candidates = [];
+      for (let c = 0; c + w <= C; c++) for (let r = 0; r + h <= R; r++) {
+        if (r + h === R && f.caption) continue; // caption needs a gutter below (MB p.63)
+        let free = true;
+        for (let ci = c; ci < c + w && free; ci++) for (let ri = r; ri < r + h && free; ri++) {
+          if (occupied.has(ci + ':' + ri)) free = false;
+        }
+        if (free) candidates.push({ c, r, d: Math.abs(c - anchorCol) });
+      }
+      if (!candidates.length) { pending.push(f); continue; } // drifts to next page
+      candidates.sort((a, b) => a.d - b.d || a.r - b.r || a.c - b.c);
+      const best = candidates.filter((x) => x.d === candidates[0].d);
+      const pick = best[rand.int(0, best.length - 1)];
+      const rect = g.field(pick.c, pick.r, w, h);
+      items.push({ kind: 'image', rect, href: f.href, seed: f.seed ?? f.id });
+      if (f.caption) {
+        if (captionFit(g, styles.caption ?? styles.body) >= 1) {
+          items.push(gutterCaption(g, rect, f.caption, styles.caption ?? styles.body));
+        } else {
+          items.push({ kind: 'text', rect: { x: rect.x, y: rect.y + rect.h, w: rect.w, h: g.rowGutter }, text: f.caption, style: styles.caption ?? styles.body });
+        }
+      }
+      for (let ci = pick.c; ci < pick.c + w; ci++) for (let ri = pick.r; ri < pick.r + h; ri++) occupied.add(ci + ':' + ri);
+      f.placed = { page: pageNo, c: pick.c, r: pick.r, w, h };
+    }
+
+    // Free field-rows per column → whole-line text segments, reading order
+    // column by column (MB's own book flows its columns this way).
+    const segments = [];
+    for (let c = 0; c < C; c++) {
+      let runStart = null;
+      for (let r = 0; r <= R; r++) {
+        const free = r < R && !occupied.has(c + ':' + r);
+        if (free && runStart === null) runStart = r;
+        if (!free && runStart !== null) {
+          segments.push(g.field(c, runStart, 1, r - runStart));
+          runStart = null;
+        }
+      }
+    }
+
+    // Flow the story through this page's segments.
+    const remaining = words.slice(cursor).join(' ');
+    if (remaining) {
+      const flow = flowText(remaining, segments, styles.body);
+      for (const b of flow.boxes) {
+        if (b.lines.length) items.push({ kind: 'text', rect: b.rect, lines: b.lines, text: '', style: styles.body });
+      }
+      cursor = words.length - flow.overflowWords;
+    }
+
+    if (folio) items.push(folioItem(g, pageNo, { placement: folio.placement ?? 'second-column', style: styles.body }));
+    pages.push({ number: pageNo, grid: g, items });
+
+    // Safety: a page that consumed nothing and placed nothing would loop forever.
+    if (cursor >= words.length && !pending.length && figPtr >= figs.length) break;
+  }
+
+  const report = {
+    fits: cursor >= words.length && figs.every((f) => f.placed),
+    leftoverWords: words.length - cursor,
+    figures: figs.map((f) => {
+      if (!f.placed) return { id: f.id, placed: false };
+      // which page did the anchor actually land on?
+      const anchorPage = pageOfWord(f.wordIdx, pages, words, styles);
+      return {
+        id: f.id, placed: true, page: f.placed.page,
+        anchorPage, drift: anchorPage == null ? null : f.placed.page - anchorPage,
+      };
+    }),
+  };
+  return { pages, report };
+}
+
+function estimateWordsPerLine(columnWidth, st) {
+  // ~5.5 chars + space at the style's average glyph width
+  const avgGlyph = 0.5 * st.size;
+  return Math.max(1, columnWidth / (6.5 * avgGlyph));
+}
+
+function pageOfWord(wordIdx, pages, words, styles) {
+  // Recount how many words each page's text items actually carry.
+  let count = 0;
+  for (const p of pages) {
+    for (const it of p.items) {
+      if (it.kind === 'text' && it.lines) count += it.lines.join(' ').split(/\s+/).filter(Boolean).length;
+    }
+    if (wordIdx < count) return p.number;
+  }
+  return pages.length ? pages[pages.length - 1].number : null;
+}

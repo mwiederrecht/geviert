@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { composeDocument, presets, style, renderPage } from '../src/index.js';
+
+const PARA = 'The grid divides a two-dimensional plane into smaller fields. The fields correspond in depth to a specific number of lines of text, and the width of the fields is identical with the width of the columns. All illustrations, photographs and statistics have the size of one, two, three or four grid fields. ';
+const STORY =
+  PARA + 'As seen in Fig. 1, the fields interlock with the lines of every size. ' +
+  PARA.repeat(3) + 'The construction in Fig. 2 shows the mobile grid at work. ' +
+  PARA.repeat(3) + 'Finally Fig. 3 demonstrates the compound case. ' + PARA.repeat(2);
+
+const STYLES = {
+  display: style(20, 4, { weight: 'semibold' }),
+  body: style(9, 3),
+  caption: style(7, 1),
+};
+
+function doc(seed = 's1') {
+  return composeDocument({
+    grid: () => presets.mb32(),
+    styles: STYLES,
+    title: 'Programmes for solutions',
+    story: STORY,
+    figures: [
+      { id: 'fig-1', anchor: 'Fig. 1', cols: 2, rows: 2, caption: 'Fig. 1 — Fields and lines.' },
+      { id: 'fig-2', anchor: 'Fig. 2', cols: 2, rows: 3, caption: 'Fig. 2 — The mobile grid.' },
+      { id: 'fig-3', anchor: 'Fig. 3', cols: 4, rows: 2, caption: 'Fig. 3 — The compound case.' },
+    ],
+    seed,
+  });
+}
+
+test('composeDocument: everything fits, every figure placed exactly once', () => {
+  const { pages, report } = doc();
+  assert.ok(pages.length >= 2, 'a real story paginates');
+  assert.ok(report.fits, 'no leftover text, all figures placed');
+  assert.equal(report.leftoverWords, 0);
+  assert.equal(report.figures.length, 3);
+  for (const f of report.figures) assert.ok(f.placed, `${f.id} placed`);
+});
+
+test('composeDocument: figures never overlap text or each other', () => {
+  const { pages } = doc();
+  for (const p of pages) {
+    const rects = p.items
+      .filter((i) => (i.kind === 'image' || (i.kind === 'text' && i.lines)))
+      .map((i) => i.rect);
+    for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
+      const a = rects[i], b = rects[j];
+      const overlap = a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 &&
+                      a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
+      assert.ok(!overlap, `page ${p.number}: rect overlap`);
+    }
+  }
+});
+
+test('composeDocument: deterministic per seed, varies across seeds', () => {
+  const a = doc('s1'), b = doc('s1'), c = doc('s2');
+  const shape = (d) => JSON.stringify(d.pages.map((p) => p.items.filter((i) => i.kind === 'image').map((i) => i.rect)));
+  assert.equal(shape(a), shape(b));
+  // different seed → usually different figure slots (not guaranteed per page, so just check it runs)
+  assert.ok(c.pages.length >= 2);
+});
+
+test('composeDocument: figure drift is reported, not hidden', () => {
+  const { report } = doc();
+  for (const f of report.figures) {
+    assert.ok('drift' in f, 'drift reported');
+    assert.ok(Math.abs(f.drift) <= 1, `${f.id} drift ${f.drift} beyond one page`);
+  }
+});
+
+test('composeDocument pages render', () => {
+  const { pages } = doc();
+  for (const p of pages) {
+    const svg = renderPage({ grid: p.grid, items: p.items });
+    assert.match(svg, /^<svg /);
+  }
+});

@@ -41,6 +41,7 @@ var Geviert = (() => {
     cicero: () => cicero,
     cm: () => cm,
     columnWidth: () => columnWidth,
+    composeDocument: () => composeDocument,
     compoundProgramme: () => compoundProgramme,
     cwhitespace: () => cwhitespace,
     distinctSizes: () => distinctSizes,
@@ -1782,6 +1783,143 @@ var Geviert = (() => {
     if (!lh) throw new Error("subtitleSlot needs a grid with a line");
     const col = g.columns[column];
     return { x: col.x, y: g.typeArea.y + lineIndex * lh, w: col.w, h: lines * lh };
+  }
+
+  // src/document.js
+  function composeDocument({
+    grid: grid2,
+    styles,
+    story: story2,
+    title = null,
+    titleRows = 2,
+    figures = [],
+    seed = "doc",
+    folio: folio2 = { start: 1 },
+    maxPages = 50
+  } = {}) {
+    if (!grid2 || !styles?.body || typeof story2 !== "string") {
+      throw new Error("composeDocument needs grid, styles.body, and a story string");
+    }
+    const makeGrid = typeof grid2 === "function" ? grid2 : () => grid2;
+    const words = story2.split(/\s+/).filter(Boolean);
+    const figs = figures.map((f3, i) => {
+      let wordIdx = words.length - 1;
+      if (f3.anchor) {
+        const charIdx = story2.indexOf(f3.anchor);
+        if (charIdx < 0) throw new Error(`Figure ${f3.id ?? i}: anchor "${f3.anchor}" not found in story`);
+        wordIdx = story2.slice(0, charIdx).split(/\s+/).filter(Boolean).length;
+      }
+      return { ...f3, id: f3.id ?? `fig-${i + 1}`, wordIdx, placed: null };
+    }).sort((a, b) => a.wordIdx - b.wordIdx);
+    const pages = [];
+    let cursor = 0;
+    let pending = [];
+    let figPtr = 0;
+    while ((cursor < words.length || figPtr < figs.length || pending.length) && pages.length < maxPages) {
+      const pageNo = (folio2 ? folio2.start : 1) + pages.length;
+      const g = makeGrid();
+      const C = g.columns.length, R = g.rows.length;
+      const rand = new Rand(`doc:${seed}:page:${pageNo}`);
+      const occupied = /* @__PURE__ */ new Set();
+      const items = [];
+      if (title && pages.length === 0) {
+        const rect = g.field(0, 0, C, Math.min(titleRows, R));
+        items.push({ kind: "text", rect, text: title, style: styles.display ?? styles.body });
+        for (let c = 0; c < C; c++) for (let r = 0; r < Math.min(titleRows, R); r++) occupied.add(c + ":" + r);
+      }
+      const freeRows = R - (title && pages.length === 0 ? Math.min(titleRows, R) : 0);
+      const linesPerField = g.linesPerField ?? Math.floor(g.rows[0].h / g.line);
+      const wordsPerLine2 = estimateWordsPerLine(g.columns[0].w, styles.body);
+      const capacity = Math.max(1, Math.round(C * freeRows * linesPerField * wordsPerLine2));
+      const due = [...pending];
+      pending = [];
+      while (figPtr < figs.length && figs[figPtr].wordIdx < cursor + capacity) due.push(figs[figPtr++]);
+      for (const f3 of due) {
+        const w = Math.min(f3.cols ?? 1, C);
+        const h = Math.min(f3.rows ?? 1, R);
+        const anchorCol = Math.min(C - 1, Math.floor((f3.wordIdx - cursor) / capacity * C));
+        const candidates = [];
+        for (let c = 0; c + w <= C; c++) for (let r = 0; r + h <= R; r++) {
+          if (r + h === R && f3.caption) continue;
+          let free = true;
+          for (let ci = c; ci < c + w && free; ci++) for (let ri = r; ri < r + h && free; ri++) {
+            if (occupied.has(ci + ":" + ri)) free = false;
+          }
+          if (free) candidates.push({ c, r, d: Math.abs(c - anchorCol) });
+        }
+        if (!candidates.length) {
+          pending.push(f3);
+          continue;
+        }
+        candidates.sort((a, b) => a.d - b.d || a.r - b.r || a.c - b.c);
+        const best = candidates.filter((x) => x.d === candidates[0].d);
+        const pick = best[rand.int(0, best.length - 1)];
+        const rect = g.field(pick.c, pick.r, w, h);
+        items.push({ kind: "image", rect, href: f3.href, seed: f3.seed ?? f3.id });
+        if (f3.caption) {
+          if (captionFit(g, styles.caption ?? styles.body) >= 1) {
+            items.push(gutterCaption(g, rect, f3.caption, styles.caption ?? styles.body));
+          } else {
+            items.push({ kind: "text", rect: { x: rect.x, y: rect.y + rect.h, w: rect.w, h: g.rowGutter }, text: f3.caption, style: styles.caption ?? styles.body });
+          }
+        }
+        for (let ci = pick.c; ci < pick.c + w; ci++) for (let ri = pick.r; ri < pick.r + h; ri++) occupied.add(ci + ":" + ri);
+        f3.placed = { page: pageNo, c: pick.c, r: pick.r, w, h };
+      }
+      const segments = [];
+      for (let c = 0; c < C; c++) {
+        let runStart = null;
+        for (let r = 0; r <= R; r++) {
+          const free = r < R && !occupied.has(c + ":" + r);
+          if (free && runStart === null) runStart = r;
+          if (!free && runStart !== null) {
+            segments.push(g.field(c, runStart, 1, r - runStart));
+            runStart = null;
+          }
+        }
+      }
+      const remaining = words.slice(cursor).join(" ");
+      if (remaining) {
+        const flow = flowText(remaining, segments, styles.body);
+        for (const b of flow.boxes) {
+          if (b.lines.length) items.push({ kind: "text", rect: b.rect, lines: b.lines, text: "", style: styles.body });
+        }
+        cursor = words.length - flow.overflowWords;
+      }
+      if (folio2) items.push(folio(g, pageNo, { placement: folio2.placement ?? "second-column", style: styles.body }));
+      pages.push({ number: pageNo, grid: g, items });
+      if (cursor >= words.length && !pending.length && figPtr >= figs.length) break;
+    }
+    const report = {
+      fits: cursor >= words.length && figs.every((f3) => f3.placed),
+      leftoverWords: words.length - cursor,
+      figures: figs.map((f3) => {
+        if (!f3.placed) return { id: f3.id, placed: false };
+        const anchorPage = pageOfWord(f3.wordIdx, pages, words, styles);
+        return {
+          id: f3.id,
+          placed: true,
+          page: f3.placed.page,
+          anchorPage,
+          drift: anchorPage == null ? null : f3.placed.page - anchorPage
+        };
+      })
+    };
+    return { pages, report };
+  }
+  function estimateWordsPerLine(columnWidth2, st) {
+    const avgGlyph = 0.5 * st.size;
+    return Math.max(1, columnWidth2 / (6.5 * avgGlyph));
+  }
+  function pageOfWord(wordIdx, pages, words, styles) {
+    let count = 0;
+    for (const p of pages) {
+      for (const it of p.items) {
+        if (it.kind === "text" && it.lines) count += it.lines.join(" ").split(/\s+/).filter(Boolean).length;
+      }
+      if (wordIdx < count) return p.number;
+    }
+    return pages.length ? pages[pages.length - 1].number : null;
   }
 
   // src/mobileProgramme.js
