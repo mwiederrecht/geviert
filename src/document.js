@@ -31,6 +31,17 @@ export function composeDocument({
   // sets 2 text columns across a 4-column grid (MB p.87). textSpan is how
   // many grid columns one text column occupies.
   textSpan = 1,
+  // Figures snap to whole text columns (default when text spans >1 grid
+  // column) so a picture never leaves a sliver of prose beside it.
+  textSnap = null,
+  // The page's relational rules, in cost units. Raise `newSize` for quieter
+  // pages, raise `sameBand` for stronger rows-of-equals, lower everything for
+  // looser, more surprising pages. This object IS the taste dial.
+  harmony = { newSize: 1.2, sameBand: 1.0, sharedEdge: 0.35, stacked: 0.25, adrift: 0.8 },
+  // Where the variety lives: each page seededly chooses a band to sit its
+  // pictures on, and whether to let one picture dominate. Coherence comes from
+  // `harmony`; surprise comes from here.
+  dispositions = { bands: [0, 1, 2], bandPull: 1.5, heroChance: 0.3, heroPull: 1.0 },
 } = {}) {
   // `story` may be a string (one continuous flow) or an array of paragraphs
   // ({ text, keepWithNext } | string) — the latter gets paragraph spacing,
@@ -105,19 +116,25 @@ export function composeDocument({
     const CAP_AIR = 6;         // minimum breathing room around a caption, pt
     const capStyle = styles.caption ?? styles.body;
 
-    for (const f of due) {
-      const anchorCol = Math.min(C - 1, Math.floor(((f.wordIdx - cursor) / capacity) * C));
+    // ————— compose the page's figures TOGETHER, not one by one —————
+    // A designer does not choose each picture's size in isolation; the page
+    // chooses a size and a band, and the pictures agree. So: beam search over
+    // the due figures, scoring each partial page by the book's relational
+    // rules (few sizes p.11; alignment pp.60/91; dominance p.70; the type area
+    // floats high p.51) as well as each figure's own needs (anchor, aspect).
+    const snap = textSnap ?? (textSpan > 1);
+    const colStep = Math.max(1, Math.min(textSpan, C));
 
-      // A figure may offer several legal sizes (a graded vocabulary, MB p.11).
-      // With `aspect` set, sizes whose RECT ratio comes nearest the source
-      // image's ratio are preferred — a preference, never a guarantee, since
-      // fields cannot be stretched (MB p.11: pictures take whole fields).
+    const candidatesFor = (f, occ, trims) => {
+      const anchorCol = Math.min(C - 1, Math.floor(((f.wordIdx - cursor) / capacity) * C));
       const sizeList = (f.sizes ?? [{ cols: f.cols ?? 1, rows: f.rows ?? 1 }])
         .map((s) => ({ w: Math.min(s.cols, C), h: Math.min(s.rows, R) }));
-
-      const candidates = [];
+      const out = [];
       for (const { w, h } of sizeList) {
-        // Caption geometry depends on the figure's width (MB p.64).
+        // Snap to the text-column rhythm: a figure fills whole text columns,
+        // so it never leaves a sliver of prose beside it (MB p.63: "the width
+        // of the pictures must match that of the columns of text").
+        if (snap && (w % colStep !== 0)) continue;
         let capLines = null, capH = 0, trim = 0;
         if (f.caption) {
           capLines = breakLines(f.caption, g.field(0, 0, w, 1).w, capStyle).slice(0, 3);
@@ -126,32 +143,90 @@ export function composeDocument({
         }
         const probe = g.field(0, 0, w, h);
         const aspectErr = f.aspect ? Math.abs(Math.log((probe.w / probe.h) / f.aspect)) : 0;
-
-        for (let c = 0; c + w <= C; c++) for (let r = 0; r + h <= R; r++) {
-          if (r + h === R && f.caption) continue; // caption needs a gutter below (MB p.63)
+        for (let c = 0; c + w <= C; c += (snap ? colStep : 1)) for (let r = 0; r + h <= R; r++) {
+          if (r + h === R && f.caption) continue;
           let free = true;
           for (let ci = c; ci < c + w && free; ci++) {
             for (let ri = r; ri < r + h && free; ri++) {
-              if (occupied.has(ci + ':' + ri)) free = false;
-              if (ri === r && trimTop.has(ci + ':' + ri)) free = false;
+              if (occ.has(ci + ':' + ri)) free = false;
+              if (ri === r && trims.has(ci + ':' + ri)) free = false;
             }
-            if (free && trim > 0 && occupied.has(ci + ':' + (r + h))) free = false;
+            if (free && trim > 0 && occ.has(ci + ':' + (r + h))) free = false;
           }
-          if (free) candidates.push({ c, r, w, h, capLines, capH, trim, aspectErr, d: Math.abs(c - anchorCol) });
+          if (free) out.push({ f, c, r, w, h, capLines, capH, trim, aspectErr, d: Math.abs(c - anchorCol) });
         }
       }
-      if (!candidates.length) { pending.push(f); continue; } // drifts to next page
+      return out;
+    };
 
-      // Rank: near the anchor first (the reader's need), then true to the
-      // image's own proportion, then the page's balance (MB pp.51, 70, 82).
-      const aw = f.aspectWeight ?? 1;
-      const score = (x) => x.d + aw * x.aspectErr * 2 + 0.5 * balancePenalty(x, C, R);
-      candidates.sort((a, b) => score(a) - score(b) || a.r - b.r || a.c - b.c);
-      const top = score(candidates[0]);
-      const best = candidates.filter((x) => Math.abs(score(x) - top) < 1e-9);
-      const pick = best[rand.int(0, best.length - 1)];
+    // cost of adding `x` to a page that already holds `placed`
+    const addCost = (x, placed) => {
+      const aw = x.f.aspectWeight ?? 1;
+      let cost = x.d + aw * x.aspectErr * 2 + 0.5 * balancePenalty(x, C, R);
+      // this page's chosen disposition
+      const isBig = x.w * x.h >= 0.28 * C * R;
+      if (placed.length === 0) {
+        // the first picture sets the band — pull it toward the page's choice
+        cost += dispositions.bandPull * Math.abs(x.r - bandRow) / Math.max(1, R);
+        if (heroic && !isBig) cost += dispositions.heroPull;
+        if (!heroic && isBig) cost += dispositions.heroPull;
+      }
+      if (placed.length) {
+        const sizes = new Set(placed.map((p) => p.w + 'x' + p.h));
+        const sameSize = sizes.has(x.w + 'x' + x.h);
+        // MB p.11 — every new picture size costs the page its quiet
+        if (!sameSize) cost += harmony.newSize;
+        let related = false;
+        for (const p of placed) {
+          if (p.r === x.r && p.h === x.h) { cost -= harmony.sameBand; related = true; }   // shoulder to shoulder
+          if (p.c === x.c || p.c + p.w === x.c + x.w) { cost -= harmony.sharedEdge; related = true; }
+          if (p.r + p.h === x.r || x.r + x.h === p.r) { cost -= harmony.stacked; related = true; }
+        }
+        // a picture relating to nothing on the page is the odd one out (p.82)
+        if (!related) cost += harmony.adrift;
+      }
+      return cost;
+    };
 
-      const { c: pc, r: pr, w, h, capLines, capH, trim } = pick;
+    // The page picks a disposition before it places anything — where its band
+    // wants to sit, and whether it will let one picture dominate. Coherence
+    // lives in the rules; variety lives HERE, in a choice made once per page
+    // rather than once per picture.
+    const bandRow = rand.choice(dispositions.bands);
+    const heroic = rand.dec() < dispositions.heroChance;
+
+    let beam = [{ placed: [], occ: new Set(occupied), trims: new Map(trimTop), cost: 0 }];
+    const unplaceable = [];
+    for (const f of due) {
+      const next = [];
+      for (const state of beam) {
+        const cands = candidatesFor(f, state.occ, state.trims);
+        if (!cands.length) { next.push({ ...state, cost: state.cost + 1000, skipped: [...(state.skipped ?? []), f] }); continue; }
+        const scored = cands
+          .map((x) => ({ x, c: addCost(x, state.placed) }))
+          .sort((a, b) => a.c - b.c || a.x.r - b.x.r || a.x.c - b.x.c)
+          .slice(0, 8);
+        for (const { x, c } of scored) {
+          const occ = new Set(state.occ), trims = new Map(state.trims);
+          for (let ci = x.c; ci < x.c + x.w; ci++) for (let ri = x.r; ri < x.r + x.h; ri++) occ.add(ci + ':' + ri);
+          if (x.trim > 0) for (let ci = x.c; ci < x.c + x.w; ci++) {
+            const key = ci + ':' + (x.r + x.h);
+            trims.set(key, Math.max(trims.get(key) ?? 0, x.trim));
+          }
+          next.push({ placed: [...state.placed, x], occ, trims, cost: state.cost + c, skipped: state.skipped });
+        }
+      }
+      next.sort((a, b) => a.cost - b.cost);
+      beam = next.slice(0, 24);
+    }
+    // among the near-best pages, the seed chooses — variety lives here
+    const bestCost = beam[0].cost;
+    const contenders = beam.filter((s) => s.cost <= bestCost + 0.3);
+    const chosen = contenders[rand.int(0, contenders.length - 1)];
+
+    for (const f of chosen.skipped ?? []) pending.push(f);
+    for (const x of chosen.placed) {
+      const { f, c: pc, r: pr, w, h, capLines, capH, trim } = x;
       const rect = g.field(pc, pr, w, h);
       items.push({ kind: 'image', rect, href: f.href, seed: f.seed ?? f.id });
       if (f.caption) {
@@ -161,15 +236,13 @@ export function composeDocument({
           rect: { x: rect.x, y: rect.y + rect.h + (band - capH) / 2, w: rect.w, h: capH },
           lines: capLines, text: '', style: capStyle,
         });
-        if (trim > 0) {
-          for (let ci = pc; ci < pc + w; ci++) {
-            const key = ci + ':' + (pr + h);
-            trimTop.set(key, Math.max(trimTop.get(key) ?? 0, trim));
-          }
+        if (trim > 0) for (let ci = pc; ci < pc + w; ci++) {
+          const key = ci + ':' + (pr + h);
+          trimTop.set(key, Math.max(trimTop.get(key) ?? 0, trim));
         }
       }
       for (let ci = pc; ci < pc + w; ci++) for (let ri = pr; ri < pr + h; ri++) occupied.add(ci + ':' + ri);
-      f.placed = { page: pageNo, c: pc, r: pr, w, h, aspectErr: pick.aspectErr };
+      f.placed = { page: pageNo, c: pc, r: pr, w, h, aspectErr: x.aspectErr };
     }
 
     // Free field-rows per column → whole-line text segments, reading order

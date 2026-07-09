@@ -41,21 +41,27 @@ const makeGrid = ({ side }) => grid({
   line: 15, rows: 4, rowGutterLines: 1, side,
 });
 
-// A graded vocabulary (MB p.11) — but now each plate may choose among a few
-// legal spans, and prefers the one whose proportion comes nearest its own.
-// The flowers are square, so the square-ish spans will win where they fit.
-const SMALL = [{ cols: 1, rows: 1 }, { cols: 1, rows: 2 }, { cols: 2, rows: 2 }];
-const BIG = [{ cols: 2, rows: 2 }, { cols: 3, rows: 3 }, { cols: 3, rows: 2 }];
-const GRADE = ['B','s','s','s','s','B','B','s','s','s','s','B','s','s','B','s','s','s','s','B'];
+// One graded vocabulary for every plate (MB p.11). Sizes snap to the two-column
+// text rhythm, so a plate always fills whole text columns. Which size a page
+// settles on — and whether its plates stand in a band — is decided per page by
+// the composer, and varies with the seed. That is where the variety now lives.
+const SIZES = [
+  { cols: 2, rows: 2 },   // one text column, square-ish
+  { cols: 2, rows: 3 },   // one text column, tall
+  { cols: 4, rows: 2 },   // two text columns
+  { cols: 6, rows: 3 },   // full width — the hero
+];
 
 const figures = CAPTIONS.map((caption, i) => {
   const href = plate(i + 1);
+  // Heroes are the argument's hinges; the rest are studies.
+  const hero = [1, 7, 12, 15, 20].includes(i + 1);
   return {
     id: `plate-${i + 1}`,
     anchor: `(Plate ${i + 1})`,
-    sizes: GRADE[i] === 'B' ? BIG : SMALL,
+    sizes: hero ? SIZES : SIZES.slice(0, 2),
     aspect: aspect(href),   // the plate's true proportion, read from the file
-    aspectWeight: 3,        // a strong preference, still overridable by the anchor
+    aspectWeight: 2,
     href,
     caption,
   };
