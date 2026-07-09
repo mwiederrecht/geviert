@@ -27,6 +27,10 @@ import { Rand } from './random.js';
 export function composeDocument({
   grid, styles, story, title = null, titleRows = 2, figures = [],
   seed = 'doc', folio = { start: 1 }, maxPages = 50, ink = null,
+  // Text may run in columns WIDER than one grid column — the book's own page
+  // sets 2 text columns across a 4-column grid (MB p.87). textSpan is how
+  // many grid columns one text column occupies.
+  textSpan = 1,
 } = {}) {
   // `story` may be a string (one continuous flow) or an array of paragraphs
   // ({ text, keepWithNext } | string) — the latter gets paragraph spacing,
@@ -85,8 +89,10 @@ export function composeDocument({
     // pulls figures EARLIER than their reference, which readers forgive.
     const freeRows = R - (title && pages.length === 0 ? Math.min(titleRows, R) : 0);
     const linesPerField = g.linesPerField ?? Math.floor(g.rows[0].h / g.line);
-    const wordsPerLine = estimateWordsPerLine(g.columns[0].w, styles.body);
-    const capacity = Math.max(1, Math.round(C * freeRows * linesPerField * wordsPerLine));
+    const spanForEstimate = Math.max(1, Math.min(textSpan, C));
+    const textCols = Math.floor(C / spanForEstimate);
+    const wordsPerLine = estimateWordsPerLine(g.field(0, 0, spanForEstimate, 1).w, styles.body);
+    const capacity = Math.max(1, Math.round(textCols * freeRows * linesPerField * wordsPerLine));
     const due = [...pending];
     pending = [];
     while (figPtr < figs.length && figs[figPtr].wordIdx < cursor + capacity) due.push(figs[figPtr++]);
@@ -159,15 +165,20 @@ export function composeDocument({
     // Free field-rows per column → whole-line text segments, reading order
     // column by column (MB's own book flows its columns this way). A segment
     // whose first row carries a caption band starts below it, whole lines.
+    const span = Math.max(1, Math.min(textSpan, C));
     const segments = [];
-    for (let c = 0; c < C; c++) {
+    for (let c = 0; c + span <= C; c += span) {
       let runStart = null;
       for (let r = 0; r <= R; r++) {
-        const free = r < R && !occupied.has(c + ':' + r);
+        // a text column of `span` grid columns is free only where ALL of its
+        // grid columns are free at that row
+        let free = r < R;
+        for (let ci = c; ci < c + span && free; ci++) if (occupied.has(ci + ':' + r)) free = false;
         if (free && runStart === null) runStart = r;
         if (!free && runStart !== null) {
-          const seg = g.field(c, runStart, 1, r - runStart);
-          const t = trimTop.get(c + ':' + runStart) ?? 0;
+          const seg = g.field(c, runStart, span, r - runStart);
+          let t = 0;
+          for (let ci = c; ci < c + span; ci++) t = Math.max(t, trimTop.get(ci + ':' + runStart) ?? 0);
           if (t > 0) { seg.y += t * g.line; seg.h -= t * g.line; }
           if (seg.h > 0) segments.push(seg);
           runStart = null;
