@@ -21,10 +21,11 @@ export function folio(g, pageNumber, { placement = 'second-column', lines = 2, s
   return { kind: 'text', rect, text: String(pageNumber), style: st };
 }
 
-// Caption below a picture, bottom-anchored so it reads upward from the column
-// baseline when short (MB p.108), occupying `lines` line-slots directly under
-// the image rect (the empty-line gutter carries captions, MB pp.63, 65).
-export function captionBelow(imageRect, text, st, { lines = 2, gapLines = 0 } = {}) {
+// Caption below a picture (the empty-line gutter carries captions, MB pp.63,
+// 65). Default gives one caption-line of air between picture and text — pass
+// gapLines: 0 for the strict in-gutter setting where the caption's first line
+// slot begins at the picture edge.
+export function captionBelow(imageRect, text, st, { lines = 2, gapLines = 1 } = {}) {
   const lh = st.lineHeight;
   return {
     kind: 'text',
