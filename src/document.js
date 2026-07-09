@@ -6,7 +6,7 @@
 // through whole-line segments; figures take legal field spans as close to
 // their anchor as the page allows; drift is reported, never hidden.
 
-import { flowText } from './flow.js';
+import { flowText, flowParagraphs } from './flow.js';
 import { breakLines } from './type.js';
 import { folio as folioItem } from './helpers.js';
 import { Rand } from './random.js';
@@ -28,8 +28,12 @@ export function composeDocument({
   grid, styles, story, title = null, titleRows = 2, figures = [],
   seed = 'doc', folio = { start: 1 }, maxPages = 50, ink = null,
 } = {}) {
-  if (!grid || !styles?.body || typeof story !== 'string') {
-    throw new Error('composeDocument needs grid, styles.body, and a story string');
+  // `story` may be a string (one continuous flow) or an array of paragraphs
+  // ({ text, keepWithNext } | string) — the latter gets paragraph spacing,
+  // widow/orphan control, and headings kept with their text.
+  const paraMode = Array.isArray(story);
+  if (!grid || !styles?.body || (!paraMode && typeof story !== 'string')) {
+    throw new Error('composeDocument needs grid, styles.body, and a story (string or paragraph array)');
   }
   // Bound work alternates: odd page numbers are rectos (right-hand), even are
   // versos — margins mirror so the narrow inner margin stays at the spine
@@ -38,15 +42,18 @@ export function composeDocument({
     ? (pageNo, side) => grid({ pageNo, side })
     : () => grid;
 
-  const words = story.split(/\s+/).filter(Boolean);
+  const paras = paraMode ? story.map((p) => (typeof p === 'string' ? { text: p } : { ...p })) : null;
+  const plainStory = paraMode ? paras.map((p) => p.text).join(' ') : story;
+  const words = plainStory.split(/\s+/).filter(Boolean);
+  let paraQueue = paras ? paras.slice() : null;
 
   // Resolve each figure's anchor to a word index.
   const figs = figures.map((f, i) => {
     let wordIdx = words.length - 1;
     if (f.anchor) {
-      const charIdx = story.indexOf(f.anchor);
+      const charIdx = plainStory.indexOf(f.anchor);
       if (charIdx < 0) throw new Error(`Figure ${f.id ?? i}: anchor "${f.anchor}" not found in story`);
-      wordIdx = story.slice(0, charIdx).split(/\s+/).filter(Boolean).length;
+      wordIdx = plainStory.slice(0, charIdx).split(/\s+/).filter(Boolean).length;
     }
     return { ...f, id: f.id ?? `fig-${i + 1}`, wordIdx, placed: null };
   }).sort((a, b) => a.wordIdx - b.wordIdx);
@@ -56,7 +63,8 @@ export function composeDocument({
   let pending = [];       // figures waiting for a slot
   let figPtr = 0;
 
-  while ((cursor < words.length || figPtr < figs.length || pending.length) && pages.length < maxPages) {
+  const textLeft = () => (paraMode ? paraQueue.length > 0 : cursor < words.length);
+  while ((textLeft() || figPtr < figs.length || pending.length) && pages.length < maxPages) {
     const pageNo = (folio ? folio.start : 1) + pages.length;
     const side = pageNo % 2 === 1 ? 'right' : 'left';
     const g = makeGrid(pageNo, side);
@@ -168,13 +176,24 @@ export function composeDocument({
     }
 
     // Flow the story through this page's segments.
-    const remaining = words.slice(cursor).join(' ');
-    if (remaining) {
-      const flow = flowText(remaining, segments, styles.body);
-      for (const b of flow.boxes) {
-        if (b.lines.length) items.push({ kind: 'text', rect: b.rect, lines: b.lines, text: '', style: styles.body });
+    if (paraMode) {
+      if (paraQueue.length) {
+        const flow = flowParagraphs(paraQueue, segments, styles.body);
+        for (const b of flow.boxes) {
+          if (b.lines.length) items.push({ kind: 'text', rect: b.rect, lines: b.lines, text: '', style: styles.body });
+        }
+        paraQueue = flow.overflowParagraphs;
+        cursor = words.length - flow.overflowWords;
       }
-      cursor = words.length - flow.overflowWords;
+    } else {
+      const remaining = words.slice(cursor).join(' ');
+      if (remaining) {
+        const flow = flowText(remaining, segments, styles.body);
+        for (const b of flow.boxes) {
+          if (b.lines.length) items.push({ kind: 'text', rect: b.rect, lines: b.lines, text: '', style: styles.body });
+        }
+        cursor = words.length - flow.overflowWords;
+      }
     }
 
     if (folio) items.push(folioItem(g, pageNo, { placement: folio.placement ?? 'second-column', style: styles.body, side }));
@@ -182,11 +201,11 @@ export function composeDocument({
     pages.push({ number: pageNo, grid: g, items, side });
 
     // Safety: a page that consumed nothing and placed nothing would loop forever.
-    if (cursor >= words.length && !pending.length && figPtr >= figs.length) break;
+    if (!textLeft() && !pending.length && figPtr >= figs.length) break;
   }
 
   const report = {
-    fits: cursor >= words.length && figs.every((f) => f.placed),
+    fits: !textLeft() && figs.every((f) => f.placed),
     leftoverWords: words.length - cursor,
     figures: figs.map((f) => {
       if (!f.placed) return { id: f.id, placed: false };
