@@ -233,6 +233,35 @@ export function dropCap(letter, { bodyStyle, lines = 3, font, weight = 'bold', i
   return { letter, style: st, width: ink + side, lines, offsetY, color };
 }
 
+// The size of the type is a CONSEQUENCE of the measure, not a constant.
+//
+//   "The width of the columns influences the size of the typeface. As a rule
+//    the narrower the column, the smaller the typeface. If the column is too
+//    narrow and the face too large, too few words can be placed on a line and
+//    the rapid change from one line to the next fatigues the eye." (MB p.57)
+//
+// Given a column width, return the largest size that still fits `words` words
+// on a line, bounded by legibility: MB p.18 gives 8 to 12 point for the text of
+// books, brochures and catalogues, and that is the only hard floor. If even the
+// smallest legible face cannot hold `words`, we return the smallest and report
+// what it actually achieves — the caller decides whether to accept it.
+//
+// Returns { size, leading, lineHeight, wordsPerLine, meets }.
+export function sizeForMeasure(width, {
+  words = 8, font = 'helvetica', min = 8, max = 12, leadingRatio = 0.2, weight = 'normal',
+} = {}) {
+  let smallest = null;
+  for (let size = max; size >= min; size--) {
+    const leading = Math.max(1, Math.round(size * leadingRatio));
+    const st = style(size, leading, { font, weight });
+    const wpl = wordsPerLine(width, st);
+    const result = { size, leading, lineHeight: st.lineHeight, wordsPerLine: wpl, meets: wpl >= words };
+    if (result.meets) return result;
+    smallest = result;
+  }
+  return smallest;
+}
+
 // typeSystem({ module, roles: { body: style(9,3), caption: style(7,1), ... } })
 // Validates MB's register law: every role's lineHeight must divide the module
 // or be a whole multiple of it, so all baselines meet every `module` points.

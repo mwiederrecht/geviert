@@ -11,11 +11,29 @@ const APP = String.raw`
 const G = Geviert;
 await G.useBrowserFonts({ families: { book: "Georgia, 'Times New Roman', serif", sans: 'Helvetica, Arial, sans-serif' } });
 
-const T = G.typeSystem({ module: 26, roles: {
-  display: G.style(17, 9, { font: 'sans', weight: 'bold' }),
-  body: G.style(11, 2, { font: 'book' }),
-  caption: G.style(8, 5, { font: 'sans' }),
-}}).roles;
+// The type is DERIVED from the measure, never fixed. "The width of the columns
+// influences the size of the typeface. As a rule the narrower the column, the
+// smaller the typeface." (MB p.57.) The only floor is legibility: 8 to 12
+// point for text (MB p.18). Everything else — leading, module, display,
+// caption — follows from the body, so the whole page stays in register.
+const typeCache = new Map();
+function typeFor(measure) {
+  const key = Math.round(measure);
+  if (!typeCache.has(key)) typeCache.set(key, buildType(key));
+  return typeCache.get(key);
+}
+function buildType(measure) {
+  const b = G.sizeForMeasure(measure, { words: 8, font: 'book', min: 8, max: 12 });
+  const module = 2 * b.lineHeight;                       // two body lines
+  const dSize = Math.round(module * 0.62);
+  const cSize = Math.max(7, b.size - 2);
+  const T = G.typeSystem({ module, roles: {
+    display: G.style(dSize, module - dSize, { font: 'sans', weight: 'bold' }),
+    body: G.style(b.size, b.leading, { font: 'book' }),
+    caption: G.style(cSize, b.lineHeight - cSize, { font: 'sans' }),
+  }}).roles;
+  return { T, wpl: b.wordsPerLine, size: b.size, lineHeight: b.lineHeight };
+}
 
 const PARA = [
   { text: 'I. A BOOK THAT MEASURES ITSELF', keepWithNext: true },
@@ -36,16 +54,55 @@ const PARA = [
 const stage = document.getElementById('stage');
 let pages = [], cursor = 0, seed = 'reader-1';
 
+// The grid is a variable. A measure is legal if the smallest legible face can
+// still put ~6.5 words on a line — below that the eye changes lines too often
+// (MB p.57). The type then shrinks to fit the column, as it should.
+const MIN_WORDS = 6.5;
+let spec = { columns: 1, rows: 6, gutter: 12, textSpan: 1 };
+
+// width of a text column that spans "span" of "cols" grid columns
+function measureFor(usable, cols, gutter, span) {
+  const colW = (usable - (cols - 1) * gutter) / cols;
+  return span * colW + (span - 1) * gutter;
+}
+const legalMeasure = (w) => typeFor(w).wpl >= MIN_WORDS;
+
+function randomGrid(pw) {
+  const r = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const usable = pw * 0.81;
+  const gutter = r(10, 18);
+  const columns = r(1, 6);
+  // every span whose measure a legible face can still fill; text may leave
+  // spare columns standing as a margin (MB p.55)
+  const legal = [];
+  for (let s = 1; s <= columns; s++) {
+    if (legalMeasure(measureFor(usable, columns, gutter, s))) legal.push(s);
+  }
+  const textSpan = legal.length ? legal[r(0, legal.length - 1)] : columns;
+  return { columns, rows: r(4, 9), gutter, textSpan };
+}
+
 function build() {
   const t0 = performance.now();
   const wide = window.innerWidth > 820;
   const pw = Math.min(wide ? (window.innerWidth - 90) / 2 : window.innerWidth - 32, 460);
-  const ph = Math.max(420, Math.min(window.innerHeight - 220, 720));
+  const ph = Math.max(420, Math.min(window.innerHeight - 240, 720));
+
+  // the window may have changed since the grid was chosen: keep the measure legal
+  const usable = pw * 0.81;
+  const cols = spec.columns;
+  let span = Math.min(spec.textSpan, cols);
+  while (span < cols && !legalMeasure(measureFor(usable, cols, spec.gutter, span))) span++;
+
+  // grid → measure → type. In that order, always.
+  const measure = measureFor(usable, cols, spec.gutter, span);
+  const { T, wpl, size, lineHeight } = typeFor(measure);
 
   const makeGrid = ({ side }) => G.grid({
     page: { w: pw, h: ph },
     margins: { inner: pw * 0.09, head: ph * 0.06, outer: pw * 0.10, tail: ph * 0.09 },
-    columns: 1, columnGutter: 12, line: T.body.lineHeight, rows: 6, rowGutterLines: 1, side,
+    columns: cols, columnGutter: spec.gutter, line: T.body.lineHeight,
+    rows: spec.rows, rowGutterLines: 1, side,
   });
 
   const story = PARA.map(p => (typeof p === 'string' ? p :
@@ -54,12 +111,22 @@ function build() {
   const res = G.composeDocument({
     grid: makeGrid, styles: T, story, seed,
     folio: { start: 1, placement: 'outer' }, ink: '#221d18',
-    bodyAlign: 'justify', textSpan: 1,
+    bodyAlign: 'justify', textSpan: span,
   });
   pages = res.pages;
   const per = wide ? 2 : 1;
   if (cursor >= pages.length) cursor = Math.max(0, pages.length - per);
   draw(wide);
+  const textCols = Math.floor(cols / span);
+  const spare = cols - textCols * span;
+  document.getElementById('spec').textContent =
+    cols + (cols === 1 ? ' column' : ' columns') + ' × ' + spec.rows + ' rows · gutter ' + spec.gutter +
+    (span > 1 ? ' · text spans ' + span : '') +
+    (textCols > 1 ? ' · ' + textCols + ' text columns' : '') +
+    (spare > 0 ? ' · ' + spare + (spare === 1 ? ' column' : ' columns') + ' left as margin' : '');
+  document.getElementById('type').textContent =
+    'type derived from the measure: ' + size + '/' + lineHeight +
+    ' · ' + wpl.toFixed(1) + ' words a line · measure ' + Math.round(measure) + 'px';
   document.getElementById('perf').textContent = pages.length + ' pages · ' + (performance.now() - t0).toFixed(0) + ' ms';
 }
 
@@ -110,6 +177,17 @@ document.getElementById('reroll').onclick = () => {
   document.getElementById('seed').textContent = seed;
   cursor = 0; build();
 };
+
+// A new grid AND a new seed: a different book, on a different armature.
+document.getElementById('regrid').onclick = () => {
+  const wide = window.innerWidth > 820;
+  const pw = Math.min(wide ? (window.innerWidth - 90) / 2 : window.innerWidth - 32, 460);
+  spec = randomGrid(pw);
+  seed = 'reader-' + Math.floor(Math.random() * 9999);
+  document.getElementById('seed').textContent = seed;
+  document.getElementById('grid').checked = true;   // show what changed
+  cursor = 0; build();
+};
 let rt;
 addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(build, 150); });
 addEventListener('orientationchange', () => setTimeout(build, 300));
@@ -132,7 +210,13 @@ const HEAD = `<meta charset="utf-8">
   button { font: inherit; padding: 7px 13px; border-radius: 4px; border: 1px solid #55524a;
            background: #35332e; color: #e6e2d6; cursor: pointer; }
   button:active { background: #48453d; }
+  button:focus-visible { outline: 2px solid #e2593f; outline-offset: 2px; }
+  button.accent { border-color: #8c3728; background: #47251d; color: #f0d9d2; }
+  button.accent:active { background: #5c2f24; }
   label { display: flex; gap: 5px; align-items: center; }
+  .meta { font-size: 11px; color: #7d7a72; margin-top: 7px;
+          font-variant-numeric: tabular-nums; }
+  #spec { color: #b9b3a6; }
   #stage { display: flex; gap: 16px; justify-content: center; padding: 14px 16px 10px; }
   .page { background: #efe9dc; box-shadow: 0 8px 34px rgba(0,0,0,.5); border-radius: 2px;
           -webkit-user-select: text; user-select: text; }
@@ -145,9 +229,12 @@ const HEAD = `<meta charset="utf-8">
   <div class="bar">
     <button id="prev">‹</button><span id="folio">—</span><button id="next">›</button>
     <button id="reroll">reroll seed</button>
+    <button id="regrid" class="accent">new grid</button>
     <label><input type="checkbox" id="grid"> show the grid</label>
-    <span id="perf"></span><span id="seed"></span>
   </div>
+  <div class="meta"><span id="spec"></span></div>
+  <div class="meta"><span id="type"></span></div>
+  <div class="meta"><span id="perf"></span> · <span id="seed"></span></div>
 </header>
 <div id="stage"></div>
 <div id="test"></div>`;

@@ -97,6 +97,7 @@ var Geviert = (() => {
     setHyphenator: () => setHyphenator,
     setMeasurer: () => setMeasurer,
     sfc32: () => sfc32,
+    sizeForMeasure: () => sizeForMeasure,
     story: () => story,
     style: () => style,
     subtitleSlot: () => subtitleSlot,
@@ -1561,6 +1562,25 @@ var Geviert = (() => {
     const offsetY = m.descent * size - bodyDescent;
     return { letter, style: st, width: ink + side, lines, offsetY, color };
   }
+  function sizeForMeasure(width, {
+    words = 8,
+    font = "helvetica",
+    min = 8,
+    max = 12,
+    leadingRatio = 0.2,
+    weight = "normal"
+  } = {}) {
+    let smallest = null;
+    for (let size = max; size >= min; size--) {
+      const leading = Math.max(1, Math.round(size * leadingRatio));
+      const st = style(size, leading, { font, weight });
+      const wpl = wordsPerLine(width, st);
+      const result = { size, leading, lineHeight: st.lineHeight, wordsPerLine: wpl, meets: wpl >= words };
+      if (result.meets) return result;
+      smallest = result;
+    }
+    return smallest;
+  }
   function typeSystem({ module, roles }) {
     const problems = [];
     for (const [name, st] of Object.entries(roles)) {
@@ -2345,15 +2365,15 @@ var Geviert = (() => {
     if (!st) throw new Error("folio needs the body style (folio size = body size, MB p.44)");
     const ta = g.typeArea;
     const y = ta.y + ta.h + (lines - 1) * (g.line ?? st.lineHeight);
-    const rect = { y, w: 60, h: st.lineHeight };
     const numW = measure(String(pageNumber), st);
+    const rect = { y, w: numW, h: st.lineHeight };
     if (placement === "second-column") rect.x = g.columns[Math.min(1, g.columns.length - 1)].x;
     else if (placement === "left") rect.x = ta.x;
     else if (placement === "outer") {
       rect.x = side === "left" ? ta.x : ta.x + ta.w - numW;
     } else if (placement === "center") rect.x = ta.x + ta.w / 2 - numW / 2;
     else throw new Error(`folio: unknown placement '${placement}'`);
-    return { kind: "text", rect, text: String(pageNumber), style: st };
+    return { kind: "text", rect, text: String(pageNumber), lines: [String(pageNumber)], style: st };
   }
   function captionBelow(imageRect, text, st, { lines = 2, gapLines = 1 } = {}) {
     const lh = st.lineHeight;

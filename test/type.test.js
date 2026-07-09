@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  style, typeSystem, measure, breakLines, wordsPerLine,
+  style, typeSystem, measure, breakLines, wordsPerLine, sizeForMeasure, grid,
   renderPage, presets, folio, captionBelow,
   mobileGrid, mobileProgramme, mfield, malign, mbelow, mwhitespace,
 } from '../src/index.js';
@@ -111,5 +111,45 @@ test('malign aligns across divisions', () => {
     // left-aligned across divisions: a 2-div column starts where a 4-div
     // 2-column block starts only at c=0 or c=2 (28 = 13+2+13)
     assert.ok(Math.abs(s.assignments.a.ux - s.assignments.b.ux) < 1e-9);
+  }
+});
+
+// "The width of the columns influences the size of the typeface. As a rule the
+// narrower the column, the smaller the typeface." (MB p.57.) The floor is
+// legibility: 8 to 12 point for the text of books (MB p.18).
+test('sizeForMeasure derives the face from the column, monotonically, within 8-12pt', () => {
+  const sizes = [140, 180, 220, 260, 320, 420].map((w) => sizeForMeasure(w).size);
+  for (const s of sizes) assert.ok(s >= 8 && s <= 12, `${s}pt outside MB p.18`);
+  for (let i = 1; i < sizes.length; i++) {
+    assert.ok(sizes[i] >= sizes[i - 1], 'a wider column may never want a smaller face');
+  }
+
+  // the size it returns really does hold the words it promises
+  for (const w of [150, 240, 380]) {
+    const r = sizeForMeasure(w, { words: 8 });
+    if (r.meets) {
+      assert.ok(wordsPerLine(w, style(r.size, r.leading)) >= 8);
+      // and it is the LARGEST such face: one point up must fail (unless capped)
+      if (r.size < 12) {
+        const up = style(r.size + 1, Math.round((r.size + 1) * 0.2));
+        assert.ok(wordsPerLine(w, up) < 8);
+      }
+    } else {
+      assert.equal(r.size, 8, 'when nothing fits, fall back to the smallest legible face');
+    }
+  }
+});
+
+// A folio hung on the fore edge must not hang off the page (MB p.44).
+test('folio box is the numeral, not a slot', () => {
+  const body = style(9, 3);
+  const g = grid({ page: { w: 210, h: 297 }, margins: { inner: 20, head: 20, outer: 20, tail: 20 },
+    columns: 2, columnGutter: 5, line: body.lineHeight, rows: 4, rowGutterLines: 1 });
+  for (const side of ['left', 'right']) {
+    const f = folio(g, 138, { placement: 'outer', style: body, side });
+    assert.equal(f.rect.w, measure('138', body));
+    assert.ok(f.rect.x >= g.typeArea.x - 1e-9);
+    assert.ok(f.rect.x + f.rect.w <= g.typeArea.x + g.typeArea.w + 1e-9,
+      'the folio may not cross the fore edge');
   }
 });

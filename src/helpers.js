@@ -12,8 +12,11 @@ export function folio(g, pageNumber, { placement = 'second-column', lines = 2, s
   if (!st) throw new Error('folio needs the body style (folio size = body size, MB p.44)');
   const ta = g.typeArea;
   const y = ta.y + ta.h + (lines - 1) * (g.line ?? st.lineHeight);
-  const rect = { y, w: 60, h: st.lineHeight };
+  // The box is the number, not a generous slot: a 60pt box hung on the fore
+  // edge hangs 50pt off the page. Since the box is exactly the numeral's
+  // measure we also hand the renderers the line, so nothing re-breaks it.
   const numW = measure(String(pageNumber), st);
+  const rect = { y, w: numW, h: st.lineHeight };
   if (placement === 'second-column') rect.x = g.columns[Math.min(1, g.columns.length - 1)].x;
   else if (placement === 'left') rect.x = ta.x;
   else if (placement === 'outer') {
@@ -22,7 +25,7 @@ export function folio(g, pageNumber, { placement = 'second-column', lines = 2, s
   }
   else if (placement === 'center') rect.x = ta.x + ta.w / 2 - numW / 2;
   else throw new Error(`folio: unknown placement '${placement}'`);
-  return { kind: 'text', rect, text: String(pageNumber), style: st };
+  return { kind: 'text', rect, text: String(pageNumber), lines: [String(pageNumber)], style: st };
 }
 
 // Caption below a picture (the empty-line gutter carries captions, MB pp.63,
