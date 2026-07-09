@@ -44,8 +44,10 @@ export function composeDocument({
   dispositions = { bands: [0, 1, 2], bandPull: 1.5, heroChance: 0.3, heroPull: 1.0 },
   // 'left' (ragged, the book's own demos) or 'justify' (flush both sides, MB p.80)
   bodyAlign = 'left',
-  // a text strip shallower than this many lines is left empty, never filled
-  minSegmentLines = 2,
+  // A text strip shallower than this many lines is left empty, never filled.
+  // Two lines alone in a column still read as a fragment; three is the least
+  // that reads as a column of prose.
+  minSegmentLines = 3,
 } = {}) {
   // `story` may be a string (one continuous flow) or an array of paragraphs
   // ({ text, keepWithNext } | string) — the latter gets paragraph spacing,
@@ -352,7 +354,7 @@ export function composeDocument({
       if (paraQueue.length) {
         // An initial letter belongs to the paragraph that starts a segment; if
         // pagination pushes that paragraph, the initial travels with it.
-        const flow = flowParagraphs(paraQueue, segments, styles.body, { mode: bodyAlign === 'justify' ? 'justify' : 'left', minLines: minSegmentLines });
+        const flow = flowParagraphs(paraQueue, segments, styles.body, { mode: bodyAlign === 'justify' ? 'justify' : 'left', minLines: 2 });
         flow.boxes.forEach((b, bi) => {
           if (!b.lines.length) return;
           items.push({ kind: 'text', rect: b.rect, lines: b.lines, text: '', style: styles.body, align: bodyAlign, indents: b.indents });
