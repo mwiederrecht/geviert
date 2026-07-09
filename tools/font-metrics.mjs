@@ -15,13 +15,15 @@ if (!file || !name) {
   process.exit(1);
 }
 
-const opentype = await import('opentype.js').catch(() => {
+const mod = await import('opentype.js').catch(() => {
   console.error('opentype.js not installed — run: npm i -D opentype.js');
   process.exit(1);
 });
+const opentype = mod.default ?? mod;
+const parse = opentype.parse ?? mod.parse;
 
 const buf = readFileSync(file);
-const font = opentype.parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+const font = parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
 const upm = font.unitsPerEm;
 
 const widths = {};

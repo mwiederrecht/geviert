@@ -8,15 +8,19 @@ import { measure } from './type.js';
 //   at the beginning of the 2nd column of type with 2 lines of leading"),
 //   'outer' (dynamic), 'center' (static)
 // Folio size = body size (p.44). Returns a renderPage text item.
-export function folio(g, pageNumber, { placement = 'second-column', lines = 2, style: st } = {}) {
+export function folio(g, pageNumber, { placement = 'second-column', lines = 2, style: st, side = 'right' } = {}) {
   if (!st) throw new Error('folio needs the body style (folio size = body size, MB p.44)');
   const ta = g.typeArea;
   const y = ta.y + ta.h + (lines - 1) * (g.line ?? st.lineHeight);
   const rect = { y, w: 60, h: st.lineHeight };
+  const numW = measure(String(pageNumber), st);
   if (placement === 'second-column') rect.x = g.columns[Math.min(1, g.columns.length - 1)].x;
   else if (placement === 'left') rect.x = ta.x;
-  else if (placement === 'outer') rect.x = ta.x + ta.w - measure(String(pageNumber), st);
-  else if (placement === 'center') rect.x = ta.x + ta.w / 2 - measure(String(pageNumber), st) / 2;
+  else if (placement === 'outer') {
+    // the OUTER edge mirrors: fore edge is right on a recto, left on a verso
+    rect.x = side === 'left' ? ta.x : ta.x + ta.w - numW;
+  }
+  else if (placement === 'center') rect.x = ta.x + ta.w / 2 - numW / 2;
   else throw new Error(`folio: unknown placement '${placement}'`);
   return { kind: 'text', rect, text: String(pageNumber), style: st };
 }

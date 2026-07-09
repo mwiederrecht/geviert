@@ -20,7 +20,13 @@ export function renderPage({ grid: g, page, items = [], showGrid = false, showBa
   if (!pg) throw new Error('renderPage requires a grid geometry or an explicit page {w, h}');
   let defs = '';
   let body = '';
+  // Clip IDs must be unique across EVERY svg that might share a document —
+  // browsers resolve url(#id) document-wide, so multi-page exports would
+  // clip page N's images with page 1's rects. A per-call serial keeps runs
+  // deterministic.
+  renderPage._serial = (renderPage._serial ?? 0) + 1;
   let clipId = 0;
+  const clipName = () => `clip-p${renderPage._serial}-${clipId++}`;
 
   body += `<rect x="0" y="0" width="${f(pg.w)}" height="${f(pg.h)}" fill="${background}" stroke="#222" stroke-width="0.75"/>`;
 
@@ -39,7 +45,7 @@ export function renderPage({ grid: g, page, items = [], showGrid = false, showBa
     const rect = item.rect ?? g.field(...item.at);
     if (!rect) throw new Error('item needs rect or at');
     if (item.kind === 'text') body += textItem(rect, item);
-    else if (item.kind === 'image') { const r = imageItem(rect, item, clipId++); defs += r.defs; body += r.body; }
+    else if (item.kind === 'image') { const r = imageItem(rect, item, clipName()); defs += r.defs; body += r.body; }
     else if (item.kind === 'block') body += `<rect x="${f(rect.x)}" y="${f(rect.y)}" width="${f(rect.w)}" height="${f(rect.h)}" fill="${item.fill ?? '#9a9a9a'}"/>`;
     else if (item.kind === 'rule') body += `<line x1="${f(rect.x)}" y1="${f(rect.y)}" x2="${f(rect.x + rect.w)}" y2="${f(rect.y)}" stroke="${item.color ?? '#111'}" stroke-width="${item.width ?? 1}"/>`;
     else throw new Error(`Unknown item kind '${item.kind}'`);
@@ -101,8 +107,7 @@ function textItem(rect, item) {
   return s + '</g>';
 }
 
-function imageItem(rect, item, id) {
-  const clip = `clip-g${id}`;
+function imageItem(rect, item, clip) {
   const defs = `<clipPath id="${clip}"><rect x="${f(rect.x)}" y="${f(rect.y)}" width="${f(rect.w)}" height="${f(rect.h)}"/></clipPath>`;
   if (item.href) {
     const body =

@@ -25,12 +25,17 @@ import { Rand } from './random.js';
 // → { pages: [{ number, grid, items }], report: { figures: [...], fits: bool, leftoverWords } }
 export function composeDocument({
   grid, styles, story, title = null, titleRows = 2, figures = [],
-  seed = 'doc', folio = { start: 1 }, maxPages = 50,
+  seed = 'doc', folio = { start: 1 }, maxPages = 50, ink = null,
 } = {}) {
   if (!grid || !styles?.body || typeof story !== 'string') {
     throw new Error('composeDocument needs grid, styles.body, and a story string');
   }
-  const makeGrid = typeof grid === 'function' ? grid : () => grid;
+  // Bound work alternates: odd page numbers are rectos (right-hand), even are
+  // versos — margins mirror so the narrow inner margin stays at the spine
+  // (MB p.51). A grid function receives ({ pageNo, side }).
+  const makeGrid = typeof grid === 'function'
+    ? (pageNo, side) => grid({ pageNo, side })
+    : () => grid;
 
   const words = story.split(/\s+/).filter(Boolean);
 
@@ -52,7 +57,8 @@ export function composeDocument({
 
   while ((cursor < words.length || figPtr < figs.length || pending.length) && pages.length < maxPages) {
     const pageNo = (folio ? folio.start : 1) + pages.length;
-    const g = makeGrid();
+    const side = pageNo % 2 === 1 ? 'right' : 'left';
+    const g = makeGrid(pageNo, side);
     const C = g.columns.length, R = g.rows.length;
     const rand = new Rand(`doc:${seed}:page:${pageNo}`);
     const occupied = new Set(); // "c:r"
@@ -132,8 +138,9 @@ export function composeDocument({
       cursor = words.length - flow.overflowWords;
     }
 
-    if (folio) items.push(folioItem(g, pageNo, { placement: folio.placement ?? 'second-column', style: styles.body }));
-    pages.push({ number: pageNo, grid: g, items });
+    if (folio) items.push(folioItem(g, pageNo, { placement: folio.placement ?? 'second-column', style: styles.body, side }));
+    if (ink) for (const it of items) if (it.kind === 'text' && !it.color) it.color = ink;
+    pages.push({ number: pageNo, grid: g, items, side });
 
     // Safety: a page that consumed nothing and placed nothing would loop forever.
     if (cursor >= words.length && !pending.length && figPtr >= figs.length) break;

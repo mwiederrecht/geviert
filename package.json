@@ -34,6 +34,7 @@
   "author": "Melissa Wiederrecht",
   "license": "MIT",
   "devDependencies": {
-    "esbuild": "^0.28.1"
+    "esbuild": "^0.28.1",
+    "opentype.js": "^2.0.0"
   }
 }

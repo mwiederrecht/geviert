@@ -95,6 +95,9 @@ function plateGrid(page, spec) {
     x = (page.w - w) / 3;
     y = (page.h - h) / 3;
   }
+  // Verso (left-hand) pages mirror laterally: the narrow inner margin stays
+  // at the spine (MB p.51, the book-spread construction).
+  if (spec.side === 'left') x = page.w - w - x;
 
   return buildGeometry({
     page, spec,
