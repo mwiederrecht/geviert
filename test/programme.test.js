@@ -144,3 +144,35 @@ test('renderSVG smoke: grid, layout, mobile', async () => {
   const mg = mobileGrid({});
   assert.match(renderSVG(mg, { divisions: [3, 4], showUnits: true }), /<line/);
 });
+
+test('sampling reaches the whole space, not one corner of it', () => {
+  const g = presets.mb32();
+  const p = programme({
+    grid: g,
+    content: { a: { cols: [1, 2], rows: [1, 2] }, b: { cols: [1, 2], rows: [1, 2] },
+               c: { cols: [1, 2], rows: [1, 2] }, d: { cols: 1, rows: [1, 2] } },
+    constraints: [whitespace().atLeast(0.2)],
+  });
+  // The truncated enumeration is a slice: item `a` never leaves its first row.
+  const prefix = p.solutions({ limit: 500 });
+  const prefixRows = new Set(prefix.map((s) => s.assignments.a.r));
+  assert.equal(prefixRows.size, 1, 'a DFS prefix pins the first item');
+
+  // Randomised restarts reach many rows, and every sample differs.
+  const sampled = p.sample('div', 200);
+  const rows = new Set(sampled.map((s) => s.assignments.a.r));
+  assert.ok(rows.size >= 5, `sampling reached only ${rows.size} rows`);
+  assert.ok(new Set(sampled.map((s) => JSON.stringify(s.assignments))).size > 150, 'samples are diverse');
+
+  // …and layout(seed) uses the sampler when the space is large.
+  const L = p.layout('z', { samples: 100 });
+  assert.equal(L.sampled, true);
+  const seeds = new Set(Array.from({ length: 30 }, (_, i) => JSON.stringify(p.layout('s' + i, { samples: 100 }).assignments)));
+  assert.ok(seeds.size >= 25, `30 seeds gave only ${seeds.size} distinct layouts`);
+});
+
+test('small spaces are still enumerated exhaustively (no sampling loss)', () => {
+  const p = programme({ grid: presets.mb8(), content: { a: { cols: 1, rows: 1 } } });
+  const L = p.layout('x');
+  assert.equal(L.sampled, false);
+});

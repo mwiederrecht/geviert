@@ -140,8 +140,14 @@ export function compoundProgramme({ grids, content, constraints = [] } = {}) {
     return out;
   }
 
-  function* enumerate(locks = {}) {
-    const cand = names.map((nm) => (locks[nm] ? [locks[nm]] : candidatesFor(nm)));
+  // rand shuffles candidate order: a truncated DFS prefix is one slice of the
+  // space, not a sample of it (see programme.js).
+  function* enumerate(locks = {}, rand = null) {
+    const cand = names.map((nm) => {
+      if (locks[nm]) return [locks[nm]];
+      const list = candidatesFor(nm);
+      return rand ? rand.shuffle(list) : list;
+    });
     const placed = {};
     function* place(i) {
       if (i === names.length) {
@@ -182,8 +188,17 @@ export function compoundProgramme({ grids, content, constraints = [] } = {}) {
       for (const _ of enumerate(locks)) if (++n >= limit) break;
       return n;
     },
-    layout(seed, { pool = 20000, elite = 0.2, locks = {} } = {}) {
-      const sols = this.solutions({ limit: pool, locks });
+    sample(seed, n = 400, { locks = {} } = {}) {
+      const out = [];
+      for (let k = 0; k < n; k++) {
+        const rand = new Rand(`sample:${seed}:${k}`);
+        for (const a of enumerate(locks, rand)) { out.push(toLayout(a, { index: k })); break; }
+      }
+      return out;
+    },
+    layout(seed, { pool = 20000, elite = 0.2, locks = {}, samples = 500 } = {}) {
+      const small = this.count({ limit: pool + 1, locks }) <= pool;
+      const sols = small ? this.solutions({ limit: pool, locks }) : this.sample(seed, samples, { locks });
       if (!sols.length) throw new Error('No valid layouts under these constraints — loosen spans, bands, or whitespace');
       const ranked = sols.slice().sort((a, b) => b.score - a.score || a.index - b.index);
       const take = Math.max(1, Math.floor(ranked.length * elite));

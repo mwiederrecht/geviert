@@ -65,8 +65,18 @@ export function programme({ grid: g, content, constraints = [], scoring } = {}) 
     a.r < b.r + b.rSpan && b.r < a.r + a.rSpan;
 
   // Backtracking enumeration. `locks` pins named items to fixed placements.
-  function* enumerate(locks = {}) {
-    const cand = names.map((n) => (locks[n] ? [locks[n]] : candidatesFor(n)));
+  //
+  // `rand` shuffles each item's candidate list. Without it the enumeration is
+  // depth-first in lexicographic order, so the first N solutions all share the
+  // first item's first placement — take 20,000 of them and item `a` sits in
+  // row 0 every single time. A truncated prefix of a DFS is not a sample of
+  // the space; it is one thin slice of it.
+  function* enumerate(locks = {}, rand = null) {
+    const cand = names.map((n) => {
+      if (locks[n]) return [locks[n]];
+      const c = candidatesFor(n);
+      return rand ? rand.shuffle(c) : c;
+    });
     const placed = {};
     function* place(i) {
       if (i === names.length) {
@@ -120,16 +130,38 @@ export function programme({ grid: g, content, constraints = [], scoring } = {}) 
       return n;
     },
 
-    // Seed → one layout. Enumerates a pool, scores it, and lets the seed pick
-    // from the top `elite` fraction — sampling the good region, not merely the
-    // legal one. Deterministic: same seed, same layout.
-    layout(seed, { pool = 20000, elite = 0.2, locks = {} } = {}) {
-      const sols = this.solutions({ limit: pool, locks });
+    // A DIVERSE sample of the space, by randomised restarts: each restart
+    // shuffles every item's candidate list with its own seed and takes the
+    // first solution it finds. Unlike a truncated enumeration, each sample is
+    // drawn from a different region — the space is explored, not skimmed.
+    // Samples may repeat; that is what sampling means.
+    sample(seed, n = 400, { locks = {} } = {}) {
+      const out = [];
+      for (let k = 0; k < n; k++) {
+        const rand = new Rand(`sample:${seed}:${k}`);
+        for (const a of enumerate(locks, rand)) { out.push(toLayout(a, { index: k })); break; }
+      }
+      return out;
+    },
+
+    // Seed → one layout. Deterministic: same seed, same layout.
+    //
+    // If the whole space is small, we enumerate it and choose from the best
+    // `elite` fraction. If it is large, enumerating a prefix would confine us
+    // to one corner of it (see enumerate), so instead we draw `samples`
+    // independent randomised solutions from across the space, score those, and
+    // choose from their elite. Either way the seed picks; only the pool it
+    // picks from differs, and the large-space pool is a real sample.
+    layout(seed, { pool = 20000, elite = 0.2, locks = {}, samples = 500 } = {}) {
+      const small = this.count({ limit: pool + 1, locks }) <= pool;
+      const sols = small
+        ? this.solutions({ limit: pool, locks })
+        : this.sample(seed, samples, { locks });
       if (sols.length === 0) throw new Error('Programme has no valid layouts under these constraints');
       const ranked = sols.slice().sort((a, b) => b.score - a.score || a.index - b.index);
       const take = Math.max(1, Math.floor(ranked.length * elite));
       const pick = ranked[new Rand('layout:' + seed).int(0, take - 1)];
-      return { ...pick, seed };
+      return { ...pick, seed, sampled: !small };
     },
 
     // Keep some placements from a previous layout, re-solve the rest.

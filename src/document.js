@@ -48,6 +48,10 @@ export function composeDocument({
   // Two lines alone in a column still read as a fragment; three is the least
   // that reads as a column of prose.
   minSegmentLines = 3,
+  // Softmax temperature for the page composer's search. 0 = strict top-k, which
+  // is a tunnel: the same corner of the space wins for every seed. Higher lets
+  // a seed reach further out, at some cost in average page quality.
+  explore = 0.35,
 } = {}) {
   // `story` may be a string (one continuous flow) or an array of paragraphs
   // ({ text, keepWithNext } | string) — the latter gets paragraph spacing,
@@ -246,10 +250,15 @@ export function composeDocument({
       for (const state of beam) {
         const cands = candidatesFor(f, state.occ, state.trims);
         if (!cands.length) { next.push({ ...state, cost: state.cost + 1000, skipped: [...(state.skipped ?? []), f] }); continue; }
-        const scored = cands
+        // Expand STOCHASTICALLY, not by strict rank. Always taking the top-k
+        // makes the search a tunnel: the same corner of the space wins for
+        // every seed. Sample successors with a seeded softmax over cost — good
+        // candidates are likelier, bad ones are not impossible. `explore` is
+        // the temperature; 0 restores the deterministic top-k.
+        const all = cands
           .map((x) => ({ x, c: addCost(x, state.placed) }))
-          .sort((a, b) => a.c - b.c || a.x.r - b.x.r || a.x.c - b.x.c)
-          .slice(0, 8);
+          .sort((a, b) => a.c - b.c || a.x.r - b.x.r || a.x.c - b.x.c);
+        const scored = explore > 0 ? softmaxSample(all, 8, explore, rand) : all.slice(0, 8);
         for (const { x, c } of scored) {
           const occ = new Set(state.occ), trims = new Map(state.trims);
           for (let ci = x.c; ci < x.c + x.w; ci++) for (let ri = x.r; ri < x.r + x.h; ri++) occ.add(ci + ':' + ri);
@@ -408,6 +417,24 @@ export function composeDocument({
     }),
   };
   return { pages, report };
+}
+
+// Seeded softmax sampling WITHOUT replacement: pick k of the scored
+// candidates, preferring low cost, but never excluding the rest outright.
+function softmaxSample(sorted, k, temperature, rand) {
+  const pool = sorted.slice(0, Math.min(sorted.length, 40));
+  const best = pool[0]?.c ?? 0;
+  const weights = pool.map((s) => Math.exp(-(s.c - best) / Math.max(1e-6, temperature)));
+  const out = [];
+  for (let n = 0; n < k && pool.length; n++) {
+    let total = weights.reduce((a, b) => a + b, 0);
+    if (!(total > 0)) break;
+    let t = rand.dec() * total, i = 0;
+    while (i < pool.length - 1 && (t -= weights[i]) > 0) i++;
+    out.push(pool[i]);
+    pool.splice(i, 1); weights.splice(i, 1);
+  }
+  return out;
 }
 
 // Balance advisories, from the book:
