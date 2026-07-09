@@ -22,7 +22,7 @@ const RUBRIC = '#a02c1e';  // the rubricator's red
 const GLOSS = '#8a7f6d';
 
 const plate = (n) => 'data:image/jpeg;base64,' +
-  readFileSync(join(out, 'plates', `m${String(n).padStart(2, '0')}.jpg`)).toString('base64');
+  readFileSync(join(out, 'secular', `s${String(n).padStart(2, '0')}.jpg`)).toString('base64');
 
 // Constantia, justified, on a 24pt module. Gloss and marginalia in DIN, small.
 const T = typeSystem({
@@ -54,8 +54,8 @@ const makeGrid = ({ side }) => grid({
 // as pictures do, and the text flows around them.
 const PROSE = ESSAY.filter((p) => !p.quote).map((p) => (p.initial ? { ...p, initial: INITIAL } : p));
 const QUOTES = [
-  { anchor: 'Look at that page without reading', text: ESSAY.find((p) => p.quote)?.quote },
-  { anchor: 'The explanations offered are all', text: ESSAY.filter((p) => p.quote)[1]?.quote },
+  { anchor: 'And the margin won.', text: ESSAY.find((p) => p.quote)?.quote },
+  { anchor: 'Coleridge, who filled hundreds', text: ESSAY.filter((p) => p.quote)[1]?.quote },
 ];
 
 const figures = [
@@ -64,9 +64,9 @@ const figures = [
     const n = i + 1;
     return {
       id: `plate-${n}`, anchor: `(Plate ${n})`,
-      sizes: n === 1 ? [{ cols: 4, rows: 5 }] : [{ cols: 2, rows: 3 }, { cols: 2, rows: 4 }, { cols: 4, rows: 4 }],
-      fullPage: n === 1,          // the Talmud page gets the whole leaf
-      captionBg: n === 1 ? PAPER : undefined,
+      sizes: n === 2 ? [{ cols: 4, rows: 5 }] : [{ cols: 2, rows: 3 }, { cols: 2, rows: 4 }, { cols: 4, rows: 4 }],
+      fullPage: n === 2,          // the glossed page of law gets the whole leaf
+      captionBg: n === 2 ? PAPER : undefined,
       aspect: aspect(href),
       aspectWeight: 3,
       href, caption, captionColor: GLOSS,
@@ -81,7 +81,7 @@ const figures = [
 
 const { pages, report } = composeDocument({
   grid: makeGrid, styles: T, story: PROSE, figures,
-  seed: 'margin-4',
+  seed: 'margin-7',
   folio: { start: 2, placement: 'outer' },
   ink: INK,
   bodyAlign: 'justify',       // flush both sides, as a manuscript (MB p.80)
@@ -93,15 +93,15 @@ const { pages, report } = composeDocument({
 // ————— The marginalia: notes written sideways up the fore edge, in the vast
 // outer margin the essay is about. Each page gets the note that belongs to it.
 const NOTES = [
-  'the scribe pricked the vellum first',
+  'the scribe pricked the parchment first',
   'a commentary upon the commentary',
-  'and around them, eight centuries',
+  'quidquid non agnoscit glossa',
   'hanc marginis exiguitas non caperet',
   'he never wrote it anywhere else',
-  'in the margins, the monsters',
-  'the stricter the text, the wilder the edge',
-  'vellum was a herd of calves',
-  'whitespace is bought with what it excludes',
+  'the centre states; the margin thinks',
+  'the stricter the centre, the wilder the edge',
+  'parchment was a herd',
+  'scraped again',
   'the margin is the first decision',
   'what runs off the frame?',
   'a picture, or a window',
@@ -128,9 +128,9 @@ const cover = renderPage({
   items: [
     { rect: cg.field(0, 0, 4, 2), kind: 'text', text: 'THE MARGIN', style: style(46, 8, { font: 'constantia', weight: 'bold' }), color: INK },
     { rect: cg.field(0, 2, 3, 2), kind: 'text', color: RUBRIC, style: style(11, 5, { font: 'constantia', italic: true }),
-      text: 'On the part of the page that belongs to the reader: the gloss that swallowed the text, the theorem that was lost, the monsters at the edge, and the emptiness that decides everything else.' },
+      text: 'On the part of the page that belongs to the reader: the gloss that swallowed the law, the theorem that was lost, the notebook that contradicts itself, and the emptiness that decides everything else.' },
     { rect: cg.field(0, 6, 2, 2), kind: 'text', color: GLOSS, style: T.caption, anchor: 'bottom',
-      text: 'GEVIERT · square octavo · seed margin-4' },
+      text: 'GEVIERT · square octavo · seed margin-7' },
     // the rubricator's mark, sideways in the fore edge
     { rect: { x: cg.page.w - MARGINS.outer * 0.5, y: cg.typeArea.y + cg.typeArea.h, w: cg.typeArea.h, h: 12 },
       kind: 'text', text: 'hanc marginis exiguitas non caperet', style: style(9, 3, { font: 'constantia', italic: true }),
@@ -147,7 +147,7 @@ const colophon = renderPage({
       'A square book, 210 by 210 millimetres, set in Constantia, 10 on 12, justified, on a four-column grid of thirty-two fields. ' +
       'The margins are deliberately unequal and enormous: twenty millimetres at the spine, sixty-two at the fore edge, into which the ' +
       'marginal notes are written sideways, as a reader would write them. Initials sink three lines and are set in the rubricator’s red. ' +
-      'Pull quotes occupy grid fields exactly as pictures do. One plate takes the whole leaf. Composed entirely by programme, seed “margin-4”; ' +
+      'Pull quotes occupy grid fields exactly as pictures do. One plate takes the whole leaf. Composed entirely by programme, seed “margin-7”; ' +
       'no page was laid out by hand. Typeset by GEVIERT.' },
     { rect: colGrid.field(0, 5, 4, 3), kind: 'text', style: T.caption, color: GLOSS, text: CREDITS },
   ],
