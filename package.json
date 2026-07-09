@@ -6,7 +6,8 @@
   "main": "src/index.js",
   "exports": {
     ".": "./src/index.js",
-    "./svg": "./src/render/svg.js"
+    "./svg": "./src/render/svg.js",
+    "./hyphen-en": "./src/hyphen-en.js"
   },
   "files": [
     "src",
@@ -35,6 +36,15 @@
   "license": "MIT",
   "devDependencies": {
     "esbuild": "^0.28.1",
+    "hyphen": "^1.14.1",
     "opentype.js": "^2.0.0"
+  },
+  "peerDependencies": {
+    "hyphen": "^1.14.0"
+  },
+  "peerDependenciesMeta": {
+    "hyphen": {
+      "optional": true
+    }
   }
 }

@@ -4,7 +4,7 @@
 // remainder continues in the next box, and overflow past the last box is
 // reported, never silently clipped.
 
-import { measure, breakLines } from './type.js';
+import { measure, breakLines, breakVariable } from './type.js';
 
 // flowText(text, rects, style) → { boxes: [{rect, lines}], overflow, overflowWords, spareLines }
 export function flowText(text, rects, st) {
@@ -154,16 +154,7 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
 // Break text where the first `n` lines are narrower by `indent` (the initial
 // letter's width). Returns the lines; the caller supplies matching `indents`.
 export function breakIndented(text, width, st, n, indent) {
-  const words = text.split(/\s+/).filter(Boolean);
-  const lines = [];
-  let i = 0;
-  while (i < words.length) {
-    const w = lines.length < n ? width - indent : width;
-    let line = words[i++];
-    while (i < words.length && measure(line + ' ' + words[i], st) <= w) line += ' ' + words[i++];
-    lines.push(line);
-  }
-  return lines;
+  return breakVariable(text, (i) => (i < n ? width - indent : width), st);
 }
 
 // The indent array for a dropped initial: the first n lines are pushed right.

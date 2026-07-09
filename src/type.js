@@ -42,6 +42,8 @@ const METRICS = {
   times: { widths: TIMES, fallbackWidth: 500, capHeight: 0.662, xHeight: 0.450, descent: 0.217, family: '"Times New Roman", Times, serif' },
 };
 
+import { getHyphenator, breakPoints, HYPHEN_RULES } from './hyphenate.js';
+
 const BOLD_FACTOR = 1.06; // bold cuts run a touch wider
 
 const FONT_FACES = [];
@@ -91,17 +93,64 @@ export function measure(text, st) {
   return w;
 }
 
-// Greedy ragged-right line breaking (the book's demos run ragged, MB p.64).
-export function breakLines(text, width, st) {
+// Greedy line breaking (the book's demos run ragged, MB p.64), with optional
+// hyphenation. When a word will not fit, we ask the hyphenator for the longest
+// legal piece that will, and leave the rest for the next line — subject to the
+// ladder rule: no more than `maxLadder` consecutive lines may end in a hyphen,
+// which no pattern engine enforces because it is a page rule, not a word rule.
+export function breakLines(text, width, st, opts = {}) {
+  return breakVariable(text, () => width, st, opts);
+}
+
+// The same breaker where the measure may change line by line — which is what a
+// dropped initial requires. `widthFor(i)` gives the width of line i.
+export function breakVariable(text, widthFor, st, { hyphenate = true, rules = HYPHEN_RULES } = {}) {
   const words = text.split(/\s+/).filter(Boolean);
   const lines = [];
   let line = '';
-  for (const w of words) {
+  let ladder = 0;
+
+  const flush = () => { if (line) { lines.push(line); line = ''; } };
+
+  for (let wi = 0; wi < words.length; wi++) {
+    const w = words[wi];
+    const width = widthFor(lines.length);
     const candidate = line ? line + ' ' + w : w;
-    if (line && measure(candidate, st) > width) { lines.push(line); line = w; }
-    else line = candidate;
+    if (!line || measure(candidate, st) <= width) { line = candidate; continue; }
+
+    // The word does not fit. Try to hyphenate it into the room that remains.
+    let placed = false;
+    if (hyphenate && getHyphenator() && ladder < rules.maxLadder) {
+      const room = width - measure(line + ' ', st);
+      for (const [head, tail] of breakPoints(w, rules)) {
+        if (measure(head, st) <= room) {
+          lines.push(line + ' ' + head);
+          line = '';
+          ladder++;
+          words[wi] = tail;   // the remainder starts the next line
+          wi--;               // reconsider it against the new measure
+          placed = true;
+          break;
+        }
+      }
+    }
+    if (placed) continue;
+
+    flush();
+    ladder = 0;
+    // The word may still exceed a whole (narrow) line on its own; hyphenate it
+    // across the line rather than letting it stick out of the measure.
+    let rest = w;
+    while (hyphenate && getHyphenator() && measure(rest, st) > widthFor(lines.length)) {
+      const lw = widthFor(lines.length);
+      const pt = breakPoints(rest, rules).find(([head]) => measure(head, st) <= lw);
+      if (!pt) break;
+      lines.push(pt[0]);
+      rest = pt[1];
+    }
+    line = rest;
   }
-  if (line) lines.push(line);
+  flush();
   return lines;
 }
 

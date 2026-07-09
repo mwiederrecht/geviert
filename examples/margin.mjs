@@ -9,8 +9,13 @@ import { fileURLToPath } from 'node:url';
 import '../examples/fonts/constantia.js';
 import '../examples/fonts/bahnschrift.js';
 import { composeDocument, grid, style, typeSystem, renderPage, measure, dropCap } from '../src/index.js';
+import { useEnglishHyphenation } from '../src/hyphen-en.js';
 import { aspect } from '../tools/image-size.mjs';
 import { ESSAY, CAPTIONS, CREDITS, PLATE_FILES } from './margin-text.mjs';
+
+// TeX's own Liang patterns, via the "hyphen" package (ISC). Justified narrow
+// measures are unreadable without them.
+await useEnglishHyphenation();
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, 'out', 'margin');
@@ -149,7 +154,7 @@ const colophon = renderPage({
       'The margins are deliberately unequal and enormous: twenty millimetres at the spine, sixty-two at the fore edge, into which the ' +
       'marginal notes are written sideways, as a reader would write them. Initials sink three lines and are set in the rubricator’s red. ' +
       'Pull quotes occupy grid fields exactly as pictures do. One plate takes the whole leaf. Composed entirely by programme, seed “margin-7”; ' +
-      'no page was laid out by hand. Typeset by GEVIERT.' },
+      'hyphenated with TeX’s own Liang patterns; no page was laid out by hand. Typeset by GEVIERT.' },
     { rect: colGrid.field(0, 5, 4, 3), kind: 'text', style: T.caption, color: GLOSS, text: CREDITS },
   ],
 });
