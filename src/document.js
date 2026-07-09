@@ -248,11 +248,13 @@ export function composeDocument({
         }
         rect = r2;
       }
-      items.push({ kind: 'image', rect, href: f.href, seed: f.seed ?? f.id, duotone: f.duotone, fit: f.fit });
+      // Items carry their figure's id so callers never have to guess which
+      // caption belongs to which picture (bleed moves the picture, not the caption).
+      items.push({ kind: 'image', rect, figure: f.id, href: f.href, seed: f.seed ?? f.id, duotone: f.duotone, fit: f.fit });
       if (f.caption) {
         const band = g.rowGutter + trim * g.line;
         items.push({
-          kind: 'text',
+          kind: 'text', role: 'caption', figure: f.id,
           rect: { x: fieldRect.x, y: fieldRect.y + fieldRect.h + (band - capH) / 2, w: fieldRect.w, h: capH },
           lines: capLines, text: '', style: capStyle,
           color: f.captionColor,

@@ -76,27 +76,24 @@ const { pages, report } = composeDocument({
   dispositions: { bands: [0, 1, 2, 3], bandPull: 1.2, heroChance: 0.45, heroPull: 0.8 },
 });
 
-// Big plate numerals in the margin, hung off each picture. Purely typographic
-// furniture — the library places the picture; this labels it.
+// Big plate numerals. ONE rule, no exceptions: the numeral stands in the
+// picture's lower-left corner, inset by the caption's own line height.
+// The document layer tags every item with its figure id, so there is nothing
+// to guess — a bled picture and its grid-locked caption still find each other.
+const NUM = style(30, 2, { font: 'bahnschrift', weight: 'bold' });
 function numerals(page) {
   const items = [];
-  const g = page.grid;
+  const captions = new Map();
+  for (const it of page.items) if (it.role === 'caption') captions.set(it.figure, it);
   for (const it of page.items) {
-    if (it.kind !== 'image') continue;
-    const cap = page.items.find((c) => c.kind === 'text' && c.lines && c.rect.y > it.rect.y && Math.abs(c.rect.x - Math.max(it.rect.x, g.typeArea.x)) < 2);
-    if (!cap) continue;
-    const n = cap.lines[0].match(/Plate (\d+)/)?.[1];
+    if (it.kind !== 'image' || !it.figure) continue;
+    const cap = captions.get(it.figure);
+    const n = cap?.lines?.[0]?.match(/Plate (\d+)/)?.[1] ?? it.figure.match(/(\d+)$/)?.[1];
     if (!n) continue;
-    // The numeral hangs in the margin beside its caption when the margin has
-    // room; otherwise it sits in the picture's own corner. Never in the text.
-    const marginX = cap.rect.x - 32;
-    const inMargin = marginX > 6 && marginX + 28 < g.typeArea.x;
+    const inset = 10;
     items.push({
-      kind: 'text', text: n, style: style(30, 2, { font: 'bahnschrift', weight: 'bold' }),
-      color: SIGNAL,
-      rect: inMargin
-        ? { x: marginX, y: cap.rect.y - 4, w: 30, h: 34 }
-        : { x: it.rect.x + 8, y: it.rect.y + it.rect.h - 40, w: 40, h: 34 },
+      kind: 'text', text: n, style: NUM, color: SIGNAL,
+      rect: { x: it.rect.x + inset, y: it.rect.y + it.rect.h - NUM.lineHeight - inset, w: 60, h: NUM.lineHeight },
     });
   }
   return items;
