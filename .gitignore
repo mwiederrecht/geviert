@@ -1,3 +1,5 @@
 examples/out/book/plates/
-examples/out/book/_book.html
+examples/out/centering/plates/
+examples/out/book/_*.html
+examples/out/centering/_*.html
 node_modules/
