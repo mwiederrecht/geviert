@@ -200,7 +200,12 @@ function renderItemCards() {
         <div><label>Cols min/max</label><div class="row"><input type="number" data-k="minC" value="${it.minC}" min="1"><input type="number" data-k="maxC" value="${it.maxC}" min="1"></div></div>
         <div><label>Rows min/max</label><div class="row"><input type="number" data-k="minR" value="${it.minR}" min="1"><input type="number" data-k="maxR" value="${it.maxR}" min="1"></div></div>
       </div>
-      ${it.kind === 'text' ? `
+      ${it.kind === 'text' ? (() => {
+        const others = state.items.filter((o) => o.kind === 'text' && o.name !== it.name);
+        const flowOpts = ['<option value="">none</option>']
+          .concat(others.map((o) => `<option value="${o.name}" ${it.flowInto === o.name ? 'selected' : ''}>${o.name}</option>`)).join('');
+        const isTarget = state.items.some((o) => o.kind === 'text' && o.flowInto === it.name);
+        return `
       <div class="row">
         <div><label>Role</label><select data-k="role">
           <option ${it.role === 'headline' ? 'selected' : ''}>headline</option>
@@ -209,9 +214,12 @@ function renderItemCards() {
         </select></div>
         <div><label>Repeat ×</label><input type="number" data-k="repeat" value="${it.repeat}" min="1" max="20"></div>
         <div><label>On tint</label><select data-k="tint"><option value="no" ${!it.tint ? 'selected' : ''}>no</option><option value="yes" ${it.tint ? 'selected' : ''}>yes</option></select></div>
+        <div><label>Flows into</label><select data-k="flowInto">${flowOpts}</select></div>
       </div>
-      <label>Text</label><textarea data-k="text">${it.text.replace(/</g, '&lt;')}</textarea>
-      ` : `
+      ${isTarget
+        ? '<label>Text</label><textarea disabled placeholder="(continuation — receives the story that flows into this box)"></textarea>'
+        : `<label>Text</label><textarea data-k="text">${it.text.replace(/</g, '&lt;')}</textarea>`}
+      `; })() : `
       <label>Image file</label><input type="file" accept="image/*" data-k="file">
       <label>Caption (in gutter; blank = none)</label><input type="text" data-k="caption" value="${(it.caption ?? '').replace(/"/g, '&quot;')}">
       `}`;
@@ -227,10 +235,18 @@ function renderItemCards() {
         };
       } else if (k === 'tint') {
         inp.onchange = () => { it.tint = inp.value === 'yes'; update(); };
+      } else if (k === 'flowInto') {
+        inp.onchange = () => { it.flowInto = inp.value || null; renderItemCards(); update(); };
       } else {
         inp.onchange = () => {
+          const old = it[k];
           it[k] = (inp.type === 'number' || k === 'grid') ? +inp.value : inp.value;
-          if (k === 'name') renderLocks();
+          if (k === 'name') {
+            // keep flow threads and locks pointing at the new name
+            for (const o of state.items) if (o.flowInto === old) o.flowInto = it.name;
+            if (state.locks[old] != null) { state.locks[it.name] = state.locks[old]; delete state.locks[old]; }
+            renderItemCards();
+          }
           update();
         };
       }
@@ -326,15 +342,39 @@ function update(opts = {}) {
     // render
     const ink = $('ink').value, accent = $('accent').value;
     const items = [];
+    const storyReports = [];
+
+    // Resolve text chains: a head is any text item nobody flows into; the
+    // story threads head → flowInto → ... (cycle-guarded), re-breaking per box.
+    const textItems = state.items.filter((i) => i.kind === 'text');
+    const targets = new Set(textItems.map((i) => i.flowInto).filter(Boolean));
+    for (const head of textItems) {
+      if (targets.has(head.name)) continue;
+      const chain = [head];
+      const seen = new Set([head.name]);
+      let next = head.flowInto;
+      while (next && !seen.has(next)) {
+        const t = textItems.find((x) => x.name === next);
+        if (!t) break;
+        chain.push(t); seen.add(t.name); next = t.flowInto;
+      }
+      const st = styles[head.role ?? 'body'];
+      const text = (head.text + ' ').repeat(head.repeat ?? 1).trim();
+      if (chain.length === 1 && head.tint) {
+        // tinted single box keeps the tint/text edge rule path
+        items.push({ rect: L.rects[head.name], kind: 'text', style: st, text, color: '#ffffff', tint: { fill: accent, mode: 'inset' } });
+      } else {
+        const rects = chain.map((c) => L.rects[c.name]);
+        const s = G.story(text, rects, st, { color: ink, markerFill: accent });
+        items.push(...s.items);
+        storyReports.push(`${head.name}: ${s.overflowWords ? s.overflowWords + ' words overflow' : (s.spareLines + ' line' + (s.spareLines === 1 ? '' : 's') + ' spare')}`);
+      }
+    }
+
     for (const it of state.items) {
       const rect = L.rects[it.name];
       if (it.kind === 'text') {
-        items.push({
-          rect, kind: 'text', style: styles[it.role ?? 'body'],
-          text: (it.text + ' ').repeat(it.repeat ?? 1).trim(),
-          color: it.tint ? '#ffffff' : ink,
-          tint: it.tint ? { fill: accent, mode: 'inset' } : undefined,
-        });
+        // handled above via chains
       } else {
         items.push({ rect, kind: 'image', href: it.href ?? undefined, seed: $('seed').value + ':' + it.name });
         if (it.caption) {
@@ -365,7 +405,8 @@ function update(opts = {}) {
     $('stage').innerHTML = svg;
 
     const n = p.count({ limit: pool });
-    $('stat').textContent = `${n}${n >= pool ? '+' : ''} valid layouts · score ${L.score.toFixed(2)} · ${(performance.now() - t0).toFixed(0)} ms`;
+    $('stat').textContent = `${n}${n >= pool ? '+' : ''} valid layouts · score ${L.score.toFixed(2)} · ${(performance.now() - t0).toFixed(0)} ms`
+      + (storyReports.length ? ' · ' + storyReports.join(' · ') : '');
   } catch (e) {
     $('stage').innerHTML = `<div class="err">${e.message}</div>`;
     $('stat').textContent = '';
@@ -408,6 +449,29 @@ $('download').onclick = () => {
 for (const id of ['pageSize','orient','bg','ink','accent','marginScale','mInner','mHead','mOuter','mTail','font','hSize','hLead','bSize','bLead','cSize','cLead','readingOrder','minWs','pool','folioOn','folioNum','folioPlace','showGrids','showBase','seed']) {
   $(id).addEventListener('change', () => update());
 }
+
+// Fold the panel: every h2 becomes a collapsible section. Grids and Content
+// start open; the rest starts closed to keep the panel navigable.
+(function foldSections() {
+  const aside = document.querySelector('aside');
+  const kids = [...aside.children];
+  let det = null;
+  for (const el of kids) {
+    if (el.tagName === 'H2') {
+      det = document.createElement('details');
+      det.open = /Grids|Content/.test(el.textContent);
+      const sum = document.createElement('summary');
+      sum.style.cssText = 'font-size:0.7rem;letter-spacing:0.08em;text-transform:uppercase;color:#888;border-bottom:1px solid #e5e5e2;padding-bottom:0.25rem;margin:1.1rem 0 0.5rem;cursor:pointer;list-style-position:inside';
+      while (el.firstChild) sum.appendChild(el.firstChild);
+      sum.querySelectorAll('button').forEach((b) => b.addEventListener('click', (e) => e.preventDefault()));
+      det.appendChild(sum);
+      aside.replaceChild(det, el);
+    } else if (det) {
+      aside.removeChild(el);
+      det.appendChild(el);
+    }
+  }
+})();
 
 renderGridCards();
 renderItemCards();

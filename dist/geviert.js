@@ -46,6 +46,7 @@ var Geviert = (() => {
     distinctSizes: () => distinctSizes,
     field: () => field,
     figure: () => figure,
+    flowText: () => flowText,
     folio: () => folio,
     fontFaceCSS: () => fontFaceCSS,
     fontMetrics: () => fontMetrics,
@@ -77,6 +78,7 @@ var Geviert = (() => {
     renderSVG: () => renderSVG,
     scoreLayout: () => scoreLayout,
     sfc32: () => sfc32,
+    story: () => story,
     style: () => style,
     subtitleSlot: () => subtitleSlot,
     toCicero: () => toCicero,
@@ -1657,6 +1659,45 @@ var Geviert = (() => {
         return this.layout(seed, { ...opts, locks });
       }
     };
+  }
+
+  // src/flow.js
+  function flowText(text, rects, st) {
+    const words = String(text).split(/\s+/).filter(Boolean);
+    const lh = st.lineHeight;
+    let i = 0;
+    const boxes = [];
+    let spareLines = 0;
+    for (const rect of rects) {
+      const maxLines = Math.max(0, Math.floor(rect.h / lh + 1e-6));
+      const lines = [];
+      while (lines.length < maxLines && i < words.length) {
+        let line = words[i++];
+        while (i < words.length && measure(line + " " + words[i], st) <= rect.w + 1e-6) {
+          line += " " + words[i++];
+        }
+        lines.push(line);
+      }
+      spareLines = maxLines - lines.length;
+      boxes.push({ rect, lines });
+    }
+    const overflowWords = words.length - i;
+    return {
+      boxes,
+      overflow: overflowWords > 0 ? words.slice(i).join(" ") : null,
+      overflowWords,
+      spareLines: overflowWords > 0 ? 0 : spareLines
+    };
+  }
+  function story(text, rects, st, { color, marker = true, markerFill = "#c8102e" } = {}) {
+    const flow = flowText(text, rects, st);
+    const items = flow.boxes.filter((b) => b.lines.length > 0).map((b) => ({ kind: "text", rect: b.rect, lines: b.lines, text: "", style: st, color }));
+    if (flow.overflow && marker && rects.length) {
+      const last = rects[rects.length - 1];
+      const s = Math.max(5, st.size * 0.7);
+      items.push({ kind: "block", fill: markerFill, rect: { x: last.x + last.w - s, y: last.y + last.h - s, w: s, h: s } });
+    }
+    return { items, overflow: flow.overflow, overflowWords: flow.overflowWords, spareLines: flow.spareLines };
   }
 
   // src/helpers.js
