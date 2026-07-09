@@ -1,0 +1,33 @@
+{
+  "name": "geviert",
+  "version": "0.0.0",
+  "description": "Parameterized graphic design on Swiss grid systems: Gerstner's mobile grid, Müller-Brockmann's modular typographic grids, and seeded constraint-solved layouts (programmes).",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./svg": "./src/render/svg.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "keywords": [
+    "grid",
+    "grid-systems",
+    "typography",
+    "generative",
+    "layout",
+    "swiss-design",
+    "gerstner",
+    "muller-brockmann",
+    "design-programmes",
+    "svg"
+  ],
+  "author": "Melissa Wiederrecht",
+  "license": "MIT"
+}
