@@ -21,6 +21,9 @@ const run = (cmd) => execSync(cmd, { stdio: 'inherit' });
 
 run('npm run build');
 execFileSync('node', ['tools/build-artifact.mjs', 'site/public/book.html', '--embed'], { stdio: 'inherit' });
+// THE FIELD, both editions. Plates are served as files here, not inlined.
+execFileSync('node', ['tools/build-field.mjs', 'site/public/field-a.html', '--edition=A', '--embed'], { stdio: 'inherit' });
+execFileSync('node', ['tools/build-field.mjs', 'site/public/field-b.html', '--edition=B', '--embed'], { stdio: 'inherit' });
 
 if (process.argv.includes('--build-only')) process.exit(0);
 
@@ -37,7 +40,9 @@ execSync('npx wrangler pages deploy site/public --project-name geviert --branch 
 // domain is what anyone will actually visit, and it can lag or misroute.
 const checks = [
   ['/', 'text/html'],
-  ['/book.html', 'text/html'],
+  ['/field-a.html', 'text/html'],
+  ['/field-b.html', 'text/html'],
+  ['/field-plates/plate-03.jpg', 'image/jpeg'],
   ['/plates/stilleven-a.jpg', 'image/jpeg'],
   ['/pdf/stilleven.pdf', 'application/pdf'],
 ];

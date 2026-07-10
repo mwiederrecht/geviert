@@ -82,16 +82,23 @@
   .facts b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 
   /* ── the live book ── */
+  /* The stage breaks the measure. Prose wants 34em; a book being judged wants
+     as many leaves side by side as the screen will hold. */
   .stage {
     margin-top: clamp(28px, 4vw, 44px);
     background: #23231f; border: 1px solid var(--hair); border-radius: 3px;
     overflow: hidden; position: relative;
+    width: min(calc(100vw - 2 * var(--m)), 1640px);
+    margin-left: 50%; transform: translateX(-50%);
   }
-  .stage iframe { display: block; width: 100%; height: 1080px; border: 0; }
-  @media (max-width: 640px) { .stage iframe { height: 940px; } }
+  .stage.light { background: #dedbd2; }
+  .stage iframe { display: block; width: 100%; height: 920px; border: 0; }
+  @media (max-width: 640px) { .stage iframe { height: 960px; } }
   .stage-cap {
     font: 500 12px/1.45 var(--sans); color: var(--quiet);
     padding: 12px 2px 0; display: flex; justify-content: space-between; gap: 16px;
+    width: min(calc(100vw - 2 * var(--m)), 1640px);
+    margin-left: 50%; transform: translateX(-50%);
   }
   .stage-cap span:last-child { text-align: right; }
 
@@ -109,6 +116,11 @@
   .canon td:last-child { font: 500 13px/1.4 var(--mono); color: var(--red);
                          white-space: nowrap; text-align: right; padding-right: 0;
                          font-variant-numeric: tabular-nums; }
+  /* the colophon is a plain three-column list; its last column is not a citation */
+  .colophon td:last-child { font: 400 15px/1.4 var(--serif); color: var(--ink);
+                            white-space: normal; text-align: left; }
+  .colophon td:first-child { font: 500 13px/1.4 var(--mono); color: var(--red);
+                             width: 4em; font-variant-numeric: tabular-nums; }
   .scroller { overflow-x: auto; }
 
   /* ── books ── */
@@ -157,23 +169,43 @@
   <section>
     <p class="label"><span class="n">01</span> &nbsp;The demonstration</p>
     <h2>This is not a picture of a book.</h2>
-    <p>It is a book, composed a moment ago, inside your browser. A grid was built from
-      the size of the box below, the paragraphs were broken into lines by Knuth and
-      Plass's 1981 algorithm, the plates were fitted into the fields the text left
-      empty, and every baseline was laid on the lattice. Select a sentence: it is live
-      text. Press <b>new grid</b>, and it is composed again from nothing.</p>
+    <p><i>The Field</i> is an essay in seven chapters on where the grid came from and
+      what it is for. It is also the only argument this library can make about itself:
+      nobody laid out a single page of it. A grid was built from the size of the box
+      below, the paragraphs were broken into lines by Knuth and Plass's 1981 algorithm,
+      the twenty plates were fitted into the fields the text left empty, and every
+      baseline was laid on the lattice. Select a sentence: it is live text. Press
+      <b>new grid</b>, and the whole book is composed again from nothing.</p>
 
     <div class="stage">
-      <iframe src="book.html" title="A book that composes itself" loading="lazy"></iframe>
+      <iframe src="field-a.html" title="THE FIELD, edition A: a book that composes itself" loading="lazy"></iframe>
     </div>
     <div class="stage-cap">
-      <span>Live text on a baseline grid. Worst measured deviation: 0.012&nbsp;px.</span>
-      <span>Plates: <i>Dutch florals</i>, Melissa Wiederrecht</span>
+      <span>Live text on a baseline grid. Worst measured deviation: 0.013&nbsp;px.</span>
+      <span>Plates: the constructive avant-garde, 1915–1930, public domain</span>
     </div>
   </section>
 
   <section>
-    <p class="label"><span class="n">02</span> &nbsp;The argument</p>
+    <p class="label"><span class="n">02</span> &nbsp;The same book, twice</p>
+    <h2>One text, one set of pictures, one set of rules. Another edition entirely.</h2>
+    <p>Nothing below has been rewritten. The words, the plates, and every rule are the
+      ones above; the grid, the type, and the ink are different, and so the book is.
+      This is what it means for a layout to be a value rather than a document: an
+      edition is a set of arguments passed to a function, and a second edition costs
+      nothing but the passing.</p>
+
+    <div class="stage light">
+      <iframe src="field-b.html" title="THE FIELD, edition B" loading="lazy"></iframe>
+    </div>
+    <div class="stage-cap">
+      <span>Six columns, grotesque, light ground. Same seven chapters.</span>
+      <span>Roll a new grid on either. They will not agree, and both will be correct.</span>
+    </div>
+  </section>
+
+  <section>
+    <p class="label"><span class="n">03</span> &nbsp;The argument</p>
     <div class="cols">
       <div>
         <h2>Instead of solutions for problems, programmes for solutions.</h2>
@@ -201,7 +233,7 @@
   </section>
 
   <section>
-    <p class="label"><span class="n">03</span> &nbsp;The canon, as code</p>
+    <p class="label"><span class="n">04</span> &nbsp;The canon, as code</p>
     <h2>Every rule cites its page.</h2>
     <p>The books were read cover to cover and encoded as assertions; the test suite
       reproduces the books' own dimensioned grids. When the library and the book
@@ -230,7 +262,7 @@
   </section>
 
   <section>
-    <p class="label"><span class="n">04</span> &nbsp;Books it has made</p>
+    <p class="label"><span class="n">05</span> &nbsp;Books it has made</p>
     <h2>Real books, composed by the library, printed to PDF.</h2>
     <p>Nobody laid these pages out. Each is a story, a set of anchored figures, a
       grid, a type system, and a seed — passed to one function, which returned pages.</p>
@@ -275,7 +307,7 @@
   </section>
 
   <section>
-    <p class="label"><span class="n">05</span> &nbsp;The shape of it</p>
+    <p class="label"><span class="n">06</span> &nbsp;The shape of it</p>
     <h2>Give it words, pictures, a grid, and a seed.</h2>
     <pre><code><span class="c">// A programme: the constraints a page must satisfy.</span>
 <span class="k">const</span> pages = composeDocument({
@@ -291,6 +323,43 @@
 
 renderDOM(pages[0], el);           <span class="c">// live text on the baseline grid</span>
 renderPage(pages[0]);              <span class="c">// or SVG, or PDF</span></code></pre>
+  </section>
+
+  <section>
+    <p class="label"><span class="n">07</span> &nbsp;Colophon</p>
+    <h2>The plates.</h2>
+    <p>Twenty works of the constructive avant-garde, 1915 to 1930. Every artist here
+      died before 1945 and every work is in the public domain; a faithful photographic
+      reproduction of a public-domain flat work carries no new copyright. Sources are
+      Wikimedia Commons. They are not decoration: these are the paintings in which the
+      rectangle stopped being a container.</p>
+    <div class="scroller">
+      <table class="canon colophon">
+        <thead><tr><th>Plate</th><th>Artist</th><th>Work</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>Kazimir Malevich</td><td><i>Suprematistische compositie (met acht rode rechthoeken) Su</i></td></tr>
+          <tr><td>2</td><td>El Lissitzky</td><td><i>1o Kestnermappe Proun [Proun. 1st Kestner Portfolio]</i></td></tr>
+          <tr><td>3</td><td>Kazimir Malevich</td><td><i>Black Square</i></td></tr>
+          <tr><td>4</td><td>Piet Mondrian</td><td><i>Composition with Red, Blue, and Yellow</i></td></tr>
+          <tr><td>5</td><td>El Lissitzky</td><td><i>About Two Squares 02</i></td></tr>
+          <tr><td>6</td><td>Lyubov Popova</td><td><i>Painterly Architectonic</i></td></tr>
+          <tr><td>7</td><td>Theo van Doesburg</td><td><i>Composition IV (Still Life)</i></td></tr>
+          <tr><td>8</td><td>Sophie Taeuber-Arp</td><td><i>Composition Dada</i></td></tr>
+          <tr><td>9</td><td>Kazimir Malevich</td><td><i>Супрематическая композиция (синий прямоугольник поверх кра</i></td></tr>
+          <tr><td>10</td><td>Theo van Doesburg</td><td><i>Contra-compositie V Counter-Composition V</i></td></tr>
+          <tr><td>11</td><td>El Lissitzky</td><td><i>Beat the Whites with the Red Wedge</i></td></tr>
+          <tr><td>12</td><td>Wassily Kandinsky</td><td><i>Composition VIII</i></td></tr>
+          <tr><td>13</td><td>Piet Mondrian</td><td><i>Composition with grid 1</i></td></tr>
+          <tr><td>14</td><td>Lyubov Popova</td><td><i>Painterly-Force Construction by Lyubov Popova, 1921</i></td></tr>
+          <tr><td>15</td><td>Olga Rozanova</td><td><i>СупрематизмSuprematism</i></td></tr>
+          <tr><td>16</td><td>Sophie Taeuber-Arp</td><td><i>Kompozycja</i></td></tr>
+          <tr><td>17</td><td>Theo van Doesburg</td><td><i>Arithmetic Composition</i></td></tr>
+          <tr><td>18</td><td>El Lissitzky</td><td><i>Proun 19D</i></td></tr>
+          <tr><td>19</td><td>Sophie Taeuber-Arp</td><td><i>Komposition mit Diagonalen und Kreis</i></td></tr>
+          <tr><td>20</td><td>Piet Mondrian</td><td><i>Tableau 3</i></td></tr>
+        </tbody>
+      </table>
+    </div>
   </section>
 
   <footer>

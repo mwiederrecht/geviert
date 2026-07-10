@@ -1,0 +1,112 @@
+# Changelog
+
+All notable changes to Geviert. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project will
+follow [Semantic Versioning](https://semver.org/) from its first release.
+
+Rules cite their page: **MB** is Müller-Brockmann, *Grid Systems in Graphic
+Design* (1981); **KG** is Gerstner, *Designing Programmes* (1964).
+
+## [Unreleased]
+
+Everything so far. The library is pre-1.0 and the API may still move.
+
+### The kernel
+
+- **Units and paper.** Didot points, ciceros, millimetres; ISO 216 exactly
+  (MB pp.16–18).
+- **Type area.** Margin canons (MB's 1:1.5:2:3, the golden 3:5:5:8),
+  half-page-area construction (MB pp.39–56).
+- **Modular grid.** Field height is a whole number of text lines; gutters are
+  whole empty lines; `k·m+(k−1)·g = N` division arithmetic. Ships MB's three
+  dimensioned A4 reference grids (8-field p.73, 20-field p.77, 32-field p.88)
+  as presets, and the test suite reproduces their printed numbers.
+- **Mobile grid.** Gerstner's compound grid: one square area in line-units
+  carrying several simultaneous column divisions. `gerstnerNumber()` proves 58
+  is the least such area for divisions 1–6 at gutter 2 (KG pp.58–61).
+- **Programme.** A constraints DSL, an exhaustive backtracking solver, seeded
+  selection with taste scoring: `solutions()`, `layout(seed)`, `reroll()`.
+  The morphological box (KG p.59) as an enumerable parameter space.
+
+### Typography
+
+- **Type system.** `typeSystem()` enforces MB's cross-size register: every
+  style's line height must meet a shared module (MB pp.59, 66).
+- **`sizeForMeasure()`** derives the body size from the column width, largest
+  face that still sets ~8 words a line, floored at legibility (MB pp.18, 57).
+- **Knuth–Plass line breaking**, made grid-aware: the measure varies line to
+  line where a picture intrudes; the ladder rule is a hard constraint;
+  tolerance escalates in passes, as TeX does.
+- **Hyphenation** through an injectable hook, so the core stays dependency-free.
+  An optional adapter over the ISC-licensed `hyphen` package supplies Liang's
+  TeX patterns. Minimum stubs, ladder rule, and punctuation handling are ours.
+- **Dropped initials.** Size derived from cap height across N body lines; the
+  well from ink width plus one sidebearing. No magic numbers (MB p.36).
+- Justified setting (MB p.80), with elastic limits on word spaces: a line that
+  would need more is left ragged rather than pulled apart.
+
+### The document layer
+
+- **`composeDocument()`**: a story, figures anchored to phrases in the text
+  ("(Plate 3)"), a grid, a type system, and a seed → pages. Automatic
+  pagination, mirrored recto/verso margins, folios, drift reporting.
+- **Page-level figure composition.** A beam search over the figures that come
+  due, scored by the book's relational rules: few graded sizes (MB p.11),
+  shared edges and banding (pp.60, 91), one picture may dominate (p.70), the
+  type area floats high (p.51). Per-page seeded dispositions carry the variety.
+- Paragraph flow with widow and orphan control, headings kept with their text,
+  and no text segment shorter than three lines.
+- **Marginal captions.** When the text span leaves a spare column, that column
+  is the caption column, and a caption sits beside its picture rather than
+  under it (MB pp.63, 87, 120). The margin column stands at the outer edge and
+  mirrors across the spine (MB p.55).
+- Bleeds, duotone, full-page plates, pull quotes in grid fields, rotated
+  marginal text.
+
+### Rendering
+
+- **SVG renderer** in the book's own conventions: red hairlines, grey blocks,
+  the proportional diagonal.
+- **DOM renderer.** Live, selectable, searchable text on the baseline grid.
+  Baselines are **measured** from the browser with a hidden probe, never
+  computed from font metrics: browsers quantise those metrics, and a computed
+  baseline lands a constant fraction of a pixel out on every line. Worst
+  measured deviation, across every grid the demo can roll: 0.013 px.
+- `useBrowserFonts()` measures with canvas, so the widths come from the very
+  font about to be drawn.
+
+### Fixed, and worth remembering
+
+- **Sampling bias.** A truncated depth-first prefix pinned the first item of
+  every solution to one placement: across 20,000 pooled solutions, item `a` sat
+  in row 0 every time. A DFS prefix is one slice of a space, not a sample of
+  it. Replaced with seeded randomised restarts, and stochastic softmax
+  expansion in the document beam.
+- **The anchor column pinned every picture.** Distance from a figure to its
+  anchor's column was added raw, so one column of drift cost more than every
+  harmony rule combined. It fixed the column and, through it, the size: a wide
+  plate must start at column 0, so it always looked further from the anchor
+  than a narrow one and never won. Now measured from the picture's centre,
+  normalised, and weighted by a named `anchorPull`.
+- **Justified last lines.** A text block holds many paragraphs, so "the last
+  line of the block" is not "the last line of the paragraph". Every paragraph
+  ending, and every heading, was being stretched across the full measure.
+- **The baseline was 0.505 px out on every line**, computed from
+  `fontBoundingBoxAscent`. Measured instead. → 0.005 px.
+- **Justified lines sat 10 px off the grid** in the DOM: absolutely positioned
+  words left the line box empty. Justify in flow, with exact `word-spacing`.
+- **A duplicate drop cap** appeared when a paragraph with an initial continued
+  onto the next page.
+- **The folio hung off the page**: a 60-point box anchored at the fore edge.
+  It is now the width of its numeral.
+- **The body size was fixed at 11 px**, which made most grids unreachable on a
+  phone. MB p.57 says the opposite: the column decides the face.
+
+### Not yet
+
+- `count()` on a programme is exponential in the item count; large spaces are
+  sampled, not enumerated, and `layout()` reports which it did.
+- `composeDocument()` is a beam search. It finds good pages, not the best page.
+- Left-to-right, horizontal setting only.
+
+[Unreleased]: https://github.com/mwiederrecht/geviert

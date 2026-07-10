@@ -13,3 +13,6 @@ research/books/
 
 # Deployed build output (regenerate with `npm run site`)
 site/public/book.html
+site/public/field-a.html
+site/public/field-b.html
+site/public/field-plates/
