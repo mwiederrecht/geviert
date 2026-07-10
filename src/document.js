@@ -7,7 +7,7 @@
 // their anchor as the page allows; drift is reported, never hidden.
 
 import { flowText, flowParagraphs } from './flow.js';
-import { breakLines } from './type.js';
+import { breakLines, style as makeStyle } from './type.js';
 import { folio as folioItem } from './helpers.js';
 import { Rand } from './random.js';
 
@@ -350,11 +350,17 @@ export function composeDocument({
       // Items carry their figure's id so callers never have to guess which
       // caption belongs to which picture (bleed moves the picture, not the caption).
       if (f.quote) {
-        // A pull quote occupies grid fields exactly as a picture does, and is
-        // set in its own style. The text below it flows around it.
+        // A pull quote occupies grid fields exactly as a picture does — and
+        // like a picture it must FILL its field, not sit in its corner. The
+        // face is sized to the field: the largest size whose broken lines fit
+        // the rect, then the block is centred on whole lines. (Without this,
+        // the quote is set at the display size and broken at the field width,
+        // which leaves three small lines in the top-left of a dead field.)
+        const base = f.quoteStyle ?? styles.display ?? styles.body;
+        const fit = fitTextToRect(f.quote, rect, base);
         items.push({
-          kind: 'text', role: 'quote', figure: f.id, rect,
-          text: f.quote, style: f.quoteStyle ?? styles.display ?? styles.body,
+          kind: 'text', role: 'quote', figure: f.id,
+          rect: fit.rect, lines: fit.lines, text: '', style: fit.style,
           color: f.quoteColor,
         });
       } else {
@@ -515,6 +521,28 @@ function balancePenalty({ c, r, w, h }, C, R) {
   const touchesEdge = c === 0 || c + w === C || r === 0;
   const adrift = bigness > 0.2 && !touchesEdge ? 0.5 : 0;
   return low + adrift;
+}
+
+// Size display text to a field: the largest face whose broken lines fit the
+// rect, walked down from a face as tall as a third of the field. The block is
+// then centred in the field on its own line grid — a quote is display matter,
+// like a picture, and a picture is not asked to sit on the body's baselines.
+function fitTextToRect(text, rect, base) {
+  const ratio = base.leading / Math.max(1, base.size);
+  const ceiling = Math.max(base.size, Math.floor(rect.h / 3));
+  for (let size = ceiling; size >= 8; size--) {
+    const st = makeStyle(size, Math.max(2, Math.round(size * Math.max(0.25, ratio))),
+      { font: base.font, weight: base.weight, italic: base.italic });
+    const lines = breakLines(text, rect.w, st);
+    const h = lines.length * st.lineHeight;
+    const widest = Math.max(...lines.map((l) => l.length));
+    if (h <= rect.h && widest > 0) {
+      const y = rect.y + Math.max(0, (rect.h - h) / 2);
+      return { style: st, lines, rect: { x: rect.x, y, w: rect.w, h } };
+    }
+  }
+  const st = makeStyle(8, 2, { font: base.font, weight: base.weight, italic: base.italic });
+  return { style: st, lines: breakLines(text, rect.w, st), rect };
 }
 
 function estimateWordsPerLine(columnWidth, st) {

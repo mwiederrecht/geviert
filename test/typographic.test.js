@@ -65,8 +65,12 @@ test('a pull quote occupies fields and text flows around it', () => {
   const q = items.find((i) => i.role === 'quote');
   assert.ok(q, 'quote placed');
   assert.equal(q.figure, 'q1');
-  // no text box overlaps the quote
-  for (const t of items.filter((i) => i.kind === 'text' && i.lines)) {
+  // the quote is sized to its field, not left small in a corner: it is set
+  // larger than the display style and its block is centred in the reserved rect
+  assert.ok(q.style.size >= STYLES.display.size, 'the face grows to fill the field');
+  assert.ok(q.lines.length * q.style.lineHeight <= q.rect.h + 0.1, 'and still fits it');
+  // no body text box overlaps the quote (the quote itself now carries lines)
+  for (const t of items.filter((i) => i.kind === 'text' && i.lines && i.role !== 'quote')) {
     const o = t.rect.x < q.rect.x + q.rect.w - 0.1 && q.rect.x < t.rect.x + t.rect.w - 0.1 &&
               t.rect.y < q.rect.y + q.rect.h - 0.1 && q.rect.y < t.rect.y + t.rect.h - 0.1;
     assert.ok(!o, 'text avoids the quote');

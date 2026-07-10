@@ -2729,13 +2729,16 @@ var Geviert = (() => {
           rect = r2;
         }
         if (f3.quote) {
+          const base = f3.quoteStyle ?? styles.display ?? styles.body;
+          const fit = fitTextToRect(f3.quote, rect, base);
           items.push({
             kind: "text",
             role: "quote",
             figure: f3.id,
-            rect,
-            text: f3.quote,
-            style: f3.quoteStyle ?? styles.display ?? styles.body,
+            rect: fit.rect,
+            lines: fit.lines,
+            text: "",
+            style: fit.style,
             color: f3.quoteColor
           });
         } else {
@@ -2882,6 +2885,26 @@ var Geviert = (() => {
     const touchesEdge = c === 0 || c + w === C || r === 0;
     const adrift = bigness > 0.2 && !touchesEdge ? 0.5 : 0;
     return low + adrift;
+  }
+  function fitTextToRect(text, rect, base) {
+    const ratio = base.leading / Math.max(1, base.size);
+    const ceiling = Math.max(base.size, Math.floor(rect.h / 3));
+    for (let size = ceiling; size >= 8; size--) {
+      const st2 = style(
+        size,
+        Math.max(2, Math.round(size * Math.max(0.25, ratio))),
+        { font: base.font, weight: base.weight, italic: base.italic }
+      );
+      const lines = breakLines(text, rect.w, st2);
+      const h = lines.length * st2.lineHeight;
+      const widest = Math.max(...lines.map((l) => l.length));
+      if (h <= rect.h && widest > 0) {
+        const y = rect.y + Math.max(0, (rect.h - h) / 2);
+        return { style: st2, lines, rect: { x: rect.x, y, w: rect.w, h } };
+      }
+    }
+    const st = style(8, 2, { font: base.font, weight: base.weight, italic: base.italic });
+    return { style: st, lines: breakLines(text, rect.w, st), rect };
   }
   function estimateWordsPerLine(columnWidth2, st) {
     const avgGlyph = 0.5 * st.size;
