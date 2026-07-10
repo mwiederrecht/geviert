@@ -2896,12 +2896,11 @@ var Geviert = (() => {
     return low + adrift;
   }
   function fitTextToRect(text, rect, base) {
-    const ratio = base.leading / Math.max(1, base.size);
-    const ceiling = Math.max(base.size, Math.floor(rect.h / 3));
-    for (let size = ceiling; size >= 8; size--) {
+    const ceiling = Math.min(Math.floor(rect.h / 3), Math.round(base.size * 2.2));
+    for (let size = Math.max(base.size, ceiling); size >= 8; size--) {
       const st2 = style(
         size,
-        Math.max(2, Math.round(size * Math.max(0.25, ratio))),
+        Math.max(2, Math.round(size * 0.28)),
         { font: base.font, weight: base.weight, italic: base.italic }
       );
       const lines = breakLines(text, rect.w, st2);

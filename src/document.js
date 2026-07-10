@@ -524,14 +524,18 @@ function balancePenalty({ c, r, w, h }, C, R) {
 }
 
 // Size display text to a field: the largest face whose broken lines fit the
-// rect, walked down from a face as tall as a third of the field. The block is
-// then centred in the field on its own line grid — a quote is display matter,
-// like a picture, and a picture is not asked to sit on the body's baselines.
+// rect, walked down from a ceiling. The ceiling is TYPE-sized, not field-sized:
+// a pull quote is about twice its display style, the way an editor would mark
+// it up, and never simply "as big as the hole" — a two-column field on a big
+// grid would otherwise inflate a short quote into a poster. Its leading is set
+// snug (28% of the face), NOT inherited from the display style, whose leading
+// is huge by design because it must fill out the baseline module. The block is
+// then centred in the field — a quote is display matter, like a picture, and a
+// picture is not asked to sit on the body's baselines.
 function fitTextToRect(text, rect, base) {
-  const ratio = base.leading / Math.max(1, base.size);
-  const ceiling = Math.max(base.size, Math.floor(rect.h / 3));
-  for (let size = ceiling; size >= 8; size--) {
-    const st = makeStyle(size, Math.max(2, Math.round(size * Math.max(0.25, ratio))),
+  const ceiling = Math.min(Math.floor(rect.h / 3), Math.round(base.size * 2.2));
+  for (let size = Math.max(base.size, ceiling); size >= 8; size--) {
+    const st = makeStyle(size, Math.max(2, Math.round(size * 0.28)),
       { font: base.font, weight: base.weight, italic: base.italic });
     const lines = breakLines(text, rect.w, st);
     const h = lines.length * st.lineHeight;
