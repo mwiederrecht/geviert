@@ -1,0 +1,61 @@
+<!-- title: The column decides the face | nav: c-measure -->
+<section>
+  <p class="label">One idea at a time · 1</p>
+  <h1>The column decides the face.</h1>
+  <p>“The width of the columns influences the size of the typeface. As a rule the
+    narrower the column, the smaller the typeface. If the column is too narrow and the
+    face too large, too few words can be placed on a line and the rapid change from one
+    line to the next fatigues the eye.” — Müller-Brockmann, p.57.</p>
+  <p>So in this library the type size is not a setting. It is a <em>consequence</em>:
+    <code>sizeForMeasure()</code> takes the column and returns the largest face, within
+    the book's legible range of 8–12 point (p.18), that still puts about eight words on
+    a line. Drag the column.</p>
+
+  <div class="demo">
+    <div class="controls">
+      <label>column width
+        <input id="w" type="range" min="90" max="480" value="300" step="1">
+        <output id="wo">300 pt</output>
+      </label>
+      <output id="verdict" style="min-width:14em"></output>
+    </div>
+    <div id="col" style="background:var(--paper);border:1px solid var(--hair);padding:18px 20px;width:340px;max-width:100%"></div>
+    <p class="note">The face steps down in whole points as the column narrows — sizes are
+      never fractional, because a face is a thing a founder casts, not a number a slider
+      makes. Watch the words-per-line reading: the rule holds it near eight the whole way.</p>
+  </div>
+
+  <p class="next"><a href="/concepts/line-breaking">Next: how the lines are chosen →</a></p>
+</section>
+
+<script src="/geviert.js"></script>
+<script type="module">
+const G = Geviert;
+await G.useBrowserFonts({ families: { book: "Georgia, 'Times New Roman', serif" } });
+
+const TEXT = 'The em quad is a piece of metal you can hold, and it says nothing. It carries no letter, no mark, no face at all. Cast to the exact square of the type size, it exists to occupy space and then to be locked away where the space it occupies will print as nothing. Every other sort in the case is chosen for what it will show. The quad is chosen for what it will hold open.';
+
+const col = document.getElementById('col');
+const w = document.getElementById('w');
+const wo = document.getElementById('wo');
+const verdict = document.getElementById('verdict');
+
+function render() {
+  const width = +w.value;
+  const r = G.sizeForMeasure(width, { words: 8, font: 'book', min: 8, max: 12 });
+  const st = G.style(r.size, r.leading, { font: 'book' });
+  const lines = G.breakLines(TEXT, width, st);
+  col.style.width = (width + 40) + 'px';
+  col.textContent = '';
+  for (const line of lines) {
+    const el = document.createElement('div');
+    el.textContent = line;
+    el.style.cssText = `font:${r.size}px/${st.lineHeight}px Georgia, serif; white-space:pre; color:var(--ink)`;
+    col.appendChild(el);
+  }
+  wo.textContent = width + ' pt';
+  verdict.textContent = `→ ${r.size}/${st.lineHeight} pt · ${r.wordsPerLine.toFixed(1)} words a line`;
+}
+w.addEventListener('input', render);
+render();
+</script>

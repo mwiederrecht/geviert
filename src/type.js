@@ -124,7 +124,19 @@ export function measureFromTables(text, st) {
 // legal piece that will, and leave the rest for the next line — subject to the
 // ladder rule: no more than `maxLadder` consecutive lines may end in a hyphen,
 // which no pattern engine enforces because it is a page rule, not a word rule.
+// An optional fast path for greedy breaking at a fixed measure. A backend (the
+// pretext adapter) may register a breaker; it must produce exactly the lines
+// the built-in breaker would, only faster — tools/pretext-eval.mjs checks that
+// agreement with real numbers. Returning null falls through. Knuth–Plass is
+// never delegated: the grid-aware badness arithmetic is the point.
+let greedyBreaker = null;
+export function setGreedyBreaker(fn) { greedyBreaker = fn; }
+
 export function breakLines(text, width, st, opts = {}) {
+  if (greedyBreaker && opts.optimal === false) {
+    const fast = greedyBreaker(text, width, st);
+    if (fast) return fast;
+  }
   return breakVariable(text, () => width, st, opts);
 }
 

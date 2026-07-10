@@ -3,314 +3,258 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Geviert — a page is a constraint</title>
-<meta name="description" content="Parameterized graphic design on Swiss grids. Gerstner's programmes and Müller-Brockmann's modular grid, as a constraint system: seeded layouts, grid-aware Knuth–Plass line breaking, browser-native pages.">
-<meta property="og:title" content="Geviert — a page is a constraint">
-<meta property="og:description" content="A book that composes itself in your browser. Swiss grid systems as executable rules; every rule cites its page.">
-<meta property="og:type" content="website">
+<title>A page is a constraint — Geviert</title>
+<meta name="description" content="Parameterized graphic design on Swiss grids: Gerstner's programmes and Müller-Brockmann's modular grid as a constraint system.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23111'/><rect x='18' y='18' width='64' height='64' fill='none' stroke='%23c8102e' stroke-width='7'/></svg>">
-<style>
-  /* ─── Ink on paper, and the grid drawn in red so it can be seen in the
-     studio. The red vanishes in the press; here it is the only accent. ─── */
-  :root {
-    --paper:   #f7f6f2;
-    --ink:     #16161a;
-    --quiet:   #6f6c66;   /* warm grey, biased a hair toward the red */
-    --hair:    #d8d5cc;
-    --red:     #c8102e;   /* Müller-Brockmann's grid hairline */
-    --sunk:    #eceae3;
-    --m: clamp(20px, 4vw, 40px);
-    --measure: 34em;
-    --serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
-    --sans: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-    --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, monospace;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --paper:#121214; --ink:#e7e5de; --quiet:#918d85; --hair:#33322f;
-            --red:#e2593f; --sunk:#1b1b1e; }
-  }
-  :root[data-theme="dark"] {
-    --paper:#121214; --ink:#e7e5de; --quiet:#918d85; --hair:#33322f;
-    --red:#e2593f; --sunk:#1b1b1e;
-  }
-  :root[data-theme="light"] {
-    --paper:#f7f6f2; --ink:#16161a; --quiet:#6f6c66; --hair:#d8d5cc;
-    --red:#c8102e; --sunk:#eceae3;
-  }
+<style>/* ─── Geviert's site: ink on paper, and the grid drawn in red so it can be
+   seen in the studio. The red vanishes in the press; here it is the accent. ── */
+:root {
+  --paper:   #f7f6f2;
+  --ink:     #16161a;
+  --quiet:   #6f6c66;
+  --hair:    #d8d5cc;
+  --red:     #c8102e;
+  --sunk:    #eceae3;
+  --m: clamp(20px, 4vw, 40px);
+  --measure: 34em;
+  --serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+  --sans: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, monospace;
+  --rail: 236px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper:#121214; --ink:#e7e5de; --quiet:#918d85; --hair:#33322f;
+          --red:#e2593f; --sunk:#1b1b1e; }
+}
+:root[data-theme="dark"] {
+  --paper:#121214; --ink:#e7e5de; --quiet:#918d85; --hair:#33322f;
+  --red:#e2593f; --sunk:#1b1b1e;
+}
+:root[data-theme="light"] {
+  --paper:#f7f6f2; --ink:#16161a; --quiet:#6f6c66; --hair:#d8d5cc;
+  --red:#c8102e; --sunk:#eceae3;
+}
 
-  * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
-  body {
-    margin: 0; background: var(--paper); color: var(--ink);
-    font: 400 17px/1.62 var(--serif);
-  }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 var(--m); }
-  section { padding-block: clamp(48px, 7vw, 96px); }
-  section + section { border-top: 1px solid var(--hair); }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; background: var(--paper); color: var(--ink);
+       font: 400 17px/1.62 var(--serif); }
 
-  /* labels: uppercase grotesque, the only place letter-spacing is welcome */
-  .label {
-    font: 600 11px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase;
-    color: var(--quiet); margin: 0 0 1.2em;
-  }
-  .label .n { color: var(--red); font-variant-numeric: tabular-nums; }
+/* ── the rail ──
+   A fixed sidebar on wide screens; a plain block above the content on narrow
+   ones. No hamburger: the list is short enough to simply be there. */
+.rail {
+  position: fixed; top: 0; bottom: 0; left: 0; width: var(--rail);
+  padding: 30px 26px 26px; overflow-y: auto;
+  border-right: 1px solid var(--hair); background: var(--paper);
+}
+.rail .wordmark { font: 700 19px/1 var(--sans); letter-spacing: -0.02em;
+  color: var(--ink); text-decoration: none; display: inline-flex; align-items: baseline; gap: 5px; }
+.rail .wordmark .quad { width: .62em; height: .62em; border: .11em solid var(--red); }
+.rail .tag { font: 400 12px/1.5 var(--serif); font-style: italic; color: var(--quiet);
+  margin: 8px 0 26px; }
+.rail h5 { font: 600 10px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase;
+  color: var(--quiet); margin: 22px 0 8px; }
+.rail a.nav { display: block; padding: 5px 0; font: 400 14.5px/1.4 var(--serif);
+  color: var(--ink); text-decoration: none; border-left: 2px solid transparent;
+  padding-left: 10px; margin-left: -12px; }
+.rail a.nav:hover { color: var(--red); }
+.rail a.nav[aria-current="page"] { border-left-color: var(--red); color: var(--red); }
+.rail .foot { margin-top: 30px; padding-top: 14px; border-top: 1px solid var(--hair);
+  font: 500 11.5px/1.7 var(--sans); }
+.rail .foot a { color: var(--quiet); text-decoration: none; display: block; }
+.rail .foot a:hover { color: var(--red); }
 
-  h1 {
-    font: 700 clamp(38px, 8.4vw, 92px)/0.94 var(--sans);
-    letter-spacing: -0.035em; margin: 0; text-wrap: balance;
-  }
-  h1 .quad {
-    display: inline-block; width: .68em; height: .68em; margin-left: .1em;
-    border: .1em solid var(--red); vertical-align: baseline;
-  }
-  h2 { font: 700 clamp(22px, 3vw, 30px)/1.15 var(--sans); letter-spacing: -0.02em;
-       margin: 0 0 .7em; text-wrap: balance; }
-  h3 { font: 600 15px/1.3 var(--sans); margin: 0 0 .35em; letter-spacing: -0.005em; }
-  p { margin: 0 0 1.05em; max-width: var(--measure); }
-  a { color: inherit; text-decoration-color: var(--red); text-underline-offset: 3px; }
-  a:hover { color: var(--red); }
-  :focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
-  code, kbd { font: 500 .88em/1 var(--mono); }
+main { margin-left: var(--rail); padding: 0 var(--m); }
+.content { max-width: 1120px; margin: 0 auto; }
 
-  /* ── masthead ── */
-  .mast { padding-block: clamp(40px, 6vw, 80px) clamp(28px, 4vw, 48px); }
-  .lede { font-size: clamp(19px, 2.1vw, 23px); line-height: 1.45; margin-top: 1.1em;
-          max-width: 30em; color: var(--ink); }
-  .lede em { font-style: italic; color: var(--red); }
-  .facts { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-top: 2.2em;
-           font: 500 12px/1 var(--sans); color: var(--quiet); letter-spacing: .04em; }
-  .facts b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) {
+  .rail { position: static; width: auto; border-right: 0;
+          border-bottom: 1px solid var(--hair); padding: 22px var(--m) 16px; }
+  .rail nav { display: flex; flex-wrap: wrap; gap: 2px 18px; align-items: baseline; }
+  .rail h5 { margin: 10px 0 2px; width: 100%; }
+  .rail a.nav { border-left: 0; padding-left: 0; margin-left: 0; }
+  .rail .foot { display: flex; gap: 16px; margin-top: 12px; }
+  main { margin-left: 0; }
+}
 
-  /* ── the live book ── */
-  /* The stage breaks the measure. Prose wants 34em; a book being judged wants
-     as many leaves side by side as the screen will hold. */
-  .stage {
-    margin-top: clamp(28px, 4vw, 44px);
-    background: #23231f; border: 1px solid var(--hair); border-radius: 3px;
-    overflow: hidden; position: relative;
-    width: min(calc(100vw - 2 * var(--m)), 1640px);
-    margin-left: 50%; transform: translateX(-50%);
-  }
-  .stage.light { background: #dedbd2; }
-  .stage iframe { display: block; width: 100%; height: 920px; border: 0; }
-  @media (max-width: 640px) { .stage iframe { height: 960px; } }
-  .stage-cap {
-    font: 500 12px/1.45 var(--sans); color: var(--quiet);
-    padding: 12px 2px 0; display: flex; justify-content: space-between; gap: 16px;
-    width: min(calc(100vw - 2 * var(--m)), 1640px);
-    margin-left: 50%; transform: translateX(-50%);
-  }
-  .stage-cap span:last-child { text-align: right; }
+/* ── typography ── */
+.label { font: 600 11px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase;
+  color: var(--quiet); margin: 0 0 1.2em; }
+.label .n { color: var(--red); font-variant-numeric: tabular-nums; }
+h1 { font: 700 clamp(32px, 5.4vw, 62px)/0.98 var(--sans); letter-spacing: -0.03em;
+  margin: 0 0 .4em; text-wrap: balance; }
+h2 { font: 700 clamp(22px, 3vw, 30px)/1.15 var(--sans); letter-spacing: -0.02em;
+  margin: 0 0 .7em; text-wrap: balance; }
+h3 { font: 600 15px/1.3 var(--sans); margin: 0 0 .35em; }
+p { margin: 0 0 1.05em; max-width: var(--measure); }
+a { color: inherit; text-decoration-color: var(--red); text-underline-offset: 3px; }
+a:hover { color: var(--red); }
+:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+code, kbd { font: 500 .88em/1 var(--mono); }
+section { padding-block: clamp(40px, 6vw, 78px); }
+section + section { border-top: 1px solid var(--hair); }
+.rule-red { height: 0; border-top: 2px solid var(--red); width: 64px; margin-bottom: 22px; }
 
-  /* ── prose columns ── */
-  .cols { display: grid; gap: clamp(24px, 3vw, 48px); grid-template-columns: 1fr; }
-  @media (min-width: 860px) { .cols { grid-template-columns: 1fr 1fr; } }
-  .cols p:last-child { margin-bottom: 0; }
+.lede { font-size: clamp(18px, 2vw, 22px); line-height: 1.45; max-width: 30em; }
+.lede em { font-style: italic; color: var(--red); }
+.facts { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-top: 2em;
+  font: 500 12px/1 var(--sans); color: var(--quiet); letter-spacing: .04em; }
+.facts b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 
-  /* ── the canon table ── */
-  .canon { width: 100%; border-collapse: collapse; font-size: 15px; }
-  .canon th, .canon td { text-align: left; padding: 11px 14px 11px 0; border-bottom: 1px solid var(--hair);
-                         vertical-align: baseline; }
-  .canon th { font: 600 11px/1 var(--sans); letter-spacing: .13em; text-transform: uppercase;
-              color: var(--quiet); padding-bottom: 9px; }
-  .canon td:last-child { font: 500 13px/1.4 var(--mono); color: var(--red);
-                         white-space: nowrap; text-align: right; padding-right: 0;
-                         font-variant-numeric: tabular-nums; }
-  /* the colophon is a plain three-column list; its last column is not a citation */
-  .colophon td:last-child { font: 400 15px/1.4 var(--serif); color: var(--ink);
-                            white-space: normal; text-align: left; }
-  .colophon td:first-child { font: 500 13px/1.4 var(--mono); color: var(--red);
-                             width: 4em; font-variant-numeric: tabular-nums; }
-  .scroller { overflow-x: auto; }
+/* ── stages (live embeds) ── */
+.stage { margin-top: clamp(24px, 3vw, 38px); background: #23231f;
+  border: 1px solid var(--hair); border-radius: 3px; overflow: hidden; }
+.stage.light { background: #dedbd2; }
+.stage iframe { display: block; width: 100%; height: 920px; border: 0; }
+@media (max-width: 640px) { .stage iframe { height: 960px; } }
+.stage-cap { font: 500 12px/1.45 var(--sans); color: var(--quiet);
+  padding: 12px 2px 0; display: flex; justify-content: space-between; gap: 16px; }
+.stage-cap span:last-child { text-align: right; }
 
-  /* ── books ── */
-  .books { display: grid; gap: clamp(20px, 2.6vw, 34px);
-           grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin-top: 8px; }
-  /* The books are different shapes — a square, a landscape, two portraits.
-     Crop none of them: a fixed band, contained, so the captions still line up. */
-  .book { display: grid; grid-template-rows: 300px auto; gap: 14px; }
-  .book img { display: block; width: 100%; height: 100%; object-fit: contain;
-              object-position: center top; }
-  .book p { font-size: 14px; line-height: 1.5; color: var(--quiet); margin: 0; max-width: none; }
-  .book .dl { font: 600 12px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase;
-              color: var(--red); text-decoration: none; }
-  .book .dl:hover { text-decoration: underline; }
+/* ── tables ── */
+.canon { width: 100%; border-collapse: collapse; font-size: 15px; }
+.canon th, .canon td { text-align: left; padding: 11px 14px 11px 0;
+  border-bottom: 1px solid var(--hair); vertical-align: baseline; }
+.canon th { font: 600 11px/1 var(--sans); letter-spacing: .13em; text-transform: uppercase;
+  color: var(--quiet); padding-bottom: 9px; }
+.canon td:last-child { font: 500 13px/1.4 var(--mono); color: var(--red);
+  white-space: nowrap; text-align: right; padding-right: 0; font-variant-numeric: tabular-nums; }
+.colophon td:last-child { font: 400 15px/1.4 var(--serif); color: var(--ink);
+  white-space: normal; text-align: left; }
+.colophon td:first-child { font: 500 13px/1.4 var(--mono); color: var(--red);
+  width: 4em; font-variant-numeric: tabular-nums; }
+.scroller { overflow-x: auto; }
 
-  /* ── code ── */
-  pre { background: var(--sunk); border: 1px solid var(--hair); border-radius: 3px;
-        padding: 20px 22px; overflow-x: auto; margin: 0;
-        font: 500 13.5px/1.65 var(--mono); }
-  pre .c { color: var(--quiet); }
-  pre .k { color: var(--red); }
+/* ── the books gallery ── */
+.books { display: grid; gap: clamp(20px, 2.6vw, 34px);
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin-top: 8px; }
+.book { display: grid; grid-template-rows: 300px auto; gap: 14px; margin: 0; }
+.book img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center top; }
+.book p { font-size: 14px; line-height: 1.5; color: var(--quiet); margin: 0; max-width: none; }
+.book .dl { font: 600 12px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase;
+  color: var(--red); text-decoration: none; }
+.book .dl:hover { text-decoration: underline; }
 
-  footer { padding-block: 56px 72px; font: 500 13px/1.6 var(--sans); color: var(--quiet); }
-  footer a { text-decoration: none; }
-  .rule-red { height: 0; border-top: 2px solid var(--red); width: 64px; margin-bottom: 22px; }
+/* ── code ── */
+pre { background: var(--sunk); border: 1px solid var(--hair); border-radius: 3px;
+  padding: 20px 22px; overflow-x: auto; margin: 0 0 1.05em;
+  font: 500 13.5px/1.65 var(--mono); }
+pre .c { color: var(--quiet); }
+pre .k { color: var(--red); }
+
+/* ── concept pages ──
+   One idea per page, one demo, one control where possible. The demo is the
+   documentation; the prose around it is the caption. */
+.demo { background: var(--sunk); border: 1px solid var(--hair); border-radius: 3px;
+  padding: clamp(18px, 3vw, 30px); margin: 1.6em 0; }
+.demo .controls { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center;
+  font: 500 12.5px/1 var(--sans); color: var(--quiet); margin-bottom: 18px; }
+.demo .controls label { display: flex; align-items: center; gap: 10px; }
+.demo .controls output { font-variant-numeric: tabular-nums; color: var(--ink); min-width: 5.5em; }
+.demo input[type=range] { appearance: none; -webkit-appearance: none; width: 180px; height: 2px;
+  background: var(--hair); border-radius: 1px; outline-offset: 6px; }
+.demo input[type=range]::-webkit-slider-thumb { appearance: none; -webkit-appearance: none;
+  width: 14px; height: 14px; border-radius: 50%; background: var(--red); border: 0; cursor: ew-resize; }
+.demo input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%;
+  background: var(--red); border: 0; cursor: ew-resize; }
+.demo button { font: 500 12.5px/1 var(--sans); padding: 8px 14px; border-radius: 3px;
+  cursor: pointer; border: 1px solid var(--hair); background: var(--paper); color: var(--ink); }
+.demo button:hover { border-color: var(--red); color: var(--red); }
+.demo .note { font: 400 13px/1.5 var(--serif); font-style: italic; color: var(--quiet); margin-top: 14px; }
+
+.next { margin-top: 8px; font: 500 13px/1 var(--sans); }
+.next a { text-decoration: none; color: var(--red); }
+
+footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: var(--quiet); }
 </style>
 </head>
 <body>
 
-<div class="wrap">
+<aside class="rail">
+  <a class="wordmark" href="/">Geviert<span class="quad" aria-hidden="true"></span></a>
+  <div class="tag">a page is a constraint, not a canvas</div>
+  <nav>
+  <h5>The library</h5>
+  <a class="nav" href="/" aria-current="page">Overview</a>
+  <a class="nav" href="/canon">The canon, as code</a>
+  <a class="nav" href="/books">Books it has made</a>
+  <a class="nav" href="/colophon">Colophon</a>
+  <h5>The Field — a live book</h5>
+  <a class="nav" href="/the-field">Edition A · dark</a>
+  <a class="nav" href="/edition-b">Edition B · light</a>
+  <h5>One idea at a time</h5>
+  <a class="nav" href="/concepts/measure">The column decides the face</a>
+  <a class="nav" href="/concepts/line-breaking">Greedy vs Knuth–Plass</a>
+  <a class="nav" href="/concepts/baseline">The baseline is measured</a>
+  <a class="nav" href="/concepts/taste">Taste is a number</a>
+  </nav>
+  <div class="foot">
+    <a href="https://github.com/mwiederrecht/geviert">GitHub</a>
+    <a href="https://melissawiederrecht.com">Melissa Wiederrecht</a>
+  </div>
+</aside>
+<main><div class="content">
+<header style="padding-block: clamp(36px,5vw,64px) 0">
+  <div class="rule-red"></div>
+  <h1>A page is a constraint,<br>not a canvas.</h1>
+  <p class="lede">Swiss grid systems compiled into executable rules, so that layouts can
+    be <em>counted, scored, sampled, and re-rolled</em>. Gerstner's programmes and
+    Müller-Brockmann's modular grid, read as a specification.</p>
+  <div class="facts">
+    <span><b>0</b> runtime dependencies</span>
+    <span><b>93</b> tests</span>
+    <span><b>0.013</b> px worst baseline deviation</span>
+    <span><b>MIT</b></span>
+  </div>
+</header>
 
-  <header class="mast">
-    <div class="rule-red"></div>
-    <h1>Geviert<span class="quad" aria-hidden="true"></span></h1>
-    <p class="lede">A page is a <em>constraint</em>, not a canvas. Swiss grid systems
-      compiled into executable rules — so that layouts can be counted, scored,
-      sampled, and re-rolled.</p>
-    <div class="facts">
-      <span><b>0</b> runtime dependencies</span>
-      <span><b>92</b> tests</span>
-      <span><b>MIT</b></span>
-      <span>Gerstner 1964 · Müller‑Brockmann 1981</span>
+<section>
+  <p class="label"><span class="n">01</span> &nbsp;The demonstration</p>
+  <h2>This is not a picture of a book.</h2>
+  <p><i>The Field</i> is an essay in seven chapters on where the grid came from and what
+    it is for, and the only argument this library can make about itself: nobody laid out
+    a single page of it. Real A4 leaves, composed at print size with a nine point face,
+    scaled down like proofs on a light table. Press <b>new grid</b>, and the book is
+    composed again from nothing. <a href="/the-field">Read it full-screen →</a></p>
+  <div class="stage">
+    <iframe src="/field-a.html" title="THE FIELD, edition A: a book that composes itself" loading="lazy"></iframe>
+  </div>
+  <div class="stage-cap">
+    <span>A full A4 page at print size. The type is small because a page seen whole is small.</span>
+    <span><a href="/edition-b">The same book on a light landscape grid →</a></span>
+  </div>
+</section>
+
+<section>
+  <p class="label"><span class="n">02</span> &nbsp;The argument</p>
+  <div style="display:grid;gap:clamp(24px,3vw,48px);grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+    <div>
+      <h2>Instead of solutions for problems, programmes for solutions.</h2>
+      <p>That is Gerstner, in 1964, and it is the whole API. You do not author a layout.
+        You author the constraints a layout must satisfy — and the library enumerates the
+        ones that do, scores them by rules taken from the books, and lets a seed choose.
+        The same seed returns the same page, forever.</p>
+      <p>Every typesetting engine can set a beautiful line. TeX has done it since 1981,
+        and this library borrows its algorithm without apology. What no typesetter does is
+        treat the <em>grid</em> as the primitive.</p>
     </div>
-  </header>
-
-  <section>
-    <p class="label"><span class="n">01</span> &nbsp;The demonstration</p>
-    <h2>This is not a picture of a book.</h2>
-    <p><i>The Field</i> is an essay in seven chapters on where the grid came from and
-      what it is for. It is also the only argument this library can make about itself:
-      nobody laid out a single page of it. These are real A4 leaves, 595 by 842 points,
-      composed at print size with a nine point face and then scaled down like a proof
-      held at arm's length. The paragraphs were broken by Knuth and Plass's 1981
-      algorithm; the twenty plates took whole fields, one of them the whole leaf; the
-      pull quotes are figures that happen to be words. Select a sentence: it is live
-      text. Press <b>new grid</b>, and the book is composed again from nothing.</p>
-
-    <div class="stage">
-      <iframe src="field-a.html" title="THE FIELD, edition A: a book that composes itself" loading="lazy"></iframe>
+    <div>
+      <h2>There is no way to express an off-grid position.</h2>
+      <p>Which sounds like a cage and turns out to be a door. Because the set of legal
+        pages is finite, layout stops being a matter of nudging boxes and becomes a
+        search. The rules decide which pages are permitted. Taste — a small object of
+        named weights — decides which permitted page is good.</p>
+      <p>Each rule has <a href="/canon">a page number</a>, and each idea has
+        <a href="/concepts/measure">a demo you can hold</a>.</p>
     </div>
-    <div class="stage-cap">
-      <span>A full A4 page, at print size. The type is small because a page seen whole is small.</span>
-      <span>Plates: the constructive avant-garde, 1915–1930, public domain</span>
-    </div>
-  </section>
+  </div>
+</section>
 
-  <section>
-    <p class="label"><span class="n">02</span> &nbsp;The same book, twice</p>
-    <h2>One text, one set of pictures, one set of rules. Another edition entirely.</h2>
-    <p>Nothing below has been rewritten. The words, the plates, and every rule are the
-      ones above; the grid, the type, and the ink are different, and so the book is.
-      This is what it means for a layout to be a value rather than a document: an
-      edition is a set of arguments passed to a function, and a second edition costs
-      nothing but the passing.</p>
-
-    <div class="stage light">
-      <iframe src="field-b.html" title="THE FIELD, edition B" loading="lazy"></iframe>
-    </div>
-    <div class="stage-cap">
-      <span>A4 landscape, eight columns, four columns of text, grotesque on a light ground.</span>
-      <span>Roll a new grid on either. They will not agree, and both will be correct.</span>
-    </div>
-  </section>
-
-  <section>
-    <p class="label"><span class="n">03</span> &nbsp;The argument</p>
-    <div class="cols">
-      <div>
-        <h2>Instead of solutions for problems, programmes for solutions.</h2>
-        <p>That is Gerstner, in 1964, and it is the whole API. You do not author a
-          layout. You author the constraints a layout must satisfy — and the library
-          enumerates the ones that do, scores them by rules taken from the books, and
-          lets a seed choose. The same seed returns the same page, forever.</p>
-        <p>Every typesetting engine can set a beautiful line. TeX has done it since
-          1981, and this library borrows its algorithm without apology. What no
-          typesetter does is treat the <em>grid</em> as the primitive: a picture is
-          three fields tall, never one hundred and thirty‑eight points; a caption
-          lives in the row gutter; a column of text is a run of free field rows.</p>
-      </div>
-      <div>
-        <h2>There is no way to express an off‑grid position.</h2>
-        <p>Which sounds like a cage and turns out to be a door. Because the set of
-          legal pages is finite, layout stops being a matter of nudging boxes and
-          becomes a search. The rules decide which pages are permitted. Taste — a
-          small object of named weights — decides which permitted page is good.</p>
-        <p>This is generative art's proposition, applied to the page: not a template
-          filled in, but a space of correct outcomes, sampled. The grid is not an
-          afterthought bolted onto a typesetter. Here the grid is the point.</p>
-      </div>
-    </div>
-  </section>
-
-  <section>
-    <p class="label"><span class="n">04</span> &nbsp;The canon, as code</p>
-    <h2>Every rule cites its page.</h2>
-    <p>The books were read cover to cover and encoded as assertions; the test suite
-      reproduces the books' own dimensioned grids. When the library and the book
-      disagree, the book is right. A sample:</p>
-    <div class="scroller">
-      <table class="canon">
-        <thead><tr><th>The rule</th><th>Source</th></tr></thead>
-        <tbody>
-          <tr><td>No half lines in typography: every vertical distance is whole lines</td><td>MB 58–59</td></tr>
-          <tr><td>Field height is a whole number of text lines; gutters are empty lines</td><td>MB 64, 134</td></tr>
-          <tr><td>The narrower the column, the smaller the typeface</td><td>MB 57</td></tr>
-          <tr><td>Seven to ten words a line; 8–12 pt for the text of books</td><td>MB 18, 30–31</td></tr>
-          <tr><td>Cross‑size register: every style's line height meets one module</td><td>MB 59, 66</td></tr>
-          <tr><td>A picture's width matches the width of a column of text</td><td>MB 63</td></tr>
-          <tr><td>The band under a captioned picture grows in whole body lines</td><td>MB 64</td></tr>
-          <tr><td>Captions belong in the caption column, beside their picture</td><td>MB 63, 87, 120</td></tr>
-          <tr><td>The margin column sits at the outer edge, and mirrors</td><td>MB 55</td></tr>
-          <tr><td>Few graded picture sizes; one picture may dominate</td><td>MB 11, 70</td></tr>
-          <tr><td>The type area floats high: mass may not sink</td><td>MB 51</td></tr>
-          <tr><td>Lines may be set flush right and left — but never the last</td><td>MB 80</td></tr>
-          <tr><td>The mobile grid: one unit count, many simultaneous divisions</td><td>Gerstner 58–61</td></tr>
-          <tr><td>The morphological box: the parameter space, enumerated</td><td>Gerstner 59</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <section>
-    <p class="label"><span class="n">05</span> &nbsp;Books it has made</p>
-    <h2>Real books, composed by the library, printed to PDF.</h2>
-    <p>Nobody laid these pages out. Each is a story, a set of anchored figures, a
-      grid, a type system, and a seed — passed to one function, which returned pages.</p>
-    <div class="books">
-      <figure class="book" style="margin:0">
-        <img src="plates/stilleven-a.jpg" alt="A page of STILLEVEN: a Dutch floral plate above two columns of essay text." width="640" height="906">
-        <div>
-          <h3>Stilleven</h3>
-          <p>An essay on the Dutch flower piece, twenty plates, dark ground.
-            The drop caps, the marginal captions, the widow control — all derived.</p>
-          <a class="dl" href="pdf/stilleven.pdf">PDF ↓</a>
-        </div>
-      </figure>
-      <figure class="book" style="margin:0">
-        <img src="plates/stilleven-b-edition.jpg" alt="A landscape spread of the same essay in a grotesque face on a light ground." width="900" height="637">
-        <div>
-          <h3>Stilleven, edition B</h3>
-          <p>The same words and the same pictures, a different grid and a different
-            face. One argument, two typographies, no hand-work between them.</p>
-          <a class="dl" href="pdf/stilleven-edition-b.pdf">PDF ↓</a>
-        </div>
-      </figure>
-      <figure class="book" style="margin:0">
-        <img src="plates/centering.jpg" alt="A page of THE CENTERING, set in a grotesque with a marginal caption column." width="640" height="906">
-        <div>
-          <h3>The Centering</h3>
-          <p>All‑DIN, marginal caption column, signal numerals, a measured title.
-            Bleeds, duotone plates, full‑page plates.</p>
-          <a class="dl" href="pdf/the-centering.pdf">PDF ↓</a>
-        </div>
-      </figure>
-      <figure class="book" style="margin:0">
-        <img src="plates/margin.jpg" alt="A square page from THE MARGIN with a pull quote and rotated marginal text." width="640" height="640">
-        <div>
-          <h3>The Margin</h3>
-          <p>A square book, made to exercise the difficult things: pull quotes in
-            grid fields, rotated marginal text, justified setting, dropped initials.</p>
-          <a class="dl" href="pdf/the-margin.pdf">PDF ↓</a>
-        </div>
-      </figure>
-    </div>
-  </section>
-
-  <section>
-    <p class="label"><span class="n">06</span> &nbsp;The shape of it</p>
-    <h2>Give it words, pictures, a grid, and a seed.</h2>
-    <pre><code><span class="c">// A programme: the constraints a page must satisfy.</span>
+<section>
+  <p class="label"><span class="n">03</span> &nbsp;The shape of it</p>
+  <h2>Give it words, pictures, a grid, and a seed.</h2>
+  <pre><code><span class="c">// A programme: the constraints a page must satisfy.</span>
 <span class="k">const</span> pages = composeDocument({
   grid:   ({ side }) =&gt; grid({ page: A4, margins, columns: 4,
                               line: body.lineHeight, rows: 8, side }),
@@ -324,53 +268,13 @@
 
 renderDOM(pages[0], el);           <span class="c">// live text on the baseline grid</span>
 renderPage(pages[0]);              <span class="c">// or SVG, or PDF</span></code></pre>
-  </section>
-
-  <section>
-    <p class="label"><span class="n">07</span> &nbsp;Colophon</p>
-    <h2>The plates.</h2>
-    <p>Twenty works of the constructive avant-garde, 1915 to 1930. Every artist here
-      died before 1945 and every work is in the public domain; a faithful photographic
-      reproduction of a public-domain flat work carries no new copyright. Sources are
-      Wikimedia Commons. They are not decoration: these are the paintings in which the
-      rectangle stopped being a container.</p>
-    <div class="scroller">
-      <table class="canon colophon">
-        <thead><tr><th>Plate</th><th>Artist</th><th>Work</th></tr></thead>
-        <tbody>
-          <tr><td>1</td><td>Kazimir Malevich</td><td><i>Suprematistische compositie (met acht rode rechthoeken) Su</i></td></tr>
-          <tr><td>2</td><td>El Lissitzky</td><td><i>1o Kestnermappe Proun [Proun. 1st Kestner Portfolio]</i></td></tr>
-          <tr><td>3</td><td>Kazimir Malevich</td><td><i>Black Square</i></td></tr>
-          <tr><td>4</td><td>Piet Mondrian</td><td><i>Composition with Red, Blue, and Yellow</i></td></tr>
-          <tr><td>5</td><td>El Lissitzky</td><td><i>About Two Squares 02</i></td></tr>
-          <tr><td>6</td><td>Lyubov Popova</td><td><i>Painterly Architectonic</i></td></tr>
-          <tr><td>7</td><td>Theo van Doesburg</td><td><i>Composition IV (Still Life)</i></td></tr>
-          <tr><td>8</td><td>Sophie Taeuber-Arp</td><td><i>Composition Dada</i></td></tr>
-          <tr><td>9</td><td>Kazimir Malevich</td><td><i>Супрематическая композиция (синий прямоугольник поверх кра</i></td></tr>
-          <tr><td>10</td><td>Theo van Doesburg</td><td><i>Contra-compositie V Counter-Composition V</i></td></tr>
-          <tr><td>11</td><td>El Lissitzky</td><td><i>Beat the Whites with the Red Wedge</i></td></tr>
-          <tr><td>12</td><td>Wassily Kandinsky</td><td><i>Composition VIII</i></td></tr>
-          <tr><td>13</td><td>Piet Mondrian</td><td><i>Composition with grid 1</i></td></tr>
-          <tr><td>14</td><td>Lyubov Popova</td><td><i>Painterly-Force Construction by Lyubov Popova, 1921</i></td></tr>
-          <tr><td>15</td><td>Olga Rozanova</td><td><i>СупрематизмSuprematism</i></td></tr>
-          <tr><td>16</td><td>Sophie Taeuber-Arp</td><td><i>Kompozycja</i></td></tr>
-          <tr><td>17</td><td>Theo van Doesburg</td><td><i>Arithmetic Composition</i></td></tr>
-          <tr><td>18</td><td>El Lissitzky</td><td><i>Proun 19D</i></td></tr>
-          <tr><td>19</td><td>Sophie Taeuber-Arp</td><td><i>Komposition mit Diagonalen und Kreis</i></td></tr>
-          <tr><td>20</td><td>Piet Mondrian</td><td><i>Tableau 3</i></td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <footer>
-    <div class="rule-red"></div>
-    <p style="max-width:none"><b>Geviert</b> — <i>das Geviert</i>, the em quad: typography's square
-      module, from the old German <i>vieren</i>, “to make four.” Pronounced geh‑FEERT.</p>
-    <p style="max-width:none">By <a href="https://melissawiederrecht.com">Melissa Wiederrecht</a>.
-      MIT. The source books are not redistributed; every rule cites its page.</p>
-  </footer>
-
-</div>
+  <pre><code>npm install geviert</code></pre>
+</section>
+<footer class="page-foot">
+  <div class="rule-red"></div>
+  <p style="max-width:none"><b>Geviert</b> — <i>das Geviert</i>, the em quad: typography's square module,
+  from the old German <i>vieren</i>, “to make four.” MIT. Every rule cites its page.</p>
+</footer>
+</div></main>
 </body>
 </html>

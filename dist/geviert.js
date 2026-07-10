@@ -94,6 +94,7 @@ var Geviert = (() => {
     renderSVG: () => renderSVG,
     scoreLayout: () => scoreLayout,
     setBoxMetrics: () => setBoxMetrics,
+    setGreedyBreaker: () => setGreedyBreaker,
     setHyphenator: () => setHyphenator,
     setMeasurer: () => setMeasurer,
     sfc32: () => sfc32,
@@ -1483,7 +1484,15 @@ var Geviert = (() => {
     if (st.weight === "bold" || st.weight === "semibold") w *= BOLD_FACTOR;
     return w;
   }
+  var greedyBreaker = null;
+  function setGreedyBreaker(fn) {
+    greedyBreaker = fn;
+  }
   function breakLines(text, width, st, opts = {}) {
+    if (greedyBreaker && opts.optimal === false) {
+      const fast = greedyBreaker(text, width, st);
+      if (fast) return fast;
+    }
     return breakVariable(text, () => width, st, opts);
   }
   function breakVariable(text, widthFor, st, opts = {}) {

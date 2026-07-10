@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.js",
     "./svg": "./src/render/svg.js",
-    "./hyphen-en": "./src/hyphen-en.js"
+    "./hyphen-en": "./src/hyphen-en.js",
+    "./pretext": "./src/pretext.js"
   },
   "files": [
     "src",
@@ -37,16 +38,21 @@
   "author": "Melissa Wiederrecht",
   "license": "MIT",
   "devDependencies": {
+    "@chenglou/pretext": "^0.0.8",
     "esbuild": "^0.28.1",
     "hyphen": "^1.14.1",
     "opentype.js": "^2.0.0",
     "puppeteer-core": "^24.43.1"
   },
   "peerDependencies": {
-    "hyphen": "^1.14.0"
+    "hyphen": "^1.14.0",
+    "@chenglou/pretext": "^0.0.8"
   },
   "peerDependenciesMeta": {
     "hyphen": {
+      "optional": true
+    },
+    "@chenglou/pretext": {
       "optional": true
     }
   },

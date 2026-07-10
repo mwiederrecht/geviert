@@ -1,0 +1,76 @@
+<!-- title: A page is a constraint | nav: index -->
+<header style="padding-block: clamp(36px,5vw,64px) 0">
+  <div class="rule-red"></div>
+  <h1>A page is a constraint,<br>not a canvas.</h1>
+  <p class="lede">Swiss grid systems compiled into executable rules, so that layouts can
+    be <em>counted, scored, sampled, and re-rolled</em>. Gerstner's programmes and
+    Müller-Brockmann's modular grid, read as a specification.</p>
+  <div class="facts">
+    <span><b>0</b> runtime dependencies</span>
+    <span><b>93</b> tests</span>
+    <span><b>0.013</b> px worst baseline deviation</span>
+    <span><b>MIT</b></span>
+  </div>
+</header>
+
+<section>
+  <p class="label"><span class="n">01</span> &nbsp;The demonstration</p>
+  <h2>This is not a picture of a book.</h2>
+  <p><i>The Field</i> is an essay in seven chapters on where the grid came from and what
+    it is for, and the only argument this library can make about itself: nobody laid out
+    a single page of it. Real A4 leaves, composed at print size with a nine point face,
+    scaled down like proofs on a light table. Press <b>new grid</b>, and the book is
+    composed again from nothing. <a href="/the-field">Read it full-screen →</a></p>
+  <div class="stage">
+    <iframe src="/field-a.html" title="THE FIELD, edition A: a book that composes itself" loading="lazy"></iframe>
+  </div>
+  <div class="stage-cap">
+    <span>A full A4 page at print size. The type is small because a page seen whole is small.</span>
+    <span><a href="/edition-b">The same book on a light landscape grid →</a></span>
+  </div>
+</section>
+
+<section>
+  <p class="label"><span class="n">02</span> &nbsp;The argument</p>
+  <div style="display:grid;gap:clamp(24px,3vw,48px);grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+    <div>
+      <h2>Instead of solutions for problems, programmes for solutions.</h2>
+      <p>That is Gerstner, in 1964, and it is the whole API. You do not author a layout.
+        You author the constraints a layout must satisfy — and the library enumerates the
+        ones that do, scores them by rules taken from the books, and lets a seed choose.
+        The same seed returns the same page, forever.</p>
+      <p>Every typesetting engine can set a beautiful line. TeX has done it since 1981,
+        and this library borrows its algorithm without apology. What no typesetter does is
+        treat the <em>grid</em> as the primitive.</p>
+    </div>
+    <div>
+      <h2>There is no way to express an off-grid position.</h2>
+      <p>Which sounds like a cage and turns out to be a door. Because the set of legal
+        pages is finite, layout stops being a matter of nudging boxes and becomes a
+        search. The rules decide which pages are permitted. Taste — a small object of
+        named weights — decides which permitted page is good.</p>
+      <p>Each rule has <a href="/canon">a page number</a>, and each idea has
+        <a href="/concepts/measure">a demo you can hold</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <p class="label"><span class="n">03</span> &nbsp;The shape of it</p>
+  <h2>Give it words, pictures, a grid, and a seed.</h2>
+  <pre><code><span class="c">// A programme: the constraints a page must satisfy.</span>
+<span class="k">const</span> pages = composeDocument({
+  grid:   ({ side }) =&gt; grid({ page: A4, margins, columns: 4,
+                              line: body.lineHeight, rows: 8, side }),
+  styles: typeSystem({ module: 24, roles: { display, body, caption } }).roles,
+  story:  paragraphs,              <span class="c">// text, headings, dropped initials</span>
+  figures: plates,                 <span class="c">// anchored: "(Plate 3)" in the prose</span>
+  textSpan: 2,                     <span class="c">// a text column spans 2 grid columns</span>
+  bodyAlign: <span class="k">'justify'</span>,          <span class="c">// grid-aware Knuth–Plass</span>
+  seed:   <span class="k">'a-seed'</span>,               <span class="c">// same seed, same book, forever</span>
+}).pages;
+
+renderDOM(pages[0], el);           <span class="c">// live text on the baseline grid</span>
+renderPage(pages[0]);              <span class="c">// or SVG, or PDF</span></code></pre>
+  <pre><code>npm install geviert</code></pre>
+</section>

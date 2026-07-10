@@ -14,7 +14,7 @@ export { renderSVG } from './render/svg.js';
 export { renderPage } from './render/page.js';
 export { renderDOM } from './render/dom.js';
 export { setMeasurer, getMeasurer, setBoxMetrics, getBoxMetrics, measureFromTables } from './type.js';
-export { style, typeSystem, measure, breakLines, breakVariable, wordsPerLine, fontMetrics, registerFont, fontFaceCSS, dropCap, sizeForMeasure } from './type.js';
+export { style, typeSystem, measure, breakLines, breakVariable, wordsPerLine, fontMetrics, registerFont, fontFaceCSS, dropCap, sizeForMeasure, setGreedyBreaker } from './type.js';
 export { breakParagraph, KP_DEFAULTS } from './linebreak.js';
 export { setHyphenator, getHyphenator, syllablesFrom, breakPoints, HYPHEN_RULES } from './hyphenate.js';
 export { morphologicalBox, GERSTNER_TYPOGRAM } from './box.js';

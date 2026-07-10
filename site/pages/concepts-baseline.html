@@ -1,0 +1,71 @@
+<!-- title: The baseline is measured | nav: c-baseline -->
+<section>
+  <p class="label">One idea at a time · 3</p>
+  <h1>The baseline is measured, never computed.</h1>
+  <p>Browsers quantise font metrics. A baseline computed from
+    <code>fontBoundingBoxAscent</code> lands a fraction of a pixel out — the <em>same</em>
+    fraction on every line, which is precisely the error a baseline grid cannot absorb.
+    On this machine it measured 0.505&nbsp;px per line before we stopped computing.</p>
+  <p>So the library renders one hidden probe per font, asks the browser where it actually
+    put the baseline, and caches the answer. Below, live text is set on a baseline grid
+    drawn in red, and each line's true baseline is measured back out of the DOM. The
+    number is the worst deviation found, right now, in your browser.</p>
+
+  <div class="demo">
+    <div class="controls">
+      <button id="reroll">re-measure</button>
+      <output id="dev" style="min-width:18em"></output>
+    </div>
+    <div id="page" style="max-width:100%;overflow:hidden"></div>
+    <p class="note">Every red hairline is a slot in the lattice; every line of text
+      stands on one. This is the page's own self-test, not a screenshot of one — select
+      the text if you doubt it.</p>
+  </div>
+
+  <p class="next"><a href="/concepts/taste">Next: what chooses among the good pages →</a></p>
+</section>
+
+<script src="/geviert.js"></script>
+<script type="module">
+const G = Geviert;
+await G.useBrowserFonts({ families: { book: "Georgia, 'Times New Roman', serif", sans: 'Helvetica, Arial, sans-serif' } });
+
+const T = G.typeSystem({ module: 28, roles: {
+  body: G.style(11, 3, { font: 'book' }),
+  display: G.style(20, 8, { font: 'sans', weight: 'bold' }),
+} }).roles;
+
+const TEXT = 'No half lines in typography. Every vertical distance on this page is a whole number of lines: the fields, the gutters between them, the gap under the heading. The lattice is drawn in red so it can be seen in the studio, and the red vanishes in the press. What does not vanish is the register: hold a printed page to the light and the lines on the back stand exactly behind the lines on the front.';
+
+const page = document.getElementById('page');
+const dev = document.getElementById('dev');
+
+function render() {
+  const w = Math.min(560, page.clientWidth || 560);
+  const g = G.grid({
+    page: { w, h: 300 }, margins: { inner: 16, head: 16, outer: 16, tail: 16 },
+    columns: 2, columnGutter: 16, line: T.body.lineHeight, rows: 2, rowGutterLines: 1,
+  });
+  const flow = G.flowParagraphs([TEXT], g.fields.filter((f) => true).slice(0, 4).map((f) => f), T.body);
+  const items = flow.boxes.filter((b) => b.lines.length).map((b) => ({
+    kind: 'text', rect: b.rect, lines: b.lines, text: '', style: T.body, flush: b.flush,
+  }));
+  G.renderDOM({ grid: g, items }, page, { background: 'var(--paper)', showBaselines: true });
+
+  // measure every line's true baseline against the one it was assigned
+  let worst = 0, n = 0;
+  for (const el of page.querySelectorAll('[data-baseline]')) {
+    const probe = document.createElement('span');
+    probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+    el.appendChild(probe);
+    const got = probe.getBoundingClientRect().top - page.getBoundingClientRect().top;
+    probe.remove();
+    worst = Math.max(worst, Math.abs(got - parseFloat(el.dataset.baseline)));
+    n++;
+  }
+  dev.textContent = `${n} lines measured · worst deviation ${worst.toFixed(3)} px`;
+}
+document.getElementById('reroll').addEventListener('click', render);
+addEventListener('resize', () => render());
+render();
+</script>

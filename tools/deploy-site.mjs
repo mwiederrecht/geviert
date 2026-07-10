@@ -24,6 +24,7 @@ execFileSync('node', ['tools/build-artifact.mjs', 'site/public/book.html', '--em
 // THE FIELD, both editions. Plates are served as files here, not inlined.
 execFileSync('node', ['tools/build-field.mjs', 'site/public/field-a.html', '--edition=A', '--embed'], { stdio: 'inherit' });
 execFileSync('node', ['tools/build-field.mjs', 'site/public/field-b.html', '--edition=B', '--embed'], { stdio: 'inherit' });
+execFileSync('node', ['tools/build-site.mjs'], { stdio: 'inherit' });
 
 if (process.argv.includes('--build-only')) process.exit(0);
 
@@ -40,17 +41,28 @@ execSync('npx wrangler pages deploy site/public --project-name geviert --branch 
 // domain is what anyone will actually visit, and it can lag or misroute.
 const checks = [
   ['/', 'text/html'],
+  ['/canon', 'text/html'],
+  ['/concepts/taste', 'text/html'],
+  ['/geviert.js', 'text/javascript'],
   ['/field-a.html', 'text/html'],
   ['/field-b.html', 'text/html'],
   ['/field-plates/plate-03.jpg', 'image/jpeg'],
   ['/plates/stilleven-a.jpg', 'image/jpeg'],
   ['/pdf/stilleven.pdf', 'application/pdf'],
 ];
+// Pages serves its HTML fallback for fresh assets during a short warm-up
+// window after each deploy (the bug that once bit the qurtuba site). A wrong
+// content type right after deploying is usually that window, so retry with
+// backoff before calling it a failure.
 let failed = 0;
 for (const [path, type] of checks) {
-  const res = await fetch(BASE + path, { cache: 'no-store', redirect: 'follow' });
-  const ct = res.headers.get('content-type') ?? '';
-  const ok = res.ok && ct.startsWith(type);
+  let ok = false, res, ct = '';
+  for (let attempt = 0; attempt < 5 && !ok; attempt++) {
+    if (attempt) await new Promise((r) => setTimeout(r, 4000 * attempt));
+    res = await fetch(BASE + path, { cache: 'no-store', redirect: 'follow' });
+    ct = res.headers.get('content-type') ?? '';
+    ok = res.ok && ct.startsWith(type);
+  }
   if (!ok) failed++;
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${path}  ${res.status}  ${ct}`);
 }

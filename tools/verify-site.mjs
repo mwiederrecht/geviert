@@ -32,37 +32,57 @@ for (const [w, h, tag, theme] of VIEWPORTS) {
   page.on('pageerror', (e) => errs.push(String(e)));
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: theme }]);
   await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
-  await page.goto(BASE + '/', { waitUntil: 'networkidle0' });
+  // Walk the real site: the front page embeds edition A; edition B has its own
+  // page; each concept page must actually run its demo (its output populated).
+  const walk = [
+    ['/', async () => {
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await new Promise((r) => setTimeout(r, 2600));
+      const f = page.frames().find((f) => /field-a/.test(f.url()));
+      return f ? await f.evaluate(() => document.getElementById('folio').textContent + ' — ' +
+        document.getElementById('spec').textContent) : null;
+    }],
+    ['/edition-b', async () => {
+      await new Promise((r) => setTimeout(r, 2600));
+      const f = page.frames().find((f) => /field-b/.test(f.url()));
+      return f ? await f.evaluate(() => document.getElementById('folio').textContent) : null;
+    }],
+    ['/concepts/measure', async () => {
+      await new Promise((r) => setTimeout(r, 1500));
+      const v = await page.evaluate(() => document.getElementById('verdict')?.textContent);
+      return v && v.includes('words a line') ? v : null;
+    }],
+    ['/concepts/line-breaking', async () => {
+      await new Promise((r) => setTimeout(r, 1500));
+      const v = await page.evaluate(() => document.getElementById('score')?.textContent);
+      return v && v.includes('strain') ? v : null;
+    }],
+    ['/concepts/baseline', async () => {
+      await new Promise((r) => setTimeout(r, 1500));
+      const v = await page.evaluate(() => document.getElementById('dev')?.textContent);
+      return v && v.includes('worst deviation') ? v : null;
+    }],
+    ['/concepts/taste', async () => {
+      await new Promise((r) => setTimeout(r, 2200));
+      const n = await page.evaluate(() => document.querySelectorAll('#page [data-baseline], #page img').length);
+      return n > 4 ? n + ' items composed' : null;
+    }],
+  ];
 
-  // both editions are lazy iframes: scroll them into view and let them compose
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await new Promise((r) => setTimeout(r, 3200));
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await new Promise((r) => setTimeout(r, 800));
-
-  const frames = page.frames().filter((f) => /field-[ab]/.test(f.url()));
-  const editions = [];
-  for (const f of frames) {
-    try {
-      editions.push(await f.evaluate(() => ({
-        which: location.pathname.replace(/.*\/|\.html/g, ''),
-        folio: document.getElementById('folio').textContent,
-        spec: document.getElementById('spec').textContent,
-        zoom: document.getElementById('zoom').textContent,
-        leaves: document.querySelectorAll('.page').length,
-      })));
-    } catch { /* frame gone */ }
+  let pageFails = 0;
+  for (const [path, probe] of walk) {
+    await page.goto(BASE + path, { waitUntil: 'networkidle0' });
+    const got = await probe();
+    const hscroll = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    const broken = await page.evaluate(() => [...document.images].filter((i) => !i.naturalWidth).length);
+    const ok = got !== null && !hscroll && !broken;
+    if (!ok) pageFails++;
+    console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${path.padEnd(26)} ${got ?? 'demo did not run'}${hscroll ? ' HSCROLL' : ''}${broken ? ' broken imgs ' + broken : ''}`);
+    if (shots && ok) await page.screenshot({ path: `${SHOT_DIR}/site-${tag}${path.replace(/\W+/g, '_')}.png`, fullPage: false });
   }
 
-  const hscroll = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
-  const broken = await page.evaluate(() => [...document.images].filter((i) => !i.naturalWidth).length);
-
-  const ok = editions.length === 2 && !hscroll && !broken && !errs.length;
-  if (!ok) failed++;
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${tag.padEnd(7)} ${w}x${h} ${theme.padEnd(6)} editions=${editions.length} hscroll=${hscroll} broken=${broken}${errs.length ? ' ERR ' + errs[0] : ''}`);
-  for (const e of editions) console.log(`       ${e.which}: ${e.leaves} leaves at ${e.zoom}, ${e.folio} — ${e.spec}`);
-
-  if (shots) await page.screenshot({ path: `${SHOT_DIR}/site-${tag}.png`, fullPage: true });
+  if (pageFails || errs.length) failed++;
+  console.log(`${pageFails || errs.length ? 'FAIL' : 'ok  '} ${tag} ${w}x${h} ${theme}${errs.length ? ' ERR ' + errs[0] : ''}`);
   await page.close();
 }
 

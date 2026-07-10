@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  style, typeSystem, measure, breakLines, wordsPerLine, sizeForMeasure, grid,
+  style, typeSystem, measure, breakLines, wordsPerLine, sizeForMeasure, grid, setGreedyBreaker,
   renderPage, presets, folio, captionBelow,
   mobileGrid, mobileProgramme, mfield, malign, mbelow, mwhitespace,
 } from '../src/index.js';
@@ -151,5 +151,26 @@ test('folio box is the numeral, not a slot', () => {
     assert.ok(f.rect.x >= g.typeArea.x - 1e-9);
     assert.ok(f.rect.x + f.rect.w <= g.typeArea.x + g.typeArea.w + 1e-9,
       'the folio may not cross the fore edge');
+  }
+});
+
+// The greedy fast path is a seam, not a behaviour change: an installed breaker
+// serves only optimal:false calls, may decline by returning null, and never
+// touches the Knuth-Plass path.
+test('setGreedyBreaker: fast path serves greedy only, and null falls through', () => {
+  const st = style(10, 2);
+  const text = 'one two three four five six seven eight nine ten';
+  const builtin = breakLines(text, 120, st, { optimal: false });
+  try {
+    let calls = 0;
+    setGreedyBreaker(() => { calls++; return ['FAST', 'PATH']; });
+    assert.deepEqual(breakLines(text, 120, st, { optimal: false }), ['FAST', 'PATH']);
+    const kp = breakLines(text, 120, st);                       // optimal: never delegated
+    assert.notDeepEqual(kp, ['FAST', 'PATH']);
+    assert.equal(calls, 1);
+    setGreedyBreaker(() => null);                               // decline → fall through
+    assert.deepEqual(breakLines(text, 120, st, { optimal: false }), builtin);
+  } finally {
+    setGreedyBreaker(null);
   }
 });

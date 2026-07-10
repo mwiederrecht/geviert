@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greedy vs Knuth–Plass — Geviert</title>
+<meta name="description" content="Parameterized graphic design on Swiss grids: Gerstner's programmes and Müller-Brockmann's modular grid as a constraint system.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23111'/><rect x='18' y='18' width='64' height='64' fill='none' stroke='%23c8102e' stroke-width='7'/></svg>">
+<style>/* ─── Geviert's site: ink on paper, and the grid drawn in red so it can be
+   seen in the studio. The red vanishes in the press; here it is the accent. ── */
+:root {
+  --paper:   #f7f6f2;
+  --ink:     #16161a;
+  --quiet:   #6f6c66;
+  --hair:    #d8d5cc;
+  --red:     #c8102e;
+  --sunk:    #eceae3;
+  --m: clamp(20px, 4vw, 40px);
+  --measure: 34em;
+  --serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+  --sans: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, monospace;
+  --rail: 236px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper:#121214; --ink:#e7e5de; --quiet:#918d85; --hair:#33322f;
+          --red:#e2593f; --sunk:#1b1b1e; }
+}
+:root[data-theme="dark"] {
+  --paper:#121214; --ink:#e7e5de; --quiet:#918d85; --hair:#33322f;
+  --red:#e2593f; --sunk:#1b1b1e;
+}
+:root[data-theme="light"] {
+  --paper:#f7f6f2; --ink:#16161a; --quiet:#6f6c66; --hair:#d8d5cc;
+  --red:#c8102e; --sunk:#eceae3;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; background: var(--paper); color: var(--ink);
+       font: 400 17px/1.62 var(--serif); }
+
+/* ── the rail ──
+   A fixed sidebar on wide screens; a plain block above the content on narrow
+   ones. No hamburger: the list is short enough to simply be there. */
+.rail {
+  position: fixed; top: 0; bottom: 0; left: 0; width: var(--rail);
+  padding: 30px 26px 26px; overflow-y: auto;
+  border-right: 1px solid var(--hair); background: var(--paper);
+}
+.rail .wordmark { font: 700 19px/1 var(--sans); letter-spacing: -0.02em;
+  color: var(--ink); text-decoration: none; display: inline-flex; align-items: baseline; gap: 5px; }
+.rail .wordmark .quad { width: .62em; height: .62em; border: .11em solid var(--red); }
+.rail .tag { font: 400 12px/1.5 var(--serif); font-style: italic; color: var(--quiet);
+  margin: 8px 0 26px; }
+.rail h5 { font: 600 10px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase;
+  color: var(--quiet); margin: 22px 0 8px; }
+.rail a.nav { display: block; padding: 5px 0; font: 400 14.5px/1.4 var(--serif);
+  color: var(--ink); text-decoration: none; border-left: 2px solid transparent;
+  padding-left: 10px; margin-left: -12px; }
+.rail a.nav:hover { color: var(--red); }
+.rail a.nav[aria-current="page"] { border-left-color: var(--red); color: var(--red); }
+.rail .foot { margin-top: 30px; padding-top: 14px; border-top: 1px solid var(--hair);
+  font: 500 11.5px/1.7 var(--sans); }
+.rail .foot a { color: var(--quiet); text-decoration: none; display: block; }
+.rail .foot a:hover { color: var(--red); }
+
+main { margin-left: var(--rail); padding: 0 var(--m); }
+.content { max-width: 1120px; margin: 0 auto; }
+
+@media (max-width: 900px) {
+  .rail { position: static; width: auto; border-right: 0;
+          border-bottom: 1px solid var(--hair); padding: 22px var(--m) 16px; }
+  .rail nav { display: flex; flex-wrap: wrap; gap: 2px 18px; align-items: baseline; }
+  .rail h5 { margin: 10px 0 2px; width: 100%; }
+  .rail a.nav { border-left: 0; padding-left: 0; margin-left: 0; }
+  .rail .foot { display: flex; gap: 16px; margin-top: 12px; }
+  main { margin-left: 0; }
+}
+
+/* ── typography ── */
+.label { font: 600 11px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase;
+  color: var(--quiet); margin: 0 0 1.2em; }
+.label .n { color: var(--red); font-variant-numeric: tabular-nums; }
+h1 { font: 700 clamp(32px, 5.4vw, 62px)/0.98 var(--sans); letter-spacing: -0.03em;
+  margin: 0 0 .4em; text-wrap: balance; }
+h2 { font: 700 clamp(22px, 3vw, 30px)/1.15 var(--sans); letter-spacing: -0.02em;
+  margin: 0 0 .7em; text-wrap: balance; }
+h3 { font: 600 15px/1.3 var(--sans); margin: 0 0 .35em; }
+p { margin: 0 0 1.05em; max-width: var(--measure); }
+a { color: inherit; text-decoration-color: var(--red); text-underline-offset: 3px; }
+a:hover { color: var(--red); }
+:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+code, kbd { font: 500 .88em/1 var(--mono); }
+section { padding-block: clamp(40px, 6vw, 78px); }
+section + section { border-top: 1px solid var(--hair); }
+.rule-red { height: 0; border-top: 2px solid var(--red); width: 64px; margin-bottom: 22px; }
+
+.lede { font-size: clamp(18px, 2vw, 22px); line-height: 1.45; max-width: 30em; }
+.lede em { font-style: italic; color: var(--red); }
+.facts { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-top: 2em;
+  font: 500 12px/1 var(--sans); color: var(--quiet); letter-spacing: .04em; }
+.facts b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ── stages (live embeds) ── */
+.stage { margin-top: clamp(24px, 3vw, 38px); background: #23231f;
+  border: 1px solid var(--hair); border-radius: 3px; overflow: hidden; }
+.stage.light { background: #dedbd2; }
+.stage iframe { display: block; width: 100%; height: 920px; border: 0; }
+@media (max-width: 640px) { .stage iframe { height: 960px; } }
+.stage-cap { font: 500 12px/1.45 var(--sans); color: var(--quiet);
+  padding: 12px 2px 0; display: flex; justify-content: space-between; gap: 16px; }
+.stage-cap span:last-child { text-align: right; }
+
+/* ── tables ── */
+.canon { width: 100%; border-collapse: collapse; font-size: 15px; }
+.canon th, .canon td { text-align: left; padding: 11px 14px 11px 0;
+  border-bottom: 1px solid var(--hair); vertical-align: baseline; }
+.canon th { font: 600 11px/1 var(--sans); letter-spacing: .13em; text-transform: uppercase;
+  color: var(--quiet); padding-bottom: 9px; }
+.canon td:last-child { font: 500 13px/1.4 var(--mono); color: var(--red);
+  white-space: nowrap; text-align: right; padding-right: 0; font-variant-numeric: tabular-nums; }
+.colophon td:last-child { font: 400 15px/1.4 var(--serif); color: var(--ink);
+  white-space: normal; text-align: left; }
+.colophon td:first-child { font: 500 13px/1.4 var(--mono); color: var(--red);
+  width: 4em; font-variant-numeric: tabular-nums; }
+.scroller { overflow-x: auto; }
+
+/* ── the books gallery ── */
+.books { display: grid; gap: clamp(20px, 2.6vw, 34px);
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin-top: 8px; }
+.book { display: grid; grid-template-rows: 300px auto; gap: 14px; margin: 0; }
+.book img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center top; }
+.book p { font-size: 14px; line-height: 1.5; color: var(--quiet); margin: 0; max-width: none; }
+.book .dl { font: 600 12px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase;
+  color: var(--red); text-decoration: none; }
+.book .dl:hover { text-decoration: underline; }
+
+/* ── code ── */
+pre { background: var(--sunk); border: 1px solid var(--hair); border-radius: 3px;
+  padding: 20px 22px; overflow-x: auto; margin: 0 0 1.05em;
+  font: 500 13.5px/1.65 var(--mono); }
+pre .c { color: var(--quiet); }
+pre .k { color: var(--red); }
+
+/* ── concept pages ──
+   One idea per page, one demo, one control where possible. The demo is the
+   documentation; the prose around it is the caption. */
+.demo { background: var(--sunk); border: 1px solid var(--hair); border-radius: 3px;
+  padding: clamp(18px, 3vw, 30px); margin: 1.6em 0; }
+.demo .controls { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center;
+  font: 500 12.5px/1 var(--sans); color: var(--quiet); margin-bottom: 18px; }
+.demo .controls label { display: flex; align-items: center; gap: 10px; }
+.demo .controls output { font-variant-numeric: tabular-nums; color: var(--ink); min-width: 5.5em; }
+.demo input[type=range] { appearance: none; -webkit-appearance: none; width: 180px; height: 2px;
+  background: var(--hair); border-radius: 1px; outline-offset: 6px; }
+.demo input[type=range]::-webkit-slider-thumb { appearance: none; -webkit-appearance: none;
+  width: 14px; height: 14px; border-radius: 50%; background: var(--red); border: 0; cursor: ew-resize; }
+.demo input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%;
+  background: var(--red); border: 0; cursor: ew-resize; }
+.demo button { font: 500 12.5px/1 var(--sans); padding: 8px 14px; border-radius: 3px;
+  cursor: pointer; border: 1px solid var(--hair); background: var(--paper); color: var(--ink); }
+.demo button:hover { border-color: var(--red); color: var(--red); }
+.demo .note { font: 400 13px/1.5 var(--serif); font-style: italic; color: var(--quiet); margin-top: 14px; }
+
+.next { margin-top: 8px; font: 500 13px/1 var(--sans); }
+.next a { text-decoration: none; color: var(--red); }
+
+footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: var(--quiet); }
+</style>
+</head>
+<body>
+
+<aside class="rail">
+  <a class="wordmark" href="/">Geviert<span class="quad" aria-hidden="true"></span></a>
+  <div class="tag">a page is a constraint, not a canvas</div>
+  <nav>
+  <h5>The library</h5>
+  <a class="nav" href="/">Overview</a>
+  <a class="nav" href="/canon">The canon, as code</a>
+  <a class="nav" href="/books">Books it has made</a>
+  <a class="nav" href="/colophon">Colophon</a>
+  <h5>The Field — a live book</h5>
+  <a class="nav" href="/the-field">Edition A · dark</a>
+  <a class="nav" href="/edition-b">Edition B · light</a>
+  <h5>One idea at a time</h5>
+  <a class="nav" href="/concepts/measure">The column decides the face</a>
+  <a class="nav" href="/concepts/line-breaking" aria-current="page">Greedy vs Knuth–Plass</a>
+  <a class="nav" href="/concepts/baseline">The baseline is measured</a>
+  <a class="nav" href="/concepts/taste">Taste is a number</a>
+  </nav>
+  <div class="foot">
+    <a href="https://github.com/mwiederrecht/geviert">GitHub</a>
+    <a href="https://melissawiederrecht.com">Melissa Wiederrecht</a>
+  </div>
+</aside>
+<main><div class="content">
+<section>
+  <p class="label">One idea at a time · 2</p>
+  <h1>A line is not broken alone.</h1>
+  <p>The obvious way to break a paragraph is greedy: fill each line until the next word
+    will not fit, cut, repeat. Every early line is comfortable, and the cost is deferred —
+    the last third pays the bill in stretched spaces. Knuth and Plass (1981) instead
+    minimise the <em>total</em> badness of the paragraph, considered together: one line
+    agrees to be set a little loose so that three lines after it can be set well.</p>
+  <p>Both paragraphs below are justified to the same measure. The tint behind each line
+    is its tension — how far its spaces are stretched or squeezed from natural. Drag the
+    measure and watch where the strain goes.</p>
+
+  <div class="demo">
+    <div class="controls">
+      <label>measure
+        <input id="w" type="range" min="150" max="420" value="240" step="1">
+        <output id="wo">240 pt</output>
+      </label>
+      <output id="score" style="min-width:16em"></output>
+    </div>
+    <div style="display:grid;gap:26px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+      <div><h3 style="color:var(--quiet)">Greedy</h3><div id="greedy"></div></div>
+      <div><h3 style="color:var(--quiet)">Knuth–Plass</h3><div id="kp"></div></div>
+    </div>
+    <p class="note">Red is strain. Greedy piles it at the bottom; Knuth–Plass spends a
+      little everywhere and never much anywhere. The last line of each is set flush left,
+      never justified — a paragraph ends by stopping (MB p.80).</p>
+  </div>
+
+  <p class="next"><a href="/concepts/baseline">Next: where the lines sit →</a></p>
+</section>
+
+<script src="/geviert.js"></script>
+<script type="module">
+const G = Geviert;
+await G.useBrowserFonts({ families: { book: "Georgia, 'Times New Roman', serif" } });
+
+const TEXT = 'Watch where the greedy method fails and you learn something about all the methods in this book. The first two thirds read well because they are spending slack they did not earn; each line takes what it wants and leaves the remainder to the future. By the last third the future has arrived, holding a bill. A long word that would have sat quietly in line four, had line four been set a little tighter, is now stranded, and the lines around it are wrenched loose or jammed shut to accommodate a decision made paragraphs ago.';
+
+const st = G.style(13, 5, { font: 'book' });
+const natural = () => G.measure(' ', st);
+
+function paint(el, lines, width) {
+  el.textContent = '';
+  const nat = natural();
+  let worst = 0, sum = 0;
+  lines.forEach((line, i) => {
+    const isLast = i === lines.length - 1;
+    const gaps = line.split(' ').length - 1;
+    const slack = gaps > 0 && !isLast ? (width - G.measure(line, st)) / gaps : 0;
+    const strain = Math.min(1, Math.abs(slack) / (nat * 2));   // 1 = two spaces of stretch
+    if (!isLast) { worst = Math.max(worst, strain); sum += strain; }
+    const row = document.createElement('div');
+    row.textContent = line;
+    row.style.cssText = `font:13px/${st.lineHeight}px Georgia,serif; white-space:nowrap;`
+      + `word-spacing:${isLast ? 0 : slack}px; padding:0 6px;`
+      + `background:rgba(200,16,46,${(strain * 0.55).toFixed(3)}); color:var(--ink)`;
+    el.appendChild(row);
+  });
+  return { worst, mean: sum / Math.max(1, lines.length - 1) };
+}
+
+const w = document.getElementById('w');
+function render() {
+  const width = +w.value;
+  const g = paint(document.getElementById('greedy'), G.breakLines(TEXT, width, st, { optimal: false, mode: 'justify' }), width);
+  const k = paint(document.getElementById('kp'), G.breakLines(TEXT, width, st, { mode: 'justify' }), width);
+  document.getElementById('wo').textContent = width + ' pt';
+  document.getElementById('score').textContent =
+    `mean strain — greedy ${(g.mean * 100).toFixed(0)}%, Knuth–Plass ${(k.mean * 100).toFixed(0)}%`;
+  document.getElementById('greedy').parentElement.parentElement.style.setProperty('--w', width + 'px');
+  for (const id of ['greedy', 'kp']) document.getElementById(id).style.width = (width + 12) + 'px';
+}
+w.addEventListener('input', render);
+render();
+</script>
+<footer class="page-foot">
+  <div class="rule-red"></div>
+  <p style="max-width:none"><b>Geviert</b> — <i>das Geviert</i>, the em quad: typography's square module,
+  from the old German <i>vieren</i>, “to make four.” MIT. Every rule cites its page.</p>
+</footer>
+</div></main>
+</body>
+</html>

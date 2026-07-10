@@ -1,0 +1,107 @@
+<!-- title: Taste is a number | nav: c-taste -->
+<section>
+  <p class="label">One idea at a time · 4</p>
+  <h1>Taste is a small object of named weights.</h1>
+  <p>The composer scores every candidate page by rules read out of Müller-Brockmann: few
+    graded picture sizes (p.11), aligned edges (pp.60, 91), one picture may dominate
+    (p.70), a picture belongs near its reference. Each rule is a number, and someone
+    chose those numbers. That is a confession as much as a design — the postwar grid
+    sold itself as the removal of the designer's hand, and the generator does not make
+    that claim. It relocates the hand into the weights.</p>
+  <p>Here is the hand. Three of the weights, on one page of <i>The Field</i>, recomposed
+    live as you move them.</p>
+
+  <div class="demo">
+    <div style="display:grid;gap:28px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));align-items:start">
+      <div>
+        <div class="controls" style="flex-direction:column;align-items:stretch;gap:22px">
+          <label style="flex-direction:column;align-items:stretch;gap:8px">
+            <span>anchor pull — how hard a picture is held near its reference<br>
+            <output id="o-pull">0.45</output></span>
+            <input id="pull" type="range" min="0" max="2.5" value="0.45" step="0.05" style="width:100%">
+          </label>
+          <label style="flex-direction:column;align-items:stretch;gap:8px">
+            <span>cost of a new size — few graded sizes, MB p.11<br>
+            <output id="o-size">1.2</output></span>
+            <input id="size" type="range" min="0" max="4" value="1.2" step="0.1" style="width:100%">
+          </label>
+          <label style="flex-direction:column;align-items:stretch;gap:8px">
+            <span>hero chance — may one picture dominate, MB p.70<br>
+            <output id="o-hero">0.30</output></span>
+            <input id="hero" type="range" min="0" max="1" value="0.3" step="0.05" style="width:100%">
+          </label>
+          <div style="display:flex;gap:10px;align-items:center">
+            <button id="reroll">reroll seed</button>
+            <label style="font:500 12.5px/1 var(--sans);color:var(--quiet)">
+              <input type="checkbox" id="grid"> show the grid</label>
+          </div>
+        </div>
+        <p class="note">At zero pull the pictures drift anywhere the score allows. Pulled
+          hard, every picture pins itself to its reference's column and the pages go
+          rigid — that was once a bug here, and now it is a slider.</p>
+      </div>
+      <div id="page" style="justify-self:center"></div>
+    </div>
+  </div>
+
+  <p class="next"><a href="/the-field">See the whole book compose itself →</a></p>
+</section>
+
+<script src="/geviert.js"></script>
+<script type="module">
+const G = Geviert;
+await G.useBrowserFonts({ families: { book: "Georgia, 'Times New Roman', serif", sans: 'Helvetica, Arial, sans-serif' } });
+
+const STORY = [
+  { text: 'I. THE QUAD', keepWithNext: true },
+  'The em quad is a piece of metal you can hold, and it says nothing. It carries no letter, no mark, no face at all. Cast to the exact square of the type size, as wide as the body is tall, it exists to occupy space and then to be locked away where the space it occupies will print as nothing (Plate 1). Every other sort in the case is chosen for what it will show. The quad is chosen for what it will hold open.',
+  'Consider what such a piece must be true to. It cannot be roughly square. It has to be square to the body of the face it accompanies, because it will sit shoulder to shoulder with letters in a line that is locked up under pressure and printed under more, and any slack anywhere in that line is slack everywhere (Plate 2). Blankness, it turns out, is the most demanding thing in the case.',
+  'That demand is what the point system answered (Plate 3). Before there was a fixed unit for the type body, a founder’s metal was true only to itself, and a line built from two founders’ sorts was a negotiation that usually failed. The point is not a measure of how a letter looks. It is a measure of the metal the letter rides on.',
+  'A unit looks like a restriction on what you are allowed to say. It is the opposite (Plate 4). The unit is the condition under which anything can be composed with anything. Constraint here is not the wall around the field. It is the ground that makes the field a field, a surface flat enough that unrelated things can be set on it and still stand level.',
+];
+
+const PLATES = [1, 4, 7, 10].map((n, i) => ({
+  id: 'p' + n, anchor: '(Plate ' + (i + 1) + ')',
+  href: '/field-plates/plate-' + String(n).padStart(2, '0') + '.jpg',
+  sizes: [{ cols: 2, rows: 3 }, { cols: 1, rows: 2 }],
+  caption: 'Plate ' + (i + 1) + '.',
+}));
+
+const A4 = { w: 595.28, h: 841.89 };
+const T = G.typeSystem({ module: 24, roles: {
+  display: G.style(15, 9, { font: 'sans', weight: 'bold' }),
+  body: G.style(9, 3, { font: 'book' }),
+  caption: G.style(7, 5, { font: 'sans' }),
+} }).roles;
+
+let seed = 'taste-1';
+const $ = (id) => document.getElementById(id);
+
+function render() {
+  const pull = +$('pull').value, size = +$('size').value, hero = +$('hero').value;
+  $('o-pull').textContent = pull.toFixed(2);
+  $('o-size').textContent = size.toFixed(1);
+  $('o-hero').textContent = hero.toFixed(2);
+
+  const { pages } = G.composeDocument({
+    grid: ({ side }) => G.grid({
+      page: A4, margins: { inner: 46, head: 50, outer: 62, tail: 78 },
+      columns: 4, columnGutter: 13, line: T.body.lineHeight, rows: 8, rowGutterLines: 1, side,
+    }),
+    styles: T, story: STORY, figures: PLATES.map((p) => ({ ...p })),
+    seed, anchorPull: pull,
+    harmony: { newSize: size, sameBand: 1.0, sharedEdge: 0.35, stacked: 0.25, adrift: 0.8 },
+    dispositions: { bands: [0, 1, 2], bandPull: 1.5, heroChance: hero, heroPull: 1.0 },
+    folio: false, bodyAlign: 'justify', textSpan: 1,
+  });
+  const el = $('page');
+  const scale = Math.min(0.72, Math.max(0.3, (el.parentElement.clientWidth - 4) / A4.w));
+  G.renderDOM(pages[0], el, { scale, background: '#f6f4ee', showGrid: $('grid').checked });
+  el.style.boxShadow = '0 8px 30px rgba(0,0,0,.35)';
+}
+
+for (const id of ['pull', 'size', 'hero']) $(id).addEventListener('input', render);
+$('grid').addEventListener('change', render);
+$('reroll').addEventListener('click', () => { seed = 'taste-' + Math.floor(Math.random() * 9999); render(); });
+render();
+</script>
