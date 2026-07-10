@@ -39,7 +39,8 @@
   "devDependencies": {
     "esbuild": "^0.28.1",
     "hyphen": "^1.14.1",
-    "opentype.js": "^2.0.0"
+    "opentype.js": "^2.0.0",
+    "puppeteer-core": "^24.43.1"
   },
   "peerDependencies": {
     "hyphen": "^1.14.0"

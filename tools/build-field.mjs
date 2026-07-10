@@ -2,14 +2,21 @@
 //
 //   node tools/build-field.mjs out.html --edition=A [--embed] [--inline]
 //
-//   --edition=A   dark ground, serif, red rule. Portrait, four columns.
-//   --edition=B   light ground, grotesque. Wider grid, three text columns.
+//   --edition=A   A4 portrait, dark ground, serif, red rule
+//   --edition=B   A4 landscape, light ground, grotesque, blue rule
 //   --embed       drop the masthead (the showcase supplies its own)
-//   --inline      plates as data URIs (an Artifact may not fetch anything);
-//                 otherwise they are served from ./field-plates/
+//   --inline      plates as data URIs; otherwise served from ./field-plates/
 //
-// The two editions share every rule, every word, and every picture. They differ
-// only in the grid, the type, and the ink. That is the demonstration.
+// THE PAGE IS A REAL PAGE: 595.28 x 841.89 points of A4, composed at print size
+// with a nine-point face, then scaled to fit the screen like a proof held at
+// arm's length. The earlier demo sized the page to the browser window, and that
+// is why every grid collapsed into one wide column: a 470px leaf cannot carry
+// two columns of legible type, so MB p.57 kept shrinking the face until the
+// grid had nothing left to show. Give the page its true size and the grid has
+// room to be a grid. The type on screen is small. It is not there to be read.
+//
+// The editions share every word, every picture, and every rule. They differ in
+// the sheet, the grid, the face, and the ink.
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,9 +28,6 @@ const inline = process.argv.includes('--inline');
 const edition = (process.argv.find((a) => a.startsWith('--edition='))?.split('=')[1] ?? 'A').toUpperCase();
 
 const PLATE_DIR = 'examples/field/plates';
-// Inlined plates ride inside the HTML as base64, which costs a third more than
-// the bytes themselves. The small set is 430px wide, which is larger than any
-// plate is ever drawn on a phone.
 const SMALL_DIR = 'examples/field/plates-small';
 const credits = JSON.parse(readFileSync(join(PLATE_DIR, 'credits.json'), 'utf8'));
 
@@ -34,34 +38,38 @@ const PLATES = credits.map((c) => {
   return {
     n: c.plate,
     aspect: c.aspect,
-    href: inline
-      ? 'data:image/jpeg;base64,' + readFileSync(file).toString('base64')
-      : `field-plates/${name}`,
+    href: inline ? 'data:image/jpeg;base64,' + readFileSync(file).toString('base64')
+                 : `field-plates/${name}`,
   };
 });
 
-// ─────────────────────────────────────────────────────────── the two editions
+// A4, the sheet Müller-Brockmann dimensions his reference grids on (MB pp.73-88).
+const A4 = { w: 595.28, h: 841.89 };
+
 const ED = {
   A: {
     title: 'THE FIELD',
+    sub: 'A4 portrait · six columns · nine rows · composed at print size',
+    page: A4,
+    margins: { inner: 54, head: 58, outer: 76, tail: 92 },   // the mass floats high (MB p.51)
     paper: '#100f0d', ink: '#e9e3d2', accent: '#c8102e', chrome: '#1a1917',
     body: "Georgia, 'Iowan Old Style', 'Times New Roman', serif",
     display: "'Helvetica Neue', Helvetica, Arial, sans-serif",
-    // A book, not a grid demo, so the floor is MB p.18's floor for the text of
-    // books: 8 point. Two text columns on a 470px leaf give a measure of about
-    // 185px, and p.57 then decides the face: it will be small, and it must be.
-    minSize: 8,
-    grid: { columns: 4, rows: 8, gutter: 14, textSpan: 2 },
-    initialColor: '#c8102e',
+    grid: { columns: 6, rows: 9, gutter: 14, textSpan: 2 },
+    accentInk: '#c8102e',
+    minLeaf: 300,
   },
   B: {
     title: 'THE FIELD, EDITION B',
+    sub: 'A4 landscape · eight columns · six rows · grotesque on a light ground',
+    page: { w: A4.h, h: A4.w },
+    margins: { inner: 52, head: 52, outer: 66, tail: 74 },
     paper: '#f2f0e9', ink: '#16161a', accent: '#1b4ed8', chrome: '#dedbd2',
     body: "'Helvetica Neue', Helvetica, Arial, sans-serif",
     display: "'Helvetica Neue', Helvetica, Arial, sans-serif",
-    minSize: 8,
-    grid: { columns: 6, rows: 7, gutter: 12, textSpan: 2 },
-    initialColor: '#1b4ed8',
+    grid: { columns: 8, rows: 6, gutter: 13, textSpan: 2 },
+    accentInk: '#1b4ed8',
+    minLeaf: 420,
   },
 }[edition];
 if (!ED) throw new Error(`unknown edition ${edition}`);
@@ -77,16 +85,15 @@ const ED = __ED__;
 
 await G.useBrowserFonts({ families: { book: ED.body, sans: ED.display } });
 
-// The type is DERIVED from the measure (MB p.57): the narrower the column, the
-// smaller the face. The floor is legibility, and this is a book, so the floor
-// is nearer the book's floor than the demo's.
+// The measure decides the face (MB p.57). On a real sheet that comes out around
+// nine points, which is where the text of a book lives (MB p.18).
 const typeCache = new Map();
 const typeFor = (m) => { const k = Math.round(m); if (!typeCache.has(k)) typeCache.set(k, buildType(k)); return typeCache.get(k); };
 function buildType(measure) {
-  const b = G.sizeForMeasure(measure, { words: 8, font: 'book', min: ED.minSize, max: 12 });
+  const b = G.sizeForMeasure(measure, { words: 8, font: 'book', min: 7, max: 11 });
   const module = 2 * b.lineHeight;
-  const dSize = Math.round(module * 0.58);
-  const cSize = Math.max(ED.minSize - 2, b.size - 2);
+  const dSize = Math.round(module * 0.6);
+  const cSize = Math.max(6, b.size - 2);
   const T = G.typeSystem({ module, roles: {
     display: G.style(dSize, module - dSize, { font: 'sans', weight: 'bold' }),
     body: G.style(b.size, b.leading, { font: 'book' }),
@@ -96,69 +103,97 @@ function buildType(measure) {
 }
 
 const stage = document.getElementById('stage');
-let pages = [], cursor = 0, seed = 'seed-' + ED.title.length;
+let pages = [], cursor = 0, seed = 'seed-7';
 let spec = { ...ED.grid };
 
-const MIN_WORDS = 5;
-function measureFor(usable, cols, gutter, span) {
-  const colW = (usable - (cols - 1) * gutter) / cols;
-  return span * colW + (span - 1) * gutter;
-}
-const legalMeasure = (w) => typeFor(w).wpl >= MIN_WORDS;
+const measureFor = (usable, cols, gutter, span) =>
+  span * ((usable - (cols - 1) * gutter) / cols) + (span - 1) * gutter;
+const legalMeasure = (w) => typeFor(w).wpl >= 6;
 
-// A book is never one column wide on a screen this size. Roll two to six, and
-// favour spans that divide the grid, so no column is left standing for nothing.
-function randomGrid(pw) {
+function randomGrid() {
   const r = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-  const usable = pw * 0.81;
-  const gutter = r(11, 17);
-  const columns = r(2, 6);
+  const usable = ED.page.w - ED.margins.inner - ED.margins.outer;
+  const gutter = r(11, 18);
+  const columns = r(3, 8);
+  const rows = r(6, 11);
   const legal = [];
   for (let s = 1; s <= columns; s++) if (legalMeasure(measureFor(usable, columns, gutter, s))) legal.push(s);
-  if (!legal.length) return { columns, rows: r(6, 9), gutter, textSpan: columns };
-  const weights = legal.map((s) => (1 / s) * (columns % s === 0 ? 3 : 1));
+  if (!legal.length) return { columns, rows, gutter, textSpan: columns };
+  // Never the full width. A text column spanning every grid column is the one
+  // layout that has nothing to say, and it is the one the old demo always chose.
+  const pool = legal.filter((s) => s < columns);
+  const from = pool.length ? pool : legal;
+  const weights = from.map((s) => (1 / s) * (columns % s === 0 ? 3 : 1));
   let t = Math.random() * weights.reduce((a, b) => a + b, 0);
-  let textSpan = legal[0];
-  for (let i = 0; i < legal.length; i++) { t -= weights[i]; if (t <= 0) { textSpan = legal[i]; break; } }
-  return { columns, rows: r(6, 9), gutter, textSpan };
+  let textSpan = from[0];
+  for (let i = 0; i < from.length; i++) { t -= weights[i]; if (t <= 0) { textSpan = from[i]; break; } }
+  return { columns, rows, gutter, textSpan };
 }
 
-// Sizes in TEXT COLUMNS: a picture fills whole text columns (MB p.63). Twenty
-// plates across fifty pages, so most are modest and a few are given the field.
+// Pull quotes are figures that happen to be words. They take grid fields and the
+// prose finds its way around them, exactly as it does around a picture. Each is
+// anchored to a phrase that actually occurs in the chapter it belongs to.
+const QUOTES = [
+  { anchor: 'and no amount of taste will make them share a line',
+    text: 'A unit is the condition under which anything can be composed with anything.' },
+  { anchor: 'It came with the conviction still attached',
+    text: 'The rectangle went to work, and it took its convictions with it.' },
+  { anchor: 'and it left behind a number that looks like a mistake',
+    text: 'Fifty-eight is not a round number. It is a proof.' },
+  { anchor: 'It ends by stopping.',
+    text: 'The last line is where the column concedes.' },
+  { anchor: 'The cage turned out to have a door, and the door was the bars.',
+    text: 'A page that could be anything can only be nudged.' },
+  { anchor: 'no amount of Swiss neutrality can launder the choosing',
+    text: 'Taste is a small object of named weights. Someone chose those numbers.' },
+];
+
+// Everything the library can do to a picture, used where the book wants it.
 function figuresFor(cols, span, rows) {
   const textCols = Math.max(1, Math.floor(cols / span));
+  const w = (n) => Math.min(n, textCols) * span;              // whole text columns (MB p.63)
   const grades = [
-    { c: 1, r: 2 }, { c: 1, r: 3 },
-    { c: Math.min(2, textCols), r: 3 },
-    { c: textCols, r: Math.min(4, rows - 1) },
+    { c: w(1), r: 2 }, { c: w(1), r: 3 }, { c: w(2), r: 3 }, { c: w(2), r: 4 },
+    { c: w(textCols), r: Math.min(4, rows - 2) },             // one may dominate (MB p.70)
   ];
-  // few graded sizes (MB p.11); one plate per chapter is allowed to dominate
-  const GRADE = [0, 2, 3, 1, 2, 0, 1, 0, 3, 2, 0, 1, 0, 3, 1, 0, 2, 1, 0, 3];
-  return PLATES.map((p, i) => {
+  const GRADE = [1, 2, 0, 3, 2, 0, 1, 0, 4, 2, 3, 1, 0, 4, 1, 0, 2, 3, 0, 4];
+
+  const figs = PLATES.map((p, i) => {
     const g = grades[GRADE[i]];
-    const wide = { cols: Math.min(g.c, textCols) * span, rows: g.r };
-    const alt = { cols: Math.min(Math.max(1, g.c - 1), textCols) * span, rows: Math.max(2, g.r - 1) };
-    const sizes = wide.cols === alt.cols && wide.rows === alt.rows ? [wide] : [wide, alt];
-    return { id: 'plate-' + p.n, anchor: '(Plate ' + p.n + ')', sizes,
-             aspect: p.aspect, href: p.href, caption: CAPTIONS[i] };
+    const first = { cols: g.c, rows: g.r };
+    const alt = { cols: Math.max(span, g.c - span), rows: Math.max(2, g.r - 1) };
+    const sizes = alt.cols === first.cols && alt.rows === first.rows ? [first] : [first, alt];
+    const f = { id: 'plate-' + p.n, anchor: '(Plate ' + p.n + ')', sizes,
+                aspect: p.aspect, href: p.href, caption: CAPTIONS[i] };
+    if (p.n === 3)  { f.fullPage = true; f.fit = 'meet'; f.captionBg = ED.paper; }  // Black Square takes the leaf
+    if (p.n === 11) f.bleed = ['left', 'top'];                                      // the wedge runs off the sheet
+    if (p.n === 18) f.bleed = ['right'];
+    if (p.n === 9)  f.duotone = true;
+    return f;
   });
+
+  for (const [i, q] of QUOTES.entries()) {
+    figs.push({ id: 'quote-' + i, anchor: q.anchor,
+      sizes: [{ cols: w(Math.min(2, textCols)), rows: 2 }],
+      quote: q.text, quoteColor: ED.accentInk });
+  }
+  return figs;
 }
 
-// How many leaves lie on the table at once. Not a guessed breakpoint: a page
-// wants to be PAGE_W wide, because that is what carries two text columns of a
-// legible face, so lay down as many whole leaves as the frame can hold at that
-// width and no more. A generative book has to be seen several pages at a time,
-// or you cannot tell that they differ and still agree.
-const PAGE_W = 470, GAP = 16;
-const perPage = () => Math.max(1, Math.min(4, Math.floor((window.innerWidth - 44) / (PAGE_W + GAP))));
+// ─── the leaf on the light table ─────────────────────────────────────────────
+// The page has a true size in points; the screen shows it at whatever scale
+// fits. Pagination therefore does not depend on the window. Only the zoom does.
+const GAP = 18, MARGIN = 44;
+function leaves() {
+  const avail = Math.max(240, window.innerWidth - MARGIN);
+  const n = Math.max(1, Math.min(4, Math.floor((avail + GAP) / (ED.minLeaf + GAP))));
+  const leafW = (avail - GAP * (n - 1)) / n;
+  return { n, scale: Math.min(leafW / ED.page.w, 1.15) };
+}
 
-function build() {
+function compose() {
   const t0 = performance.now();
-  const per = perPage();
-  const pw = Math.min((window.innerWidth - 44 - GAP * (per - 1)) / per, PAGE_W);
-  const ph = Math.max(430, Math.min(window.innerHeight - 250, 740));
-
-  const usable = pw * 0.81;
+  const usable = ED.page.w - ED.margins.inner - ED.margins.outer;
   const cols = spec.columns;
   let span = Math.min(spec.textSpan, cols);
   while (span < cols && !legalMeasure(measureFor(usable, cols, spec.gutter, span))) span++;
@@ -167,67 +202,64 @@ function build() {
   const { T, wpl, size, lineHeight } = typeFor(measure);
 
   const makeGrid = ({ side }) => G.grid({
-    page: { w: pw, h: ph },
-    margins: { inner: pw * 0.085, head: ph * 0.06, outer: pw * 0.10, tail: ph * 0.085 },
+    page: ED.page, margins: ED.margins,
     columns: cols, columnGutter: spec.gutter, line: T.body.lineHeight,
     rows: spec.rows, rowGutterLines: 1, side,
   });
 
   const story = PARA.map((p) => (typeof p === 'string' ? p :
-    (p.initial ? { ...p, initial: G.dropCap(p.text.trimStart()[0], { bodyStyle: T.body, lines: 3, color: ED.initialColor, snap: true }) } : p)));
+    (p.initial ? { ...p, initial: G.dropCap(p.text.trimStart()[0], { bodyStyle: T.body, lines: 3, color: ED.accentInk, snap: true }) } : p)));
 
   const res = G.composeDocument({
     grid: makeGrid, styles: T, story, seed,
     figures: figuresFor(cols, span, spec.rows),
     folio: { start: 1, placement: 'outer' }, ink: ED.ink,
-    bodyAlign: 'justify', textSpan: span, aspectWeight: 0.6, maxPages: 90,
+    bodyAlign: 'justify', textSpan: span, aspectWeight: 0.55, maxPages: 90,
   });
   pages = res.pages;
-  if (cursor >= pages.length) cursor = Math.max(0, pages.length - per);
+  if (cursor >= pages.length) cursor = 0;
   draw();
 
   const textCols = Math.floor(cols / span);
   const spare = cols - textCols * span;
   document.getElementById('spec').textContent =
-    cols + ' columns × ' + spec.rows + ' rows · gutter ' + spec.gutter +
+    Math.round(ED.page.w) + ' × ' + Math.round(ED.page.h) + ' pt · ' +
+    cols + ' columns × ' + spec.rows + ' rows · gutter ' + spec.gutter + 'pt' +
     (span > 1 ? ' · text spans ' + span : '') +
     (textCols > 1 ? ' · ' + textCols + ' text columns' : '') +
-    (spare > 0 ? ' · ' + spare + (spare === 1 ? ' column' : ' columns') + ' of captions' : '');
-  document.getElementById('type').textContent =
-    size + '/' + lineHeight + ' · ' + wpl.toFixed(1) + ' words a line';
-  document.getElementById('perf').textContent =
-    pages.length + ' pages · ' + Math.round(performance.now() - t0) + ' ms';
+    (spare > 0 ? ' · ' + spare + ' caption ' + (spare === 1 ? 'column' : 'columns') : '');
+  document.getElementById('type').textContent = size + '/' + lineHeight + 'pt · ' + wpl.toFixed(1) + ' words a line';
+  document.getElementById('perf').textContent = pages.length + ' pages · ' + Math.round(performance.now() - t0) + ' ms';
   document.getElementById('seed').textContent = seed;
 }
 
 function draw() {
+  const { n, scale } = leaves();
   stage.textContent = '';
-  const per = perPage();
-  for (let i = cursor; i < Math.min(cursor + per, pages.length); i++) {
+  stage.style.gap = GAP + 'px';
+  for (let i = cursor; i < Math.min(cursor + n, pages.length); i++) {
     const el = document.createElement('div');
     el.className = 'page';
     stage.appendChild(el);
-    G.renderDOM(pages[i], el, { background: ED.paper, showGrid: document.getElementById('grid').checked });
+    G.renderDOM(pages[i], el, { scale, background: ED.paper, showGrid: document.getElementById('grid').checked });
   }
-  document.getElementById('folio').textContent = (cursor + 1) + ' / ' + pages.length;
+  document.getElementById('folio').textContent =
+    (cursor + 1) + '–' + Math.min(cursor + n, pages.length) + ' / ' + pages.length;
+  document.getElementById('zoom').textContent = Math.round(scale * 100) + '%';
 }
 
-const step = (d) => { const per = perPage();
-  cursor = Math.max(0, Math.min(pages.length - 1, cursor + d * per)); draw(); };
+const step = (d) => { const { n } = leaves();
+  cursor = Math.max(0, Math.min(Math.max(0, pages.length - 1), cursor + d * n)); draw(); };
 document.getElementById('prev').onclick = () => step(-1);
 document.getElementById('next').onclick = () => step(1);
-document.getElementById('grid').onchange = () => draw();
-document.getElementById('reroll').onclick = () => { seed = 'seed-' + Math.floor(Math.random() * 9999); cursor = 0; build(); };
-document.getElementById('regrid').onclick = () => {
-  const per = perPage();
-  const pw = Math.min((window.innerWidth - 44 - GAP * (per - 1)) / per, PAGE_W);
-  spec = randomGrid(pw);
-  seed = 'seed-' + Math.floor(Math.random() * 9999);
-  cursor = 0; build();
-};
+document.getElementById('grid').onchange = draw;
+document.getElementById('reroll').onclick = () => { seed = 'seed-' + Math.floor(Math.random() * 9999); cursor = 0; compose(); };
+document.getElementById('regrid').onclick = () => { spec = randomGrid(); seed = 'seed-' + Math.floor(Math.random() * 9999); cursor = 0; compose(); };
 
-let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => build(), 180); });
-build();
+// Resizing re-draws; it never re-composes. The book you are reading stays the
+// book you were reading.
+let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(draw, 140); });
+compose();
 `;
 
 const HEAD = `<meta charset="utf-8">
@@ -240,7 +272,7 @@ const HEAD = `<meta charset="utf-8">
   h1 { font-size: 14px; letter-spacing: .12em; margin: 0 0 3px; font-weight: 700; }
   h1 b { color: ${ED.accent}; }
   .sub { font-size: 12px; opacity: .6; margin-bottom: 12px; }
-  .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; opacity: .85; }
+  .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; opacity: .9; }
   button { font: inherit; padding: 7px 13px; border-radius: 3px; cursor: pointer;
            border: 1px solid ${ED.ink}44; background: ${ED.ink}12; color: ${ED.ink}; }
   button:active { background: ${ED.ink}22; }
@@ -248,18 +280,19 @@ const HEAD = `<meta charset="utf-8">
   button.accent { border-color: ${ED.accent}; color: ${ED.accent}; }
   label { display: flex; gap: 5px; align-items: center; }
   .meta { font-size: 11px; opacity: .55; margin-top: 6px; font-variant-numeric: tabular-nums; }
-  #stage { display: flex; gap: 16px; justify-content: center; padding: 14px 16px 10px; }
-  .page { background: ${ED.paper}; box-shadow: 0 8px 34px rgba(0,0,0,.45);
+  #stage { display: flex; justify-content: center; align-items: flex-start; padding: 14px 16px 18px; }
+  .page { box-shadow: 0 10px 40px rgba(0,0,0,.5); flex: none;
           -webkit-user-select: text; user-select: text; }
 </style>
 <header>
   ${embed ? '' : `<h1><b>${ED.title}</b> · A BOOK ABOUT THE GRID, COMPOSED BY THE GRID</h1>
-  <div class="sub">Seven chapters, twenty plates, no page laid out by hand</div>`}
+  <div class="sub">${ED.sub}</div>`}
   <div class="bar">
     <button id="prev">‹</button><span id="folio">—</span><button id="next">›</button>
     <button id="reroll">reroll seed</button>
     <button id="regrid" class="accent">new grid</button>
     <label><input type="checkbox" id="grid"> show the grid</label>
+    <span class="meta" style="margin:0">shown at <span id="zoom">—</span> of print size</span>
   </div>
   <div class="meta"><span id="spec"></span></div>
   <div class="meta"><span id="type"></span> · <span id="perf"></span> · <span id="seed"></span></div>
@@ -273,5 +306,4 @@ const app = APP
   .replace('__ED__', JSON.stringify(ED));
 
 writeFileSync(out, `${HEAD}\n<script>${lib}<\/script>\n<script type="module">${app}<\/script>`);
-const kb = Math.round(Buffer.byteLength(readFileSync(out)) / 1024);
-console.log(`${out} — edition ${edition}, ${kb} KB, ${PLATES.length} plates${inline ? ' inlined' : ''}`);
+console.log(`${out} — edition ${edition}, ${Math.round(Buffer.byteLength(readFileSync(out)) / 1024)} KB, ${PLATES.length} plates${inline ? ' inlined' : ''}`);
