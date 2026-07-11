@@ -68,19 +68,44 @@ const { pages, report } = composeDocument({
   bodyAlign: 'justify', textSpan: 2, aspectWeight: 0.5,
 });
 
-// ── cover: the ten figures, old style, at the size of a poster ──
-const coverGrid = makeGrid({ side: 'right' });
-const cg = coverGrid;
-const cover = renderPage({
-  grid: cg, background: PAPER,
-  items: [
-    { rect: cg.field(0, 1, 5, 2), kind: 'text', text: '0123456789', style: style(64, 40, { font: 'constantia' }), color: BLUE },
-    { rect: cg.field(0, 3, 5, 1), kind: 'text', text: 'THE NUMERAL', style: style(34, 8, { font: 'bahnschrift', weight: 'bold' }), color: INK },
-    { rect: cg.field(0, 4, 3, 1), kind: 'text', style: T.sub, color: INK,
-      text: 'An essay on the figures: the pebble, the tally, the nothing, the ledger, the square, the folio.' },
-    { rect: cg.field(0, 7, 3, 1), kind: 'text', style: T.caption, color: QUIET, text: 'GEVIERT · SEVEN CHAPTERS AND EIGHT PLATES' },
-  ],
-});
+// ── cover: after the master's own ──
+// Müller-Brockmann's cover for Grid Systems IS a grid made visible: a 4 x 8
+// matrix of hairline-ruled fields on a solid ground, paired horizontal rules
+// marking the baseline zone at the top of each field row, the grotesque type
+// hung from the field tops (reading notes, cover description). Ours does the
+// same on the book's own 5-column grid, in its ledger blue, with the ten
+// old-style figures where his title stood.
+const cg = makeGrid({ side: 'right' });
+const HAIR = 0.6, WHITE = '#f4f2ea';
+const coverItems = [];
+// the field matrix in white hairlines: verticals at every column edge...
+const ta = cg.typeArea;
+for (const col of cg.columns) for (const x of [col.x, col.x + col.w]) {
+  coverItems.push({ kind: 'block', rect: { x: x - HAIR / 2, y: ta.y, w: HAIR, h: ta.h }, fill: WHITE });
+}
+// ...horizontals: a PAIRED rule at the top of each field row (his baseline
+// zone), and one closing rule at the very foot
+for (const row of cg.rows) {
+  coverItems.push({ kind: 'rule', rect: { x: ta.x, y: row.y, w: ta.w, h: 0 }, width: HAIR, color: WHITE });
+  coverItems.push({ kind: 'rule', rect: { x: ta.x, y: row.y + 4, w: ta.w, h: 0 }, width: HAIR, color: WHITE });
+}
+coverItems.push({ kind: 'rule', rect: { x: ta.x, y: ta.y + ta.h, w: ta.w, h: 0 }, width: HAIR, color: WHITE });
+
+// Type hangs from the field tops, clear of the paired rules: each block starts
+// 10pt below its row top and stays inside its own row, so the glyphs cross the
+// verticals (his texture) but never a horizontal.
+const hung = (c, r, w, h) => { const f = cg.field(c, r, w, h); return { x: f.x, y: f.y + 10, w: f.w, h: f.h - 10 }; };
+coverItems.push(
+  // The figures span two field rows at 78pt, sized so their BASELINE stands
+  // just above the second row's paired rules: the old-style descenders of the
+  // 3, 4, 5, 7 and 9 hang through the baseline zone — chapter 6, performed.
+  { rect: cg.field(0, 1, 5, 2), kind: 'text', text: '0123456789', style: style(78, 11, { font: 'constantia' }), color: WHITE },
+  { rect: hung(0, 3, 5, 1), kind: 'text', text: 'THE NUMERAL', style: style(30, 6, { font: 'bahnschrift', weight: 'bold' }), color: WHITE },
+  { rect: hung(0, 4, 3, 1), kind: 'text', style: T.sub, color: WHITE,
+    text: 'An essay on the figures: the pebble, the tally, the nothing, the ledger, the square, the folio.' },
+  { rect: hung(0, 7, 3, 1), kind: 'text', style: T.caption, color: WHITE, text: 'GEVIERT · SEVEN CHAPTERS AND EIGHT PLATES' },
+);
+const cover = renderPage({ grid: cg, background: BLUE, items: coverItems });
 
 // ── colophon ──
 const colGrid = makeGrid({ side: (pages.length + 1) % 2 === 0 ? 'left' : 'right' });
