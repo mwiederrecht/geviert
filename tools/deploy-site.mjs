@@ -20,9 +20,8 @@ const BASE = 'https://geviert.melissawiederrecht.com';
 const run = (cmd) => execSync(cmd, { stdio: 'inherit' });
 
 run('npm run build');
-// THE FIELD, both editions. Plates are served as files here, not inlined.
-execFileSync('node', ['tools/build-field.mjs', 'site/public/field-a.html', '--edition=A', '--embed'], { stdio: 'inherit' });
-execFileSync('node', ['tools/build-field.mjs', 'site/public/field-b.html', '--edition=B', '--embed'], { stdio: 'inherit' });
+// THE MANUAL is the live book; its plates are served from /manual-plates.
+execFileSync('node', ['tools/build-manual.mjs', 'site/public/manual.html', '--embed'], { stdio: 'inherit' });
 execFileSync('node', ['tools/build-site.mjs'], { stdio: 'inherit' });
 
 // ── the em-dash gate ──
@@ -71,10 +70,11 @@ const checks = [
   ['/', 'text/html'],
   ['/canon', 'text/html'],
   ['/concepts/taste', 'text/html'],
-  ['/the-field', 'text/html'],
+  ['/manual-page', 'text/html'],
+  ['/manual.html', 'text/html'],
+  ['/docs', 'text/html'],
+  ['/manual-plates/spec-000.jpg', 'image/jpeg'],
   ['/geviert.js', 'javascript'],
-  ['/field-a.html', 'text/html'],
-  ['/field-b.html', 'text/html'],
   ['/field-plates/plate-03.jpg', 'image/jpeg'],
   ['/plates/stilleven-a.jpg', 'image/jpeg'],
   ['/pdf/stilleven.pdf', 'application/pdf'],

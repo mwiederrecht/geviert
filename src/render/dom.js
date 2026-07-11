@@ -200,7 +200,8 @@ export function renderDOM(page, container, { scale = 1, background, showGrid = f
         color: item.color ?? '#111',
         whiteSpace: 'pre',
         margin: '0',
-        textAlign: item.align === 'center' ? 'center' : '',
+        direction: item.dir === 'rtl' ? 'rtl' : '',
+        textAlign: item.align === 'center' ? 'center' : item.dir === 'rtl' ? 'right' : '',
       });
       // Justified lines. We know the line's words and its exact measure, so we
       // hand the browser the one number it needs — the extra space per gap —

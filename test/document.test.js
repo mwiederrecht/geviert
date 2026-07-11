@@ -205,3 +205,22 @@ test('pageBreak: each section opens a fresh page', () => {
   assert.ok(textOf(d.pages[1]).includes('Second section'));
   assert.ok(!textOf(d.pages[1]).includes('Third'), 'page 2 holds only section 2');
 });
+
+// RTL: the reading order of text columns runs right to left, ragged setting
+// falls on the left, and every text item carries its direction for the
+// renderer. (Shaping belongs to the renderer's text engine; the layout layer
+// is direction-aware arithmetic.)
+test('direction rtl: columns fill right to left and items carry dir', () => {
+  const d = composeDocument({
+    grid: () => presets.mb32(), styles: STYLES, seed: 'rtl',
+    story: Array(10).fill(PARA).join(' '),
+    direction: 'rtl', bodyAlign: 'justify',
+  });
+  const texts = d.pages[0].items.filter((i) => i.kind === 'text' && i.lines?.length && i.role !== 'folio');
+  assert.ok(texts.length >= 2, 'two columns of text on page one');
+  assert.ok(texts.every((t) => t.dir === 'rtl'), 'every run carries its direction');
+  // the FIRST-filled column is the rightmost: it holds the story opening
+  const first = texts.find((t) => t.lines.join(' ').includes(PARA.slice(0, 20)));
+  const rightmost = Math.max(...texts.map((t) => t.rect.x));
+  assert.equal(first.rect.x, rightmost, 'the story begins in the rightmost column');
+});

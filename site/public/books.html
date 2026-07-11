@@ -195,10 +195,11 @@ h1, h2 { margin-bottom: var(--m1); }
   <nav>
   <h5>The library</h5>
   <a class="nav" href="/">Overview</a>
+  <a class="nav" href="/docs">Documentation</a>
   <a class="nav" href="/canon">The canon, as code</a>
   <a class="nav" href="/books" aria-current="page">Books it has made</a>
   <h5>The live book</h5>
-  <a class="nav" href="/the-field">The Field · both editions</a>
+  <a class="nav" href="/manual-page">The Geviert Manual</a>
   <h5>One idea at a time</h5>
   <a class="nav" href="/concepts/measure">The column decides the face</a>
   <a class="nav" href="/concepts/line-breaking">Greedy vs Knuth–Plass</a>
@@ -215,11 +216,42 @@ h1, h2 { margin-bottom: var(--m1); }
 <section>
   <p class="label">Books it has made</p>
   <h1>Real books, composed by the library, printed to PDF.</h1>
-  <p>Nobody laid these pages out. Each is a story, a set of anchored figures, a grid, a
-    type system, and a seed, passed to one function, which returned pages. And each is a
-    different grid and face over the same machinery.</p>
+  <p>Each book is a manuscript, a set of anchored figures, a grid, a type system, and
+    a seed, passed to one function. Each uses a different grid and face over the same
+    machinery.</p>
   <div class="books">
     <figure class="book" style="margin:0">
+        <img src="plates/manual.jpg" alt="The red matrix cover of THE GEVIERT MANUAL: white grid lines and white type on red." width="640" height="906">
+        <div>
+          <h3>The Geviert Manual</h3>
+          <p>The library's account of itself: ten chapters of specification, plates
+            reproducing pages from every book on this shelf, the complete public API,
+            and the test suite by name. It also composes live,
+            <a href="/manual-page">on its own page</a>.</p>
+          <a class="dl" href="pdf/the-geviert-manual.pdf">PDF ↓</a>
+        </div>
+      </figure>
+    <figure class="book">
+      <img src="plates/field.jpg" alt="The title page of THE FIELD: a red em-quad frame and a strip of six field plates." width="640" height="906">
+      <div>
+        <h3>The Field</h3>
+        <p>An essay in seven chapters on where the grid came from and what it is
+          for: the field, the module, the measure, the margin. Twenty plates,
+          each a grid drawn by the library about itself.</p>
+        <a class="dl" href="pdf/the-field.pdf">PDF ↓</a>
+      </div>
+    </figure>
+    <figure class="book" style="margin:0">
+        <img src="plates/shabaka.jpg" alt="The title page of AL-SHABAKA: the Arabic word for grid, set huge under a green rule, right to left." width="640" height="906">
+        <div>
+          <h3>الشبكة · The Grid</h3>
+          <p>The library's first right-to-left setting: a short book on the grid,
+            in Arabic. Columns fill from the right, indents fall on the right,
+            justification stretches the spaces exactly as it does in Latin.</p>
+          <a class="dl" href="pdf/alshabaka.pdf">PDF ↓</a>
+        </div>
+      </figure>
+    <figure class="book">
         <img src="plates/margin.jpg" alt="A square page from THE MARGIN with a pull quote and rotated marginal text." width="640" height="640">
         <div>
           <h3>The Margin</h3>

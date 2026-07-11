@@ -1,0 +1,996 @@
+[
+ {
+  "file": "spec-000.jpg",
+  "source": "examples/out/bloom/fodder-00.svg",
+  "book": "bloom",
+  "seed": "fodder-2",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-001.jpg",
+  "source": "examples/out/bloom/fodder-01.svg",
+  "book": "bloom",
+  "seed": "fodder-2",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-002.jpg",
+  "source": "examples/out/bloom/fodder-02.svg",
+  "book": "bloom",
+  "seed": "fodder-2",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-003.jpg",
+  "source": "examples/out/bloom/fodder-03.svg",
+  "book": "bloom",
+  "seed": "fodder-2",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-004.jpg",
+  "source": "examples/out/bloom/fodder-04.svg",
+  "book": "bloom",
+  "seed": "fodder-2",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-005.jpg",
+  "source": "examples/out/bloom/fodder-05.svg",
+  "book": "bloom",
+  "seed": "fodder-2",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-006.jpg",
+  "source": "examples/out/bloom/fodder-06.svg",
+  "book": "bloom",
+  "seed": "fodder-2",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-007.jpg",
+  "source": "examples/out/bloom/fodder-07.svg",
+  "book": "bloom",
+  "seed": "fodder-2",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-008.jpg",
+  "source": "examples/out/book/book-00.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-009.jpg",
+  "source": "examples/out/book/book-01.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-010.jpg",
+  "source": "examples/out/book/book-02.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-011.jpg",
+  "source": "examples/out/book/book-03.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-012.jpg",
+  "source": "examples/out/book/book-04.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-013.jpg",
+  "source": "examples/out/book/book-05.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-014.jpg",
+  "source": "examples/out/book/book-06.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-015.jpg",
+  "source": "examples/out/book/book-07.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-016.jpg",
+  "source": "examples/out/book/book-08.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-017.jpg",
+  "source": "examples/out/book/essay-00.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-018.jpg",
+  "source": "examples/out/book/essay-01.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-019.jpg",
+  "source": "examples/out/book/essay-02.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-020.jpg",
+  "source": "examples/out/book/essay-03.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-021.jpg",
+  "source": "examples/out/book/essay-04.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-022.jpg",
+  "source": "examples/out/book/essay-05.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-023.jpg",
+  "source": "examples/out/book/essay-06.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-024.jpg",
+  "source": "examples/out/book/essay-07.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-025.jpg",
+  "source": "examples/out/book/essay-08.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-026.jpg",
+  "source": "examples/out/book/essay-09.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-027.jpg",
+  "source": "examples/out/book/essay-10.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-028.jpg",
+  "source": "examples/out/book/essay-11.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-029.jpg",
+  "source": "examples/out/book/essay-12.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-030.jpg",
+  "source": "examples/out/book/essay-13.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-031.jpg",
+  "source": "examples/out/book/essayB-00.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 1.4143
+ },
+ {
+  "file": "spec-032.jpg",
+  "source": "examples/out/book/essayB-01.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 1.4143
+ },
+ {
+  "file": "spec-033.jpg",
+  "source": "examples/out/book/essayB-02.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 1.4143
+ },
+ {
+  "file": "spec-034.jpg",
+  "source": "examples/out/book/essayB-03.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 1.4143
+ },
+ {
+  "file": "spec-035.jpg",
+  "source": "examples/out/book/essayB-04.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 1.4143
+ },
+ {
+  "file": "spec-036.jpg",
+  "source": "examples/out/book/essayB-05.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 1.4143
+ },
+ {
+  "file": "spec-037.jpg",
+  "source": "examples/out/book/essayB-06.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 1.4143
+ },
+ {
+  "file": "spec-038.jpg",
+  "source": "examples/out/book/essayB-07.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 1.4143
+ },
+ {
+  "file": "spec-039.jpg",
+  "source": "examples/out/book/essayB-08.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 1.4143
+ },
+ {
+  "file": "spec-040.jpg",
+  "source": "examples/out/book/essayB-09.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 1.4143
+ },
+ {
+  "file": "spec-041.jpg",
+  "source": "examples/out/book/essayB-10.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 1.4143
+ },
+ {
+  "file": "spec-042.jpg",
+  "source": "examples/out/book/essayB-11.svg",
+  "book": "book",
+  "seed": "stilleven-essay-1",
+  "aspect": 1.4143
+ },
+ {
+  "file": "spec-043.jpg",
+  "source": "examples/out/centering/centering-00.svg",
+  "book": "centering",
+  "seed": "centering-modern",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-044.jpg",
+  "source": "examples/out/centering/centering-01.svg",
+  "book": "centering",
+  "seed": "centering-modern",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-045.jpg",
+  "source": "examples/out/centering/centering-02.svg",
+  "book": "centering",
+  "seed": "centering-modern",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-046.jpg",
+  "source": "examples/out/centering/centering-03.svg",
+  "book": "centering",
+  "seed": "centering-modern",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-047.jpg",
+  "source": "examples/out/centering/centering-04.svg",
+  "book": "centering",
+  "seed": "centering-modern",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-048.jpg",
+  "source": "examples/out/centering/centering-05.svg",
+  "book": "centering",
+  "seed": "centering-modern",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-049.jpg",
+  "source": "examples/out/centering/centering-06.svg",
+  "book": "centering",
+  "seed": "centering-modern",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-050.jpg",
+  "source": "examples/out/centering/centering-07.svg",
+  "book": "centering",
+  "seed": "centering-modern",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-051.jpg",
+  "source": "examples/out/centering/centering-grid-shown.svg",
+  "book": "centering",
+  "seed": "centering-modern",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-052.jpg",
+  "source": "examples/out/centering/modern-00.svg",
+  "book": "centering",
+  "seed": "centering-modern",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-053.jpg",
+  "source": "examples/out/centering/modern-01.svg",
+  "book": "centering",
+  "seed": "centering-modern",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-054.jpg",
+  "source": "examples/out/centering/modern-02.svg",
+  "book": "centering",
+  "seed": "centering-modern",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-055.jpg",
+  "source": "examples/out/centering/modern-03.svg",
+  "book": "centering",
+  "seed": "centering-modern",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-056.jpg",
+  "source": "examples/out/centering/modern-04.svg",
+  "book": "centering",
+  "seed": "centering-modern",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-057.jpg",
+  "source": "examples/out/centering/modern-05.svg",
+  "book": "centering",
+  "seed": "centering-modern",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-058.jpg",
+  "source": "examples/out/centering/modern-06.svg",
+  "book": "centering",
+  "seed": "centering-modern",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-059.jpg",
+  "source": "examples/out/centering/modern-07.svg",
+  "book": "centering",
+  "seed": "centering-modern",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-060.jpg",
+  "source": "examples/out/centering/modern-08.svg",
+  "book": "centering",
+  "seed": "centering-modern",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-061.jpg",
+  "source": "examples/out/centering/modern-09.svg",
+  "book": "centering",
+  "seed": "centering-modern",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-062.jpg",
+  "source": "examples/out/centering/modern-10.svg",
+  "book": "centering",
+  "seed": "centering-modern",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-063.jpg",
+  "source": "examples/out/centering/modern-grid-shown.svg",
+  "book": "centering",
+  "seed": "centering-modern",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-064.jpg",
+  "source": "examples/out/charts/charts-00.svg",
+  "book": "charts",
+  "seed": "tables-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-065.jpg",
+  "source": "examples/out/charts/charts-01.svg",
+  "book": "charts",
+  "seed": "tables-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-066.jpg",
+  "source": "examples/out/charts/charts-02.svg",
+  "book": "charts",
+  "seed": "tables-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-067.jpg",
+  "source": "examples/out/charts/charts-03.svg",
+  "book": "charts",
+  "seed": "tables-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-068.jpg",
+  "source": "examples/out/charts/charts-04.svg",
+  "book": "charts",
+  "seed": "tables-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-069.jpg",
+  "source": "examples/out/charts/charts-05.svg",
+  "book": "charts",
+  "seed": "tables-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-070.jpg",
+  "source": "examples/out/charts/charts-06.svg",
+  "book": "charts",
+  "seed": "tables-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-071.jpg",
+  "source": "examples/out/charts/charts-07.svg",
+  "book": "charts",
+  "seed": "tables-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-072.jpg",
+  "source": "examples/out/charts/charts-08.svg",
+  "book": "charts",
+  "seed": "tables-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-073.jpg",
+  "source": "examples/out/charts/charts-09.svg",
+  "book": "charts",
+  "seed": "tables-1",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-074.jpg",
+  "source": "examples/out/document/page-1-grid.svg",
+  "book": "document",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-075.jpg",
+  "source": "examples/out/document/page-1.svg",
+  "book": "document",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-076.jpg",
+  "source": "examples/out/document/page-2-grid.svg",
+  "book": "document",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-077.jpg",
+  "source": "examples/out/document/page-2.svg",
+  "book": "document",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-078.jpg",
+  "source": "examples/out/layout-edition-1.svg",
+  "book": "layout-edition-1.svg",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-079.jpg",
+  "source": "examples/out/layout-edition-10.svg",
+  "book": "layout-edition-10.svg",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-080.jpg",
+  "source": "examples/out/layout-edition-11.svg",
+  "book": "layout-edition-11.svg",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-081.jpg",
+  "source": "examples/out/layout-edition-12.svg",
+  "book": "layout-edition-12.svg",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-082.jpg",
+  "source": "examples/out/layout-edition-2.svg",
+  "book": "layout-edition-2.svg",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-083.jpg",
+  "source": "examples/out/layout-edition-3.svg",
+  "book": "layout-edition-3.svg",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-084.jpg",
+  "source": "examples/out/layout-edition-4.svg",
+  "book": "layout-edition-4.svg",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-085.jpg",
+  "source": "examples/out/layout-edition-5.svg",
+  "book": "layout-edition-5.svg",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-086.jpg",
+  "source": "examples/out/layout-edition-6.svg",
+  "book": "layout-edition-6.svg",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-087.jpg",
+  "source": "examples/out/layout-edition-7.svg",
+  "book": "layout-edition-7.svg",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-088.jpg",
+  "source": "examples/out/layout-edition-8.svg",
+  "book": "layout-edition-8.svg",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-089.jpg",
+  "source": "examples/out/layout-edition-9.svg",
+  "book": "layout-edition-9.svg",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-090.jpg",
+  "source": "examples/out/margin/margin-00.svg",
+  "book": "margin",
+  "seed": "margin-1",
+  "aspect": 1
+ },
+ {
+  "file": "spec-091.jpg",
+  "source": "examples/out/margin/margin-01.svg",
+  "book": "margin",
+  "seed": "margin-1",
+  "aspect": 1
+ },
+ {
+  "file": "spec-092.jpg",
+  "source": "examples/out/margin/margin-02.svg",
+  "book": "margin",
+  "seed": "margin-1",
+  "aspect": 1
+ },
+ {
+  "file": "spec-093.jpg",
+  "source": "examples/out/margin/margin-03.svg",
+  "book": "margin",
+  "seed": "margin-1",
+  "aspect": 1
+ },
+ {
+  "file": "spec-094.jpg",
+  "source": "examples/out/margin/margin-04.svg",
+  "book": "margin",
+  "seed": "margin-1",
+  "aspect": 1
+ },
+ {
+  "file": "spec-095.jpg",
+  "source": "examples/out/margin/margin-05.svg",
+  "book": "margin",
+  "seed": "margin-1",
+  "aspect": 1
+ },
+ {
+  "file": "spec-096.jpg",
+  "source": "examples/out/margin/margin-06.svg",
+  "book": "margin",
+  "seed": "margin-1",
+  "aspect": 1
+ },
+ {
+  "file": "spec-097.jpg",
+  "source": "examples/out/margin/margin-07.svg",
+  "book": "margin",
+  "seed": "margin-1",
+  "aspect": 1
+ },
+ {
+  "file": "spec-098.jpg",
+  "source": "examples/out/margin/margin-08.svg",
+  "book": "margin",
+  "seed": "margin-1",
+  "aspect": 1
+ },
+ {
+  "file": "spec-099.jpg",
+  "source": "examples/out/margin/margin-09.svg",
+  "book": "margin",
+  "seed": "margin-1",
+  "aspect": 1
+ },
+ {
+  "file": "spec-100.jpg",
+  "source": "examples/out/margin/margin-10.svg",
+  "book": "margin",
+  "seed": "margin-1",
+  "aspect": 1
+ },
+ {
+  "file": "spec-101.jpg",
+  "source": "examples/out/margin/margin-grid-shown.svg",
+  "book": "margin",
+  "seed": "margin-1",
+  "aspect": 1
+ },
+ {
+  "file": "spec-102.jpg",
+  "source": "examples/out/mb20.svg",
+  "book": "mb20.svg",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-103.jpg",
+  "source": "examples/out/mb32.svg",
+  "book": "mb32.svg",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-104.jpg",
+  "source": "examples/out/mb8.svg",
+  "book": "mb8.svg",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-105.jpg",
+  "source": "examples/out/mobile-58-units.svg",
+  "book": "mobile-58-units.svg",
+  "seed": "as published",
+  "aspect": 1
+ },
+ {
+  "file": "spec-106.jpg",
+  "source": "examples/out/mobile-58.svg",
+  "book": "mobile-58.svg",
+  "seed": "as published",
+  "aspect": 1
+ },
+ {
+  "file": "spec-107.jpg",
+  "source": "examples/out/numeral/numeral-00.svg",
+  "book": "numeral",
+  "seed": "numeral-3",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-108.jpg",
+  "source": "examples/out/numeral/numeral-01.svg",
+  "book": "numeral",
+  "seed": "numeral-3",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-109.jpg",
+  "source": "examples/out/numeral/numeral-02.svg",
+  "book": "numeral",
+  "seed": "numeral-3",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-110.jpg",
+  "source": "examples/out/numeral/numeral-03.svg",
+  "book": "numeral",
+  "seed": "numeral-3",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-111.jpg",
+  "source": "examples/out/numeral/numeral-04.svg",
+  "book": "numeral",
+  "seed": "numeral-3",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-112.jpg",
+  "source": "examples/out/numeral/numeral-05.svg",
+  "book": "numeral",
+  "seed": "numeral-3",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-113.jpg",
+  "source": "examples/out/numeral/numeral-06.svg",
+  "book": "numeral",
+  "seed": "numeral-3",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-114.jpg",
+  "source": "examples/out/numeral/numeral-07.svg",
+  "book": "numeral",
+  "seed": "numeral-3",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-115.jpg",
+  "source": "examples/out/numeral/numeral-08.svg",
+  "book": "numeral",
+  "seed": "numeral-3",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-116.jpg",
+  "source": "examples/out/numeral/numeral-09.svg",
+  "book": "numeral",
+  "seed": "numeral-3",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-117.jpg",
+  "source": "examples/out/numeral/numeral-10.svg",
+  "book": "numeral",
+  "seed": "numeral-3",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-118.jpg",
+  "source": "examples/out/numeral/numeral-11.svg",
+  "book": "numeral",
+  "seed": "numeral-3",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-119.jpg",
+  "source": "examples/out/numeral/numeral-12.svg",
+  "book": "numeral",
+  "seed": "numeral-3",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-120.jpg",
+  "source": "examples/out/pages/edition-1-grid.svg",
+  "book": "pages",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-121.jpg",
+  "source": "examples/out/pages/edition-1.svg",
+  "book": "pages",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-122.jpg",
+  "source": "examples/out/pages/edition-2-grid.svg",
+  "book": "pages",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-123.jpg",
+  "source": "examples/out/pages/edition-2.svg",
+  "book": "pages",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-124.jpg",
+  "source": "examples/out/pages/edition-3-grid.svg",
+  "book": "pages",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-125.jpg",
+  "source": "examples/out/pages/edition-3.svg",
+  "book": "pages",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-126.jpg",
+  "source": "examples/out/pages/edition-4-grid.svg",
+  "book": "pages",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-127.jpg",
+  "source": "examples/out/pages/edition-4.svg",
+  "book": "pages",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-128.jpg",
+  "source": "examples/out/pages/edition-5-grid.svg",
+  "book": "pages",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-129.jpg",
+  "source": "examples/out/pages/edition-5.svg",
+  "book": "pages",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-130.jpg",
+  "source": "examples/out/pages/edition-6-grid.svg",
+  "book": "pages",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-131.jpg",
+  "source": "examples/out/pages/edition-6.svg",
+  "book": "pages",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-132.jpg",
+  "source": "examples/out/pages/plate-mb74.svg",
+  "book": "pages",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-133.jpg",
+  "source": "examples/out/pages/plate-mb89.svg",
+  "book": "pages",
+  "seed": "as published",
+  "aspect": 0.7071
+ },
+ {
+  "file": "spec-134.jpg",
+  "source": "examples/out/pages/poster-mobile-skeleton.svg",
+  "book": "pages",
+  "seed": "as published",
+  "aspect": 1
+ },
+ {
+  "file": "spec-135.jpg",
+  "source": "examples/out/pages/poster-mobile.svg",
+  "book": "pages",
+  "seed": "as published",
+  "aspect": 1
+ },
+ {
+  "file": "spec-136.jpg",
+  "source": "examples/out/shabaka/shabaka-00.svg",
+  "book": "shabaka",
+  "seed": "shabaka-1",
+  "aspect": 0.7048
+ },
+ {
+  "file": "spec-137.jpg",
+  "source": "examples/out/shabaka/shabaka-01.svg",
+  "book": "shabaka",
+  "seed": "shabaka-1",
+  "aspect": 0.7048
+ },
+ {
+  "file": "spec-138.jpg",
+  "source": "examples/out/shabaka/shabaka-02.svg",
+  "book": "shabaka",
+  "seed": "shabaka-1",
+  "aspect": 0.7048
+ },
+ {
+  "file": "spec-139.jpg",
+  "source": "examples/out/shabaka/shabaka-03.svg",
+  "book": "shabaka",
+  "seed": "shabaka-1",
+  "aspect": 0.7048
+ },
+ {
+  "file": "spec-140.jpg",
+  "source": "examples/out/shabaka/shabaka-04.svg",
+  "book": "shabaka",
+  "seed": "shabaka-1",
+  "aspect": 0.7048
+ },
+ {
+  "file": "spec-141.jpg",
+  "source": "examples/out/shabaka/shabaka-05.svg",
+  "book": "shabaka",
+  "seed": "shabaka-1",
+  "aspect": 0.7048
+ }
+]

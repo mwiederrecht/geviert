@@ -25,7 +25,7 @@ export function folio(g, pageNumber, { placement = 'second-column', lines = 2, s
   }
   else if (placement === 'center') rect.x = ta.x + ta.w / 2 - numW / 2;
   else throw new Error(`folio: unknown placement '${placement}'`);
-  return { kind: 'text', rect, text: String(pageNumber), lines: [String(pageNumber)], style: st };
+  return { kind: 'text', role: 'folio', rect, text: String(pageNumber), lines: [String(pageNumber)], style: st };
 }
 
 // Caption below a picture (the empty-line gutter carries captions, MB pp.63,

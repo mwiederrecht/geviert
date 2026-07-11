@@ -102,6 +102,29 @@ function chartItem(rect, item) {
   return s;
 }
 
+// RTL justification: the words stand in logical order but are laid RIGHT to
+// LEFT, each anchored at its end, so the visual order is Arabic reading order
+// and the spaces stretch exactly as they do in LTR setting. Shaping happens
+// inside each word, which spaces never interrupt.
+function justifyLineRTL(line, leftX, baseline, width, st, limits, rightX) {
+  const words = line.split(' ');
+  const inkW = words.reduce((n, w) => n + measure(w, st), 0);
+  const gaps = words.length - 1;
+  const space = gaps > 0 ? (width - inkW) / gaps : 0;
+  const natural = measure(' ', st);
+  const MIN = natural * (limits?.shrink ?? 0.55), MAX = natural * (limits?.stretch ?? 4);
+  if (space > MAX || space < MIN) {
+    return `<text x="${f(rightX)}" y="${f(baseline)}">${esc(line)}</text>`;
+  }
+  // each word starts at its own right edge; 'start' is the right under rtl
+  let cx = rightX, out = '';
+  for (const w of words) {
+    out += `<text x="${f(cx)}" y="${f(baseline)}">${esc(w)}</text>`;
+    cx -= measure(w, st) + space;
+  }
+  return out;
+}
+
 function textItem(rect, item) {
   const st = item.style;
   if (!st || !st.lineHeight) throw new Error(`text item needs a style() (got: ${JSON.stringify(st)})`);
@@ -141,20 +164,29 @@ function textItem(rect, item) {
     (st.weight && st.weight !== 'normal' ? ` font-weight="${st.weight === 'semibold' ? 600 : st.weight}"` : '') +
     (st.italic ? ' font-style="italic"' : '');
   const fill = item.color ?? '#111';
+  const rtl = item.dir === 'rtl';
+  // Under direction:rtl the anchor's 'start' IS the right edge, so rtl text
+  // keeps the default anchor and simply starts from the right.
   const anchor = item.align === 'center' ? ` text-anchor="middle"` : '';
-  const tx = item.align === 'center' ? rect.x + rect.w / 2 : rect.x;
+  const tx = item.align === 'center' ? rect.x + rect.w / 2 : rtl ? rect.x + rect.w : rect.x;
 
-  let s = tintSvg + `<g ${fontAttrs} fill="${fill}"${anchor}>`;
+  // In RTL the bidi paragraph direction must be declared, or SVG resolves
+  // neutrals (commas, periods, parentheses) against an LTR default and every
+  // trailing mark jumps to the wrong end of its word.
+  let s = tintSvg + `<g ${fontAttrs} fill="${fill}"${anchor}${rtl ? ' direction="rtl"' : ''}>`;
   lines.forEach((line, i) => {
     const baseline = rect.y + (startSlot + i + 1) * lh - descent;
-    const lineX = item.indents?.[i] != null ? tx + item.indents[i] : tx;
+    // an indent shortens the line from its READING side: the left in LTR, the
+    // right in RTL (a first-line indent is a first-line indent either way)
+    const lineX = item.indents?.[i] != null ? (rtl ? tx - item.indents[i] : tx + item.indents[i]) : tx;
     const lineW = item.indents?.[i] != null ? rect.w - item.indents[i] : rect.w;
     // Justified setting (MB p.80: "lines can be set flush right and left").
     // The last line of a paragraph never justifies; nor does a single word.
     // A block carries many paragraphs, so it must tell us where they end.
     const isLast = i === lines.length - 1 || item.flush?.[i] === true;
     if (item.align === 'justify' && !isLast && line.includes(' ')) {
-      s += justifyLine(line, lineX, baseline, lineW, st, item.justify);
+      s += rtl ? justifyLineRTL(line, rect.x, baseline, lineW, st, item.justify, lineX)
+               : justifyLine(line, lineX, baseline, lineW, st, item.justify);
     } else {
       s += `<text x="${f(lineX)}" y="${f(baseline)}">${esc(line)}</text>`;
     }

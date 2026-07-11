@@ -1,0 +1,14 @@
+import puppeteer from 'puppeteer-core';
+import { existsSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find((p) => p && existsSync(p));
+const browser = await puppeteer.launch({ headless: 'new', executablePath: CHROME });
+const page = await browser.newPage();
+await page.goto(pathToFileURL(process.cwd() + '/examples/out/manual/_print.html').href, { waitUntil: 'networkidle0' });
+await page.waitForFunction(() => document.title === 'READY', { timeout: 120000 });
+await new Promise((r) => setTimeout(r, 3000));
+await page.pdf({ path: 'examples/out/manual/THE-GEVIERT-MANUAL.pdf', width: '210mm', height: '297mm', printBackground: true, margin: { top: 0, bottom: 0, left: 0, right: 0 } });
+const first = await page.$('.pg');
+await first.screenshot({ path: 'site/public/plates/manual.jpg', type: 'jpeg', quality: 80 });
+await browser.close();
+console.log('examples/out/manual/THE-GEVIERT-MANUAL.pdf');

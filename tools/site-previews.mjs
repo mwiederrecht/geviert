@@ -23,6 +23,7 @@ const SHOTS = [
   ['examples/out/margin/margin-00.svg', 'margin.png', 640],
   ['examples/out/numeral/numeral-00.svg', 'numeral.png', 640],
   ['examples/out/charts/charts-00.svg', 'tables.png', 640],
+  ['examples/out/shabaka/shabaka-00.svg', 'shabaka.png', 640],
 ];
 
 const out = 'site/public/plates';

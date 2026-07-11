@@ -53,6 +53,10 @@ export function composeDocument({
   dispositions = { bands: [0, 1, 2], bandPull: 1.5, heroChance: 0.3, heroPull: 1.0 },
   // 'left' (ragged, the book's own demos) or 'justify' (flush both sides, MB p.80)
   bodyAlign = 'left',
+  // 'ltr' or 'rtl'. In RTL the reading order of text columns runs right to
+  // left across the page, ragged setting falls on the LEFT, first-line
+  // indents fall on the right, and justification stretches identically.
+  direction = 'ltr',
   // A text strip shallower than this many lines is left empty, never filled.
   // Two lines alone in a column still read as a fragment; three is the least
   // that reads as a column of prose.
@@ -486,7 +490,10 @@ export function composeDocument({
     // whose first row carries a caption band starts below it, whole lines.
     const span = colStep;
     const segments = [];
-    for (let c = colOffset; c + span <= colLimit; c += span) {
+    const starts = [];
+    for (let c = colOffset; c + span <= colLimit; c += span) starts.push(c);
+    if (direction === 'rtl') starts.reverse();   // the first column is the rightmost
+    for (const c of starts) {
       let runStart = null;
       for (let r = 0; r <= R; r++) {
         // a text column of `span` grid columns is free only where ALL of its
@@ -519,7 +526,7 @@ export function composeDocument({
           // A box may hold lines in several styles (titled paragraphs, MB
           // pp.46-47). Split it into runs of one style each, so a renderer
           // still sees what it always saw: one rect, one style, some lines.
-          items.push(...boxRuns(b, styles, bodyAlign, ink, { justify, titleRule }));
+          items.push(...boxRuns(b, styles, bodyAlign, ink, { justify, titleRule, direction }));
           // The flow engine says exactly where each initial landed. `slot` is
           // its vertical offset in body lines (a title above it may be taller
           // than its line count).
@@ -550,7 +557,11 @@ export function composeDocument({
       if (remaining) {
         const flow = flowText(remaining, segments, styles.body);
         for (const b of flow.boxes) {
-          if (b.lines.length) items.push({ kind: 'text', rect: b.rect, lines: b.lines, text: '', style: styles.body });
+          if (!b.lines.length) continue;
+          const it = { kind: 'text', rect: b.rect, lines: b.lines, text: '', style: styles.body, align: bodyAlign };
+          if (bodyAlign === 'justify') it.justify = justify;
+          if (direction === 'rtl') it.dir = 'rtl';
+          items.push(it);
         }
         cursor = words.length - flow.overflowWords;
       }
@@ -637,6 +648,7 @@ function boxRuns(b, styles, bodyAlign, ink, opts = {}) {
       indents: b.indents.slice(i, j), flush: b.flush.slice(i, j),
     };
     if (opts.justify && item.align === 'justify') item.justify = opts.justify;
+    if (opts.direction === 'rtl') item.dir = 'rtl';
     if (role) {
       item.role = role;
       if (styles[role]?.color) item.color = styles[role].color;

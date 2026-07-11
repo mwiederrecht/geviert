@@ -1680,6 +1680,23 @@ var Geviert = (() => {
     s += `<line x1="${f2(rect.x)}" y1="${f2(axisY)}" x2="${f2(rect.x + rect.w)}" y2="${f2(axisY)}" stroke="${item.color ?? "#111"}" stroke-width="${item.axisWidth ?? 0.75}"/>`;
     return s;
   }
+  function justifyLineRTL(line, leftX, baseline, width, st, limits, rightX) {
+    const words = line.split(" ");
+    const inkW = words.reduce((n, w) => n + measure(w, st), 0);
+    const gaps = words.length - 1;
+    const space = gaps > 0 ? (width - inkW) / gaps : 0;
+    const natural = measure(" ", st);
+    const MIN = natural * (limits?.shrink ?? 0.55), MAX = natural * (limits?.stretch ?? 4);
+    if (space > MAX || space < MIN) {
+      return `<text x="${f2(rightX)}" y="${f2(baseline)}">${esc2(line)}</text>`;
+    }
+    let cx = rightX, out = "";
+    for (const w of words) {
+      out += `<text x="${f2(cx)}" y="${f2(baseline)}">${esc2(w)}</text>`;
+      cx -= measure(w, st) + space;
+    }
+    return out;
+  }
   function textItem(rect, item) {
     const st = item.style;
     if (!st || !st.lineHeight) throw new Error(`text item needs a style() (got: ${JSON.stringify(st)})`);
@@ -1705,16 +1722,17 @@ var Geviert = (() => {
     const startSlot = item.anchor === "bottom" ? maxLines - lines.length : 0;
     const fontAttrs = `font-family='${m.family.replace(/'/g, "")}' font-size="${f2(st.size)}"` + (st.weight && st.weight !== "normal" ? ` font-weight="${st.weight === "semibold" ? 600 : st.weight}"` : "") + (st.italic ? ' font-style="italic"' : "");
     const fill = item.color ?? "#111";
+    const rtl = item.dir === "rtl";
     const anchor = item.align === "center" ? ` text-anchor="middle"` : "";
-    const tx = item.align === "center" ? rect.x + rect.w / 2 : rect.x;
-    let s = tintSvg + `<g ${fontAttrs} fill="${fill}"${anchor}>`;
+    const tx = item.align === "center" ? rect.x + rect.w / 2 : rtl ? rect.x + rect.w : rect.x;
+    let s = tintSvg + `<g ${fontAttrs} fill="${fill}"${anchor}${rtl ? ' direction="rtl"' : ""}>`;
     lines.forEach((line, i) => {
       const baseline = rect.y + (startSlot + i + 1) * lh - descent;
-      const lineX = item.indents?.[i] != null ? tx + item.indents[i] : tx;
+      const lineX = item.indents?.[i] != null ? rtl ? tx - item.indents[i] : tx + item.indents[i] : tx;
       const lineW = item.indents?.[i] != null ? rect.w - item.indents[i] : rect.w;
       const isLast = i === lines.length - 1 || item.flush?.[i] === true;
       if (item.align === "justify" && !isLast && line.includes(" ")) {
-        s += justifyLine(line, lineX, baseline, lineW, st, item.justify);
+        s += rtl ? justifyLineRTL(line, rect.x, baseline, lineW, st, item.justify, lineX) : justifyLine(line, lineX, baseline, lineW, st, item.justify);
       } else {
         s += `<text x="${f2(lineX)}" y="${f2(baseline)}">${esc2(line)}</text>`;
       }
@@ -1966,7 +1984,8 @@ var Geviert = (() => {
           color: item.color ?? "#111",
           whiteSpace: "pre",
           margin: "0",
-          textAlign: item.align === "center" ? "center" : ""
+          direction: item.dir === "rtl" ? "rtl" : "",
+          textAlign: item.align === "center" ? "center" : item.dir === "rtl" ? "right" : ""
         });
         el.textContent = line + (isLast ? "" : " ");
         if (item.align === "justify" && !isLast && line.includes(" ")) {
@@ -2536,7 +2555,7 @@ var Geviert = (() => {
       rect.x = side === "left" ? ta.x : ta.x + ta.w - numW;
     } else if (placement === "center") rect.x = ta.x + ta.w / 2 - numW / 2;
     else throw new Error(`folio: unknown placement '${placement}'`);
-    return { kind: "text", rect, text: String(pageNumber), lines: [String(pageNumber)], style: st };
+    return { kind: "text", role: "folio", rect, text: String(pageNumber), lines: [String(pageNumber)], style: st };
   }
   function captionBelow(imageRect, text, st, { lines = 2, gapLines = 1 } = {}) {
     const lh = st.lineHeight;
@@ -2647,6 +2666,10 @@ var Geviert = (() => {
     dispositions = { bands: [0, 1, 2], bandPull: 1.5, heroChance: 0.3, heroPull: 1 },
     // 'left' (ragged, the book's own demos) or 'justify' (flush both sides, MB p.80)
     bodyAlign = "left",
+    // 'ltr' or 'rtl'. In RTL the reading order of text columns runs right to
+    // left across the page, ragged setting falls on the LEFT, first-line
+    // indents fall on the right, and justification stretches identically.
+    direction = "ltr",
     // A text strip shallower than this many lines is left empty, never filled.
     // Two lines alone in a column still read as a fragment; three is the least
     // that reads as a column of prose.
@@ -3008,7 +3031,10 @@ var Geviert = (() => {
       }
       const span = colStep;
       const segments = [];
-      for (let c = colOffset; c + span <= colLimit; c += span) {
+      const starts = [];
+      for (let c = colOffset; c + span <= colLimit; c += span) starts.push(c);
+      if (direction === "rtl") starts.reverse();
+      for (const c of starts) {
         let runStart = null;
         for (let r = 0; r <= R; r++) {
           let free = r < R;
@@ -3032,7 +3058,7 @@ var Geviert = (() => {
           const flow = flowParagraphs(paraQueue, segments, styles.body, { mode: bodyAlign === "justify" ? "justify" : "left", minLines: 2, styles, device: paragraphDevice, indentWidth });
           flow.boxes.forEach((b, bi) => {
             if (!b.lines.length) return;
-            items.push(...boxRuns(b, styles, bodyAlign, ink, { justify, titleRule }));
+            items.push(...boxRuns(b, styles, bodyAlign, ink, { justify, titleRule, direction }));
             for (const ini of flow.initials.filter((x) => x.box === bi)) {
               items.push({
                 kind: "text",
@@ -3062,7 +3088,11 @@ var Geviert = (() => {
         if (remaining) {
           const flow = flowText(remaining, segments, styles.body);
           for (const b of flow.boxes) {
-            if (b.lines.length) items.push({ kind: "text", rect: b.rect, lines: b.lines, text: "", style: styles.body });
+            if (!b.lines.length) continue;
+            const it = { kind: "text", rect: b.rect, lines: b.lines, text: "", style: styles.body, align: bodyAlign };
+            if (bodyAlign === "justify") it.justify = justify;
+            if (direction === "rtl") it.dir = "rtl";
+            items.push(it);
           }
           cursor = words.length - flow.overflowWords;
         }
@@ -3139,6 +3169,7 @@ var Geviert = (() => {
         flush: b.flush.slice(i, j)
       };
       if (opts.justify && item.align === "justify") item.justify = opts.justify;
+      if (opts.direction === "rtl") item.dir = "rtl";
       if (role) {
         item.role = role;
         if (styles[role]?.color) item.color = styles[role].color;

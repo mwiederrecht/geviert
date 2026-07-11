@@ -24,6 +24,7 @@ import { FIELD, CAPTIONS } from '../examples/field/field-text.mjs';
 
 const out = process.argv[2] ?? 'field.html';
 const embed = process.argv.includes('--embed');
+const print = process.argv.includes('--print');
 const inline = process.argv.includes('--inline');
 const edition = (process.argv.find((a) => a.startsWith('--edition='))?.split('=')[1] ?? 'A').toUpperCase();
 
@@ -53,7 +54,7 @@ const ED = {
     sub: 'A4 portrait · six columns · nine rows · composed at print size',
     page: A4,
     margins: { inner: 54, head: 58, outer: 76, tail: 92 },   // the mass floats high (MB p.51)
-    paper: '#100f0d', ink: '#e9e3d2', accent: '#c8102e', chrome: '#1a1917',
+    paper: '#f4f1e8', ink: '#1c1c1f', accent: '#c8102e', chrome: '#dedbd2',
     body: "Georgia, 'Iowan Old Style', 'Times New Roman', serif",
     display: "'Helvetica Neue', Helvetica, Arial, sans-serif",
     grid: { columns: 6, rows: 9, gutter: 14, textSpan: 2 },
@@ -224,8 +225,13 @@ function compose() {
   {
     const tg = makeGrid({ side: 'right' });
     const ta = tg.typeArea;
+    const lastCol = tg.columns[tg.columns.length - 1];
+    const quad = Math.min(lastCol.w, tg.rows[0].h);
     const items = [
       { kind: 'rule', rect: { x: ta.x, y: tg.field(0, 1, 1, 1).y, w: ta.w, h: 0 }, width: 2, color: ED.accent },
+      // the em quad itself, drawn as the red square it is, on the fore corner
+      { kind: 'frame', rect: { x: lastCol.x + lastCol.w - quad, y: tg.field(0, 1, 1, 1).y + 14, w: quad, h: quad },
+        width: 3, color: ED.accent },
       { kind: 'text', rect: { ...tg.field(0, 1, cols, 2), y: tg.field(0, 1, 1, 1).y + 14 },
         text: 'THE FIELD', style: G.style(56, 16, { font: 'sans', weight: 'bold' }), color: ED.ink },
       { kind: 'text', rect: tg.field(0, 3, Math.min(4, cols), 1), style: T.body,
@@ -233,6 +239,13 @@ function compose() {
       { kind: 'text', rect: tg.field(0, spec.rows - 1, Math.min(4, cols), 1), style: T.caption,
         text: 'GEVIERT · TWENTY PLATES · ' + seed.toUpperCase(), color: ED.accent },
     ];
+    // a strip of the book's own plates across a low band, each one field wide
+    const stripRow = spec.rows - 3;
+    for (let c = 0; c < cols; c++) {
+      const fr = tg.field(c, stripRow, 1, 1);
+      items.push({ kind: 'image', rect: fr, href: PLATES[(c * 3) % PLATES.length].href, fit: 'cover' });
+      items.push({ kind: 'frame', rect: fr, width: 0.6, color: ED.ink });
+    }
     pages.unshift({ number: 0, grid: tg, side: 'right', items });
   }
 
@@ -244,7 +257,7 @@ function compose() {
     if (!pg.plate) continue;
     const g2 = pg.grid, ta2 = g2.typeArea;
     const HAIR = 0.6;
-    const tone = ED.paper === '#100f0d' ? '#1d1b18' : '#e2dfd6';
+    const tone = ED.paper === '#f4f1e8' ? '#e4e0d4' : '#e2dfd6';
     const matrix = [];
     for (const col of g2.columns) for (const x of [col.x, col.x + col.w]) {
       matrix.push({ kind: 'block', rect: { x: x - HAIR / 2, y: ta2.y, w: HAIR, h: ta2.h }, fill: tone });
@@ -344,6 +357,20 @@ document.getElementById('regrid').onclick = () => { spec = randomGrid(); seed = 
 // book you were reading.
 let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(draw, 140); });
 compose();
+
+// print mode: replace the app with every leaf as an SVG at true size
+if (__PRINT__) {
+  document.querySelector('header').remove();
+  stage.remove();
+  const holder = document.createElement('div');
+  document.body.appendChild(holder);
+  holder.innerHTML = pages.map((p) => '<div class="pg">' +
+    G.renderPage({ grid: p.grid, items: p.items, background: ED.paper }) + '</div>').join('');
+  const st2 = document.createElement('style');
+  st2.textContent = '@page{size:210mm 297mm;margin:0}html,body{margin:0;background:#fff}.pg{width:210mm;height:297mm;page-break-after:always}svg{display:block;width:210mm;height:297mm}';
+  document.head.appendChild(st2);
+  document.title = 'READY';
+}
 `;
 
 const HEAD = `<meta charset="utf-8">
@@ -384,6 +411,7 @@ const HEAD = `<meta charset="utf-8">
 <div id="stage"></div>`;
 
 const app = APP
+  .replace('__PRINT__', print ? 'true' : 'false')
   .replace('__PLATES__', JSON.stringify(PLATES))
   .replace('__CREDITS__', JSON.stringify(CREDITS.map((c) => ({ plate: c.plate, artist: c.artist, title: c.title }))))
   .replace('__CAPTIONS__', JSON.stringify(CAPTIONS))

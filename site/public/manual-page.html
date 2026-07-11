@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Field, live · Geviert</title>
+<title>The Geviert Manual · Geviert</title>
 <meta name="description" content="Parameterized graphic design on Swiss grids: Gerstner's programmes and Müller-Brockmann's modular grid as a constraint system.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23111'/><rect x='18' y='18' width='64' height='64' fill='none' stroke='%23c8102e' stroke-width='7'/></svg>">
 <style>/* ─── Geviert's site: ink on paper, and the grid drawn in red so it can be
@@ -195,10 +195,11 @@ h1, h2 { margin-bottom: var(--m1); }
   <nav>
   <h5>The library</h5>
   <a class="nav" href="/">Overview</a>
+  <a class="nav" href="/docs">Documentation</a>
   <a class="nav" href="/canon">The canon, as code</a>
   <a class="nav" href="/books">Books it has made</a>
   <h5>The live book</h5>
-  <a class="nav" href="/the-field" aria-current="page">The Field · both editions</a>
+  <a class="nav" href="/manual-page" aria-current="page">The Geviert Manual</a>
   <h5>One idea at a time</h5>
   <a class="nav" href="/concepts/measure">The column decides the face</a>
   <a class="nav" href="/concepts/line-breaking">Greedy vs Knuth–Plass</a>
@@ -213,23 +214,17 @@ h1, h2 { margin-bottom: var(--m1); }
 </aside>
 <main><div class="content">
 <section style="padding-block: clamp(28px,4vw,44px) 0">
-  <p class="label">The Field · a live book, twice</p>
-  <h2>Seven chapters, twenty plates, two editions, no hand on any page.</h2>
-  <p>Both books below are composing themselves right now, from the same words, the
-    same pictures, and the same rules. Edition A sets them dark on an A4 portrait
-    grid in a serif; edition B sets them light on an A4 landscape grid in a
-    grotesque. Reroll either seed for a new arrangement of the same book. The last
-    leaf of each is its colophon, with the plate credits, set by the book itself.</p>
-</section>
-<div class="stage" style="margin-top:18px">
-  <iframe src="/field-a.html" title="THE FIELD, edition A" style="height:1100px"></iframe>
-</div>
-<section style="padding-block: clamp(28px,4vw,44px) 0; border-top: 0">
-  <p>The same book, light. An edition is a set of arguments passed to a function,
-    and a second edition costs nothing but the passing.</p>
+  <p class="label">The live book</p>
+  <h2>The manual, composed in your browser.</h2>
+  <p>Grid Programmes in Generative Design: the library's complete account of itself,
+    set by itself on its rendering of Müller-Brockmann's own page. Ten chapters of
+    specification, thirteen plates, a specimen section reproducing pages from every
+    book it has composed (each with its seed), the public interface in full, and the
+    test suite by name. About ninety-five pages, composed in roughly a third of a
+    second when this page loaded.</p>
 </section>
 <div class="stage light" style="margin-top:18px">
-  <iframe src="/field-b.html" title="THE FIELD, edition B" style="height:900px"></iframe>
+  <iframe src="/manual.html" title="THE GEVIERT MANUAL" style="height:1100px"></iframe>
 </div>
 <script>
 // live-book iframes report their true height; fit them to it

@@ -38,6 +38,42 @@ h1, h2 { margin-bottom: var(--m1); }
 `;
 
 const PAGES = 'site/pages';
+
+// ── the documentation page is generated from types/index.d.ts, the same file
+// npm ships: the reference cannot drift from the code because it IS the
+// declaration of the code, split at its section rules and set verbatim ──
+{
+  const dts = readFileSync('types/index.d.ts', 'utf8');
+  const parts = dts.split(/^\/\/ ── (.+?) ─+$/m);
+  let sections = '';
+  for (let i = 1; i < parts.length; i += 2) {
+    const title = parts[i].trim();
+    const code = parts[i + 1].trim()
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const id = title.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
+    sections += `
+  <section id="${id}">
+    <h2>${title[0].toUpperCase() + title.slice(1)}</h2>
+    <pre><code>${code}</code></pre>
+  </section>`;
+  }
+  const toc = [...dts.matchAll(/^\/\/ ── (.+?) ─+$/gm)]
+    .map((m) => { const t = m[1].trim(); const id = t.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
+      return `<a href="#${id}">${t}</a>`; }).join(' · ');
+  const body = `<!-- title: Documentation | nav: docs -->
+<section style="padding-bottom: var(--m1)">
+  <p class="label">Documentation</p>
+  <h1>The interface, in full.</h1>
+  <p>This page is generated from <code>types/index.d.ts</code>, the declaration file the
+    package ships. Every function, option and figure field below is the one the compiler
+    checks, so this reference and the code agree by construction. Doc comments carry the
+    page citations. For worked examples, read the books; for the rules behind the options,
+    <a href="/canon">the canon</a>; for the whole account,
+    <a href="/manual">the manual</a>.</p>
+  <p style="font: 500 12px/1.7 var(--sans); color: var(--quiet)">${toc}</p>
+</section>` + sections;
+  writeFileSync(join(PAGES, 'docs.html'), body);
+}
 const OUT = 'site/public';
 const css = readFileSync('site/assets/site.css', 'utf8');
 
@@ -45,11 +81,12 @@ const css = readFileSync('site/assets/site.css', 'utf8');
 const NAV = [
   ['The library', [
     ['index', 'Overview', '/'],
+    ['docs', 'Documentation', '/docs'],
     ['canon', 'The canon, as code', '/canon'],
     ['books', 'Books it has made', '/books'],
   ]],
   ['The live book', [
-    ['the-field', 'The Field · both editions', '/the-field'],
+    ['manual', 'The Geviert Manual', '/manual-page'],
   ]],
   ['One idea at a time', [
     ['c-measure', 'The column decides the face', '/concepts/measure'],

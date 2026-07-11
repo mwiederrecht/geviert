@@ -1,4 +1,4 @@
-// Type declarations for geviert — hand-written, kept honest by the test suite.
+// Type declarations for geviert : hand-written, kept honest by the test suite.
 // The library itself is plain ES modules; these types are the map, not the
 // territory. Where a rule cites a page, it cites Müller-Brockmann, Grid
 // Systems in Graphic Design (1981) unless marked KG (Gerstner, Designing
@@ -9,7 +9,7 @@
 export interface Style {
   size: number;
   leading: number;
-  /** size + leading — the vertical unit everything registers on */
+  /** size + leading : the vertical unit everything registers on */
   lineHeight: number;
   font: string;
   weight: 'normal' | 'bold' | 'semibold' | number;
@@ -39,7 +39,7 @@ export function measure(text: string, st: Style): number;
 export function wordsPerLine(width: number, st: Style): number;
 
 /**
- * The largest face (min..max) whose measure holds `words` per line — the
+ * The largest face (min..max) whose measure holds `words` per line : the
  * column decides the face (p.57); 8–12pt is the book floor (p.18).
  */
 export function sizeForMeasure(width: number, opts?: {
@@ -139,7 +139,7 @@ export interface Paragraph {
   keepWithNext?: boolean;
   /** whole empty lines before (number), or false; default 1 ('line' device) */
   spaceBefore?: number | boolean;
-  /** extra whole empty lines after — the rest zone (p.69) */
+  /** extra whole empty lines after : the rest zone (p.69) */
   spaceAfter?: number;
   /** set in styles[role]: its own face, whole slots, never split (pp.46-47, 87) */
   role?: string;
@@ -178,7 +178,7 @@ export interface Figure {
   id?: string;
   /** substring of the story this figure belongs beside ("(Plate 3)") */
   anchor?: string;
-  /** size vocabulary in grid columns × field rows — few graded sizes (p.11) */
+  /** size vocabulary in grid columns × field rows : few graded sizes (p.11) */
   sizes?: { cols: number; rows: number }[];
   cols?: number; rows?: number;
   href?: string;
@@ -202,7 +202,7 @@ export interface Figure {
   border?: boolean; borderWidth?: number; borderColor?: string;
   /** rules at the field's top and bottom limits */
   bracket?: boolean; bracketWidth?: number; bracketColor?: string;
-  /** colour printed over the photograph — dominant */
+  /** colour printed over the photograph : dominant */
   overprint?: string;
   /** a pull quote occupying fields, sized to fill them */
   quote?: string; quoteStyle?: Style; quoteColor?: string;
@@ -242,7 +242,7 @@ export function composeDocument(spec: {
   /** grid columns per text column (the book's own page spans 2, p.87) */
   textSpan?: number;
   textSnap?: boolean | null;
-  /** the taste dial, in cost units — see each key's page in the source */
+  /** the taste dial, in cost units : see each key's page in the source */
   harmony?: { newSize?: number; sameBand?: number; sharedEdge?: number; stacked?: number; adrift?: number };
   /** pull toward the anchor's column: a preference, not a law */
   anchorPull?: number;
