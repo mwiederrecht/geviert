@@ -211,3 +211,42 @@ test('tint, border, bracket and overprint tie a cut-out into the grid', () => {
   assert.ok(Math.abs(rules[0].rect.y - img.rect.y) < 1e-6, 'one rule at the top limit');
   assert.ok(Math.abs(rules[1].rect.y - (img.rect.y + img.rect.h)) < 1e-6, 'one at the bottom');
 });
+
+// MB p.14: "All illustrations, photographs and statistics have the size of
+// 1, 2, 3 or 4 grid fields." A chart takes fields like a picture, and its bars
+// are WHOLE TEXT LINES tall — no half lines (pp.58-59), even in the data.
+test('a chart figure occupies fields and its bars snap to whole lines', () => {
+  const d = composeDocument({
+    grid: () => presets.mb32(), styles: STYLES, seed: 'c',
+    story: STORY + ' as the figures show (Chart 1) plainly.',
+    figures: [{ id: 'c1', anchor: '(Chart 1)', cols: 2, rows: 3,
+      chart: { data: [{ label: 'a', value: 31 }, { label: 'b', value: 17 }, { label: 'c', value: 8 }] } }],
+  });
+  const chart = d.pages.flatMap((p) => p.items).find((i) => i.kind === 'chart');
+  assert.ok(chart, 'chart placed');
+  assert.equal(chart.line, STYLES.body.lineHeight, 'bars measured in body lines');
+  // render it and read the bar heights back out of the SVG
+  const svg = renderPage({ grid: presets.mb32(), items: [chart] });
+  const bars = [...svg.matchAll(/<rect[^>]*fill="#c8102e"[^>]*\/>/g)]
+    .map((m) => +m[0].match(/height="([\d.]+)"/)[1]);
+  assert.equal(bars.length, 3);
+  for (const h of bars) {
+    assert.ok(Math.abs(h / STYLES.body.lineHeight - Math.round(h / STYLES.body.lineHeight)) < 1e-6,
+      `bar of ${h} is a whole number of lines`);
+  }
+  assert.ok(bars[0] > bars[1] && bars[1] > bars[2], 'order preserved');
+});
+
+// The centred axis is one of the book's own six settings of text (MB p.79):
+// a role may choose it, and its runs centre while the body stays put.
+test('a role may set on the centred axis', () => {
+  const d = composeDocument({
+    grid: () => presets.mb32(),
+    styles: { ...STYLES, motto: { ...style(10, 3), align: 'center' } },
+    seed: 'x', story: [{ text: 'SET ON THE CENTRED AXIS', role: 'motto' }, STORY],
+  });
+  const motto = d.pages.flatMap((p) => p.items).find((i) => i.role === 'motto');
+  assert.equal(motto.align, 'center');
+  const svg = renderPage({ grid: presets.mb32(), items: [motto] });
+  assert.match(svg, /text-anchor="middle"/);
+});

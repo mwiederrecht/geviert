@@ -116,6 +116,39 @@ export function renderDOM(page, container, { scale = 1, background, showGrid = f
       });
       continue;
     }
+    if (item.kind === 'chart') {
+      // parity with the SVG chart: bars in whole lines, axis on the bottom limit
+      const data = item.data ?? [];
+      const lh = item.line ?? item.labelStyle?.lineHeight ?? 12;
+      const labelBand = item.labelStyle ? lh : 0;
+      const plotH = rect.h - labelBand;
+      const usable = Math.floor(plotH / lh) - 1;
+      const max = item.max ?? Math.max(...data.map((d) => d.value), 1);
+      const gap = item.gap ?? Math.max(4, rect.w * 0.02);
+      const barW = (rect.w - gap * (data.length - 1)) / Math.max(1, data.length);
+      data.forEach((d, i) => {
+        const h = Math.max(d.value > 0 ? 1 : 0, Math.round((d.value / max) * usable)) * lh;
+        add(doc.createElement('div'), {
+          position: 'absolute', left: px(rect.x + i * (barW + gap), scale),
+          top: px(rect.y + plotH - h, scale), width: px(barW, scale), height: px(h, scale),
+          background: item.barColor ?? '#c8102e',
+        });
+        if (item.labelStyle) {
+          const el = doc.createElement('div');
+          el.textContent = d.label ?? '';
+          add(el, { position: 'absolute', left: px(rect.x + i * (barW + gap), scale),
+            top: px(rect.y + plotH, scale), width: px(barW, scale),
+            font: `${item.labelStyle.size * scale}px/${lh * scale}px ${fontMetrics(item.labelStyle.font).family}`,
+            color: item.color ?? '#111', whiteSpace: 'nowrap' });
+        }
+      });
+      add(doc.createElement('div'), {
+        position: 'absolute', left: px(rect.x, scale), top: px(rect.y + plotH, scale),
+        width: px(rect.w, scale), height: '0',
+        borderTop: `${(item.axisWidth ?? 0.75) * scale}px solid ${item.color ?? '#111'}`,
+      });
+      continue;
+    }
     if (item.kind === 'rule') {
       add(doc.createElement('div'), {
         position: 'absolute', left: px(rect.x, scale), top: px(rect.y, scale),
@@ -167,6 +200,7 @@ export function renderDOM(page, container, { scale = 1, background, showGrid = f
         color: item.color ?? '#111',
         whiteSpace: 'pre',
         margin: '0',
+        textAlign: item.align === 'center' ? 'center' : '',
       });
       // Justified lines. We know the line's words and its exact measure, so we
       // hand the browser the one number it needs — the extra space per gap —

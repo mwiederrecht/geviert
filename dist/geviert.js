@@ -1636,11 +1636,43 @@ var Geviert = (() => {
       } else if (item.kind === "block") body += `<rect x="${f2(rect.x)}" y="${f2(rect.y)}" width="${f2(rect.w)}" height="${f2(rect.h)}" fill="${item.fill ?? "#9a9a9a"}"${item.blend ? ` style="mix-blend-mode:${item.blend}"` : ""}/>`;
       else if (item.kind === "rule") body += `<line x1="${f2(rect.x)}" y1="${f2(rect.y)}" x2="${f2(rect.x + rect.w)}" y2="${f2(rect.y)}" stroke="${item.color ?? "#111"}" stroke-width="${item.width ?? 1}"/>`;
       else if (item.kind === "frame") body += `<rect x="${f2(rect.x)}" y="${f2(rect.y)}" width="${f2(rect.w)}" height="${f2(rect.h)}" fill="none" stroke="${item.color ?? "#111"}" stroke-width="${item.width ?? 1}"/>`;
+      else if (item.kind === "chart") body += chartItem(rect, item);
       else throw new Error(`Unknown item kind '${item.kind}'`);
     }
     const faces = fontFaceCSS();
     if (faces) defs += `<style>${faces}</style>`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f2(pg.w)} ${f2(pg.h)}" width="${f2(pg.w * scale)}" height="${f2(pg.h * scale)}">` + (defs ? `<defs>${defs}</defs>` : "") + body + "</svg>";
+  }
+  function chartItem(rect, item) {
+    const data = item.data ?? [];
+    if (!data.length) return "";
+    const lh = item.line ?? item.labelStyle?.lineHeight ?? 12;
+    const ls = item.labelStyle;
+    const labelBand = ls ? lh : 0;
+    const plotH = rect.h - labelBand;
+    const usable = Math.floor(plotH / lh) - 1;
+    const max = item.max ?? Math.max(...data.map((d) => d.value));
+    const gap = item.gap ?? Math.max(4, rect.w * 0.02);
+    const barW = (rect.w - gap * (data.length - 1)) / data.length;
+    const axisY = rect.y + plotH;
+    let s = "";
+    data.forEach((d, i) => {
+      const linesTall = Math.max(d.value > 0 ? 1 : 0, Math.round(d.value / max * usable));
+      const h = linesTall * lh;
+      const x = rect.x + i * (barW + gap);
+      s += `<rect x="${f2(x)}" y="${f2(axisY - h)}" width="${f2(barW)}" height="${f2(h)}" fill="${item.barColor ?? "#c8102e"}"/>`;
+      if (item.valueStyle ?? ls) {
+        const vs = item.valueStyle ?? ls;
+        const vm = fontMetrics(vs.font);
+        s += `<text x="${f2(x)}" y="${f2(axisY - h - vm.descent * vs.size - (lh - vs.size) / 2)}" font-family='${vm.family.replace(/'/g, "")}' font-size="${f2(vs.size)}" fill="${item.color ?? "#111"}">${esc2(item.format ? item.format(d.value) : d.value)}</text>`;
+      }
+      if (ls) {
+        const lm = fontMetrics(ls.font);
+        s += `<text x="${f2(x)}" y="${f2(axisY + lh - lm.descent * ls.size)}" font-family='${lm.family.replace(/'/g, "")}' font-size="${f2(ls.size)}" fill="${item.color ?? "#111"}">${esc2(d.label ?? "")}</text>`;
+      }
+    });
+    s += `<line x1="${f2(rect.x)}" y1="${f2(axisY)}" x2="${f2(rect.x + rect.w)}" y2="${f2(axisY)}" stroke="${item.color ?? "#111"}" stroke-width="${item.axisWidth ?? 0.75}"/>`;
+    return s;
   }
   function textItem(rect, item) {
     const st = item.style;
@@ -1844,6 +1876,49 @@ var Geviert = (() => {
         });
         continue;
       }
+      if (item.kind === "chart") {
+        const data = item.data ?? [];
+        const lh = item.line ?? item.labelStyle?.lineHeight ?? 12;
+        const labelBand = item.labelStyle ? lh : 0;
+        const plotH = rect.h - labelBand;
+        const usable = Math.floor(plotH / lh) - 1;
+        const max = item.max ?? Math.max(...data.map((d) => d.value), 1);
+        const gap = item.gap ?? Math.max(4, rect.w * 0.02);
+        const barW = (rect.w - gap * (data.length - 1)) / Math.max(1, data.length);
+        data.forEach((d, i) => {
+          const h = Math.max(d.value > 0 ? 1 : 0, Math.round(d.value / max * usable)) * lh;
+          add(doc.createElement("div"), {
+            position: "absolute",
+            left: px(rect.x + i * (barW + gap), scale),
+            top: px(rect.y + plotH - h, scale),
+            width: px(barW, scale),
+            height: px(h, scale),
+            background: item.barColor ?? "#c8102e"
+          });
+          if (item.labelStyle) {
+            const el = doc.createElement("div");
+            el.textContent = d.label ?? "";
+            add(el, {
+              position: "absolute",
+              left: px(rect.x + i * (barW + gap), scale),
+              top: px(rect.y + plotH, scale),
+              width: px(barW, scale),
+              font: `${item.labelStyle.size * scale}px/${lh * scale}px ${fontMetrics(item.labelStyle.font).family}`,
+              color: item.color ?? "#111",
+              whiteSpace: "nowrap"
+            });
+          }
+        });
+        add(doc.createElement("div"), {
+          position: "absolute",
+          left: px(rect.x, scale),
+          top: px(rect.y + plotH, scale),
+          width: px(rect.w, scale),
+          height: "0",
+          borderTop: `${(item.axisWidth ?? 0.75) * scale}px solid ${item.color ?? "#111"}`
+        });
+        continue;
+      }
       if (item.kind === "rule") {
         add(doc.createElement("div"), {
           position: "absolute",
@@ -1884,7 +1959,8 @@ var Geviert = (() => {
           font: cssFont2,
           color: item.color ?? "#111",
           whiteSpace: "pre",
-          margin: "0"
+          margin: "0",
+          textAlign: item.align === "center" ? "center" : ""
         });
         el.textContent = line + (isLast ? "" : " ");
         if (item.align === "justify" && !isLast && line.includes(" ")) {
@@ -2845,7 +2921,22 @@ var Geviert = (() => {
           });
         } else {
           if (f3.tint) items.push({ kind: "block", figure: f3.id, rect, fill: f3.tint });
-          items.push({ kind: "image", rect, figure: f3.id, href: f3.href, seed: f3.seed ?? f3.id, duotone: f3.duotone, fit: f3.fit ?? (f3.tint ? "meet" : void 0) });
+          if (f3.chart) {
+            items.push({
+              kind: "chart",
+              figure: f3.id,
+              rect,
+              data: f3.chart.data,
+              max: f3.chart.max,
+              line: styles.body.lineHeight,
+              labelStyle: styles.caption ?? styles.body,
+              barColor: f3.chart.barColor,
+              color: f3.chart.color ?? ink ?? "#111",
+              format: f3.chart.format
+            });
+          } else {
+            items.push({ kind: "image", rect, figure: f3.id, href: f3.href, seed: f3.seed ?? f3.id, duotone: f3.duotone, fit: f3.fit ?? (f3.tint ? "meet" : void 0) });
+          }
           if (f3.overprint) items.push({ kind: "block", figure: f3.id, rect, fill: f3.overprint, blend: "multiply" });
           if (f3.border) items.push({ kind: "frame", figure: f3.id, rect, width: f3.borderWidth ?? 0.75, color: f3.borderColor ?? ink ?? "#111" });
           if (f3.bracket) {
@@ -3027,6 +3118,7 @@ var Geviert = (() => {
       if (role) {
         item.role = role;
         if (styles[role]?.color) item.color = styles[role].color;
+        if (styles[role]?.align) item.align = styles[role].align;
       }
       out.push(item);
       let lineOff = slotOff;

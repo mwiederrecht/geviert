@@ -7,7 +7,7 @@
 
 const P = [];
 const chapter = (n, title, sub) => {
-  P.push({ text: String(n), role: 'numeral', pageBreak: true, spaceBefore: false });
+  P.push({ text: String(n), role: 'numeral', pageBreak: true, spaceBefore: false, keepWithNext: true });
   P.push({ text: title, role: 'chapter', rule: true, spaceAfter: 1, keepWithNext: true });
   P.push({ text: sub, role: 'sub', spaceBefore: 1, spaceAfter: 2, keepWithNext: true });
 };

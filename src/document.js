@@ -416,7 +416,15 @@ export function composeDocument({
         //   overprint an area of colour printed OVER the photograph, to make
         //             it stand out and look dominant
         if (f.tint) items.push({ kind: 'block', figure: f.id, rect, fill: f.tint });
+        if (f.chart) {
+          // a statistic takes fields like any picture (MB p.14); its bars are
+          // whole text lines, so the data stands on the same lattice as the prose
+          items.push({ kind: 'chart', figure: f.id, rect, data: f.chart.data, max: f.chart.max,
+            line: styles.body.lineHeight, labelStyle: styles.caption ?? styles.body,
+            barColor: f.chart.barColor, color: f.chart.color ?? ink ?? '#111', format: f.chart.format });
+        } else {
         items.push({ kind: 'image', rect, figure: f.id, href: f.href, seed: f.seed ?? f.id, duotone: f.duotone, fit: f.fit ?? (f.tint ? 'meet' : undefined) });
+        }
         if (f.overprint) items.push({ kind: 'block', figure: f.id, rect, fill: f.overprint, blend: 'multiply' });
         if (f.border) items.push({ kind: 'frame', figure: f.id, rect, width: f.borderWidth ?? 0.75, color: f.borderColor ?? ink ?? '#111' });
         if (f.bracket) {
@@ -613,7 +621,13 @@ function boxRuns(b, styles, bodyAlign, ink) {
       align: role ? 'left' : bodyAlign,
       indents: b.indents.slice(i, j), flush: b.flush.slice(i, j),
     };
-    if (role) { item.role = role; if (styles[role]?.color) item.color = styles[role].color; }
+    if (role) {
+      item.role = role;
+      if (styles[role]?.color) item.color = styles[role].color;
+      // a role may choose its own setting — the centred axis is one of the
+      // book's own six settings of text (MB p.79)
+      if (styles[role]?.align) item.align = styles[role].align;
+    }
     out.push(item);
     // a hairline under a titled line, drawn in the gap below it
     let lineOff = slotOff;

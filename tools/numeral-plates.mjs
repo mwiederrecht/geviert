@@ -11,20 +11,12 @@ import { join } from 'node:path';
 
 const UA = 'GeviertBook/1.0 (typesetting research)';
 const API = 'https://commons.wikimedia.org/w/api.php';
-const OUT = 'examples/numeral/plates';
+const OUT = process.env.PLATE_OUT ?? 'examples/numeral/plates';
 mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const WANT = [
-  ['01', 'Rechnung auff der linihen 1525 Adam Ries'],     // the reckoning-master's book
-  ['02', 'EB1911 Tally tally stick'],                      // exchequer tallies, engraved
-  ['03', 'Turner Burning of the Houses of Lords and Commons'],
-  ['04', 'Liber abaci Fibonacci manuscript'],
-  ['05', 'Gregor Reisch Margarita Philosophica arithmetica'],
-  ['06', 'Jacopo de Barbari Luca Pacioli portrait'],
-  ['07', 'Albrecht Dürer Melencolia I engraving'],
-  ['09', 'Caslon specimen 1734'],
-];
+const WANT = JSON.parse(process.env.PLATE_WANT ?? '[]');
+if (!WANT.length) throw new Error('set PLATE_WANT');
 
 const strip = (s) => (s ? String(s).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim() : '');
 

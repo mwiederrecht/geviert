@@ -49,6 +49,7 @@ export function renderPage({ grid: g, page, items = [], showGrid = false, showBa
     else if (item.kind === 'block') body += `<rect x="${f(rect.x)}" y="${f(rect.y)}" width="${f(rect.w)}" height="${f(rect.h)}" fill="${item.fill ?? '#9a9a9a'}"${item.blend ? ` style="mix-blend-mode:${item.blend}"` : ''}/>`;
     else if (item.kind === 'rule') body += `<line x1="${f(rect.x)}" y1="${f(rect.y)}" x2="${f(rect.x + rect.w)}" y2="${f(rect.y)}" stroke="${item.color ?? '#111'}" stroke-width="${item.width ?? 1}"/>`;
     else if (item.kind === 'frame') body += `<rect x="${f(rect.x)}" y="${f(rect.y)}" width="${f(rect.w)}" height="${f(rect.h)}" fill="none" stroke="${item.color ?? '#111'}" stroke-width="${item.width ?? 1}"/>`;
+    else if (item.kind === 'chart') body += chartItem(rect, item);
     else throw new Error(`Unknown item kind '${item.kind}'`);
   }
 
@@ -56,6 +57,49 @@ export function renderPage({ grid: g, page, items = [], showGrid = false, showBa
   if (faces) defs += `<style>${faces}</style>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f(pg.w)} ${f(pg.h)}" width="${f(pg.w * scale)}" height="${f(pg.h * scale)}">` +
     (defs ? `<defs>${defs}</defs>` : '') + body + '</svg>';
+}
+
+// Statistics are grid citizens like everything else (MB p.14: "all
+// illustrations, photographs and statistics have the size of 1, 2, 3 or 4
+// grid fields"). A bar chart drawn here obeys the page's own arithmetic:
+// every bar height is a WHOLE NUMBER OF TEXT LINES (no half lines, pp.58-59),
+// so the data literally cannot leave the baseline lattice. The axis is a rule
+// on the field's bottom limit; labels sit beneath it in the caption style,
+// on register; values stand one line above each bar.
+//   { kind:'chart', rect, data:[{label, value}], max?, line, barColor, color,
+//     labelStyle, valueStyle? }
+function chartItem(rect, item) {
+  const data = item.data ?? [];
+  if (!data.length) return '';
+  const lh = item.line ?? item.labelStyle?.lineHeight ?? 12;
+  const ls = item.labelStyle;
+  const labelBand = ls ? lh : 0;                        // one line for labels
+  const plotH = rect.h - labelBand;
+  const usable = Math.floor(plotH / lh) - 1;            // top line kept for values
+  const max = item.max ?? Math.max(...data.map((d) => d.value));
+  const gap = item.gap ?? Math.max(4, rect.w * 0.02);
+  const barW = (rect.w - gap * (data.length - 1)) / data.length;
+  const axisY = rect.y + plotH;
+  let s = '';
+  data.forEach((d, i) => {
+    const linesTall = Math.max(d.value > 0 ? 1 : 0, Math.round((d.value / max) * usable));
+    const h = linesTall * lh;
+    const x = rect.x + i * (barW + gap);
+    s += `<rect x="${f(x)}" y="${f(axisY - h)}" width="${f(barW)}" height="${f(h)}" fill="${item.barColor ?? '#c8102e'}"/>`;
+    if (item.valueStyle ?? ls) {
+      const vs = item.valueStyle ?? ls;
+      const vm = fontMetrics(vs.font);
+      s += `<text x="${f(x)}" y="${f(axisY - h - vm.descent * vs.size - (lh - vs.size) / 2)}"` +
+        ` font-family='${vm.family.replace(/'/g, '')}' font-size="${f(vs.size)}" fill="${item.color ?? '#111'}">${esc(item.format ? item.format(d.value) : d.value)}</text>`;
+    }
+    if (ls) {
+      const lm = fontMetrics(ls.font);
+      s += `<text x="${f(x)}" y="${f(axisY + lh - lm.descent * ls.size)}"` +
+        ` font-family='${lm.family.replace(/'/g, '')}' font-size="${f(ls.size)}" fill="${item.color ?? '#111'}">${esc(d.label ?? '')}</text>`;
+    }
+  });
+  s += `<line x1="${f(rect.x)}" y1="${f(axisY)}" x2="${f(rect.x + rect.w)}" y2="${f(axisY)}" stroke="${item.color ?? '#111'}" stroke-width="${item.axisWidth ?? 0.75}"/>`;
+  return s;
 }
 
 function textItem(rect, item) {
