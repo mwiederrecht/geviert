@@ -76,20 +76,22 @@ const { pages, report } = composeDocument({
 // same on the book's own 5-column grid, in its ledger blue, with the ten
 // old-style figures where his title stood.
 const cg = makeGrid({ side: 'right' });
-const HAIR = 0.6, WHITE = '#f4f2ea';
+// The matrix in a darker blue than the ground, the type in white: two layers
+// the eye can separate. (First cut drew both in white, and they fought.)
+const HAIR = 0.6, WHITE = '#f4f2ea', DARK = '#123795';
 const coverItems = [];
 // the field matrix in white hairlines: verticals at every column edge...
 const ta = cg.typeArea;
 for (const col of cg.columns) for (const x of [col.x, col.x + col.w]) {
-  coverItems.push({ kind: 'block', rect: { x: x - HAIR / 2, y: ta.y, w: HAIR, h: ta.h }, fill: WHITE });
+  coverItems.push({ kind: 'block', rect: { x: x - HAIR / 2, y: ta.y, w: HAIR, h: ta.h }, fill: DARK });
 }
 // ...horizontals: a PAIRED rule at the top of each field row (his baseline
 // zone), and one closing rule at the very foot
 for (const row of cg.rows) {
-  coverItems.push({ kind: 'rule', rect: { x: ta.x, y: row.y, w: ta.w, h: 0 }, width: HAIR, color: WHITE });
-  coverItems.push({ kind: 'rule', rect: { x: ta.x, y: row.y + 4, w: ta.w, h: 0 }, width: HAIR, color: WHITE });
+  coverItems.push({ kind: 'rule', rect: { x: ta.x, y: row.y, w: ta.w, h: 0 }, width: HAIR, color: DARK });
+  coverItems.push({ kind: 'rule', rect: { x: ta.x, y: row.y + 4, w: ta.w, h: 0 }, width: HAIR, color: DARK });
 }
-coverItems.push({ kind: 'rule', rect: { x: ta.x, y: ta.y + ta.h, w: ta.w, h: 0 }, width: HAIR, color: WHITE });
+coverItems.push({ kind: 'rule', rect: { x: ta.x, y: ta.y + ta.h, w: ta.w, h: 0 }, width: HAIR, color: DARK });
 
 // Type hangs from the field tops, clear of the paired rules: each block starts
 // 10pt below its row top and stays inside its own row, so the glyphs cross the
