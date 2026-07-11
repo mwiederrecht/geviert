@@ -21,6 +21,7 @@ const SHOTS = [
   ['examples/out/book/essayB-03.svg', 'stilleven-b-edition.png', 900],
   ['examples/out/centering/modern-03.svg', 'centering.png', 640],
   ['examples/out/margin/margin-02.svg', 'margin.png', 640],
+  ['examples/out/numeral/numeral-06.svg', 'numeral.png', 640],
 ];
 
 const out = 'site/public/plates';
