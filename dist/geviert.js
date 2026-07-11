@@ -2952,6 +2952,15 @@ var Geviert = (() => {
           }
           rect = r2;
         }
+        let imgRect = rect;
+        if (f3.aspect && f3.fit !== "cover" && !f3.bleed && !f3.chart && !f3.quote) {
+          const ideal = rect.w / f3.aspect;
+          if (ideal < rect.h - 0.25) imgRect = { ...rect, h: ideal };
+          else if (ideal > rect.h + 0.25) {
+            const w2 = rect.h * f3.aspect;
+            imgRect = { ...rect, w: w2, x: direction === "rtl" ? rect.x + rect.w - w2 : rect.x };
+          }
+        }
         if (f3.quote) {
           const base = f3.quoteStyle ?? styles.display ?? styles.body;
           const fit = fitTextToRect(f3.quote, rect, base, quoteFit);
@@ -2981,14 +2990,14 @@ var Geviert = (() => {
               format: f3.chart.format
             });
           } else {
-            items.push({ kind: "image", rect, figure: f3.id, href: f3.href, seed: f3.seed ?? f3.id, duotone: f3.duotone, fit: f3.fit ?? (f3.tint ? "meet" : void 0) });
+            items.push({ kind: "image", rect: imgRect, figure: f3.id, href: f3.href, seed: f3.seed ?? f3.id, duotone: f3.duotone, fit: f3.fit ?? (f3.tint ? "meet" : void 0) });
           }
-          if (f3.overprint) items.push({ kind: "block", figure: f3.id, rect, fill: f3.overprint, blend: "multiply" });
-          if (f3.border) items.push({ kind: "frame", figure: f3.id, rect, width: f3.borderWidth ?? 0.75, color: f3.borderColor ?? ink ?? "#111" });
+          if (f3.overprint) items.push({ kind: "block", figure: f3.id, rect: imgRect, fill: f3.overprint, blend: "multiply" });
+          if (f3.border) items.push({ kind: "frame", figure: f3.id, rect: imgRect, width: f3.borderWidth ?? 0.75, color: f3.borderColor ?? ink ?? "#111" });
           if (f3.bracket) {
             const bw = f3.bracketWidth ?? 0.75, bc = f3.bracketColor ?? ink ?? "#111";
-            items.push({ kind: "rule", figure: f3.id, rect: { x: rect.x, y: rect.y, w: rect.w, h: 0 }, width: bw, color: bc });
-            items.push({ kind: "rule", figure: f3.id, rect: { x: rect.x, y: rect.y + rect.h, w: rect.w, h: 0 }, width: bw, color: bc });
+            items.push({ kind: "rule", figure: f3.id, rect: { x: imgRect.x, y: imgRect.y, w: imgRect.w, h: 0 }, width: bw, color: bc });
+            items.push({ kind: "rule", figure: f3.id, rect: { x: imgRect.x, y: imgRect.y + imgRect.h, w: imgRect.w, h: 0 }, width: bw, color: bc });
           }
         }
         if (f3.caption && inMargin) {
@@ -3011,11 +3020,13 @@ var Geviert = (() => {
           });
         } else if (f3.caption) {
           const band = g.rowGutter + trim * g.line;
+          const shrunk = imgRect.h < fieldRect.h - 0.5;
+          const capY = shrunk ? imgRect.y + imgRect.h + CAP_AIR : fieldRect.y + fieldRect.h + (band - capH) / 2;
           items.push({
             kind: "text",
             role: "caption",
             figure: f3.id,
-            rect: { x: fieldRect.x, y: fieldRect.y + fieldRect.h + (band - capH) / 2, w: fieldRect.w, h: capH },
+            rect: { x: imgRect.x, y: capY, w: imgRect.w, h: capH },
             lines: capLines,
             text: "",
             style: capStyle,

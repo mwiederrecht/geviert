@@ -410,6 +410,22 @@ export function composeDocument({
         }
         rect = r2;
       }
+      // A picture is NEVER cropped to its fields. When the figure declares its
+      // aspect and the chosen fields do not match it exactly, the picture keeps
+      // its proportions inside them: full width hung from the top of the fields
+      // when they run too tall, full height on the reading edge when they run
+      // too wide. Cropping is opt-in (fit:'cover'), for photographs that can
+      // afford it; a page reproduced as a plate cannot. Bleeds keep their crop:
+      // reaching the paper's edge is the point.
+      let imgRect = rect;
+      if (f.aspect && f.fit !== 'cover' && !f.bleed && !f.chart && !f.quote) {
+        const ideal = rect.w / f.aspect;
+        if (ideal < rect.h - 0.25) imgRect = { ...rect, h: ideal };
+        else if (ideal > rect.h + 0.25) {
+          const w2 = rect.h * f.aspect;
+          imgRect = { ...rect, w: w2, x: direction === 'rtl' ? rect.x + rect.w - w2 : rect.x };
+        }
+      }
       // Items carry their figure's id so callers never have to guess which
       // caption belongs to which picture (bleed moves the picture, not the caption).
       if (f.quote) {
@@ -442,14 +458,14 @@ export function composeDocument({
             line: styles.body.lineHeight, labelStyle: styles.caption ?? styles.body,
             barColor: f.chart.barColor, color: f.chart.color ?? ink ?? '#111', format: f.chart.format });
         } else {
-        items.push({ kind: 'image', rect, figure: f.id, href: f.href, seed: f.seed ?? f.id, duotone: f.duotone, fit: f.fit ?? (f.tint ? 'meet' : undefined) });
+        items.push({ kind: 'image', rect: imgRect, figure: f.id, href: f.href, seed: f.seed ?? f.id, duotone: f.duotone, fit: f.fit ?? (f.tint ? 'meet' : undefined) });
         }
-        if (f.overprint) items.push({ kind: 'block', figure: f.id, rect, fill: f.overprint, blend: 'multiply' });
-        if (f.border) items.push({ kind: 'frame', figure: f.id, rect, width: f.borderWidth ?? 0.75, color: f.borderColor ?? ink ?? '#111' });
+        if (f.overprint) items.push({ kind: 'block', figure: f.id, rect: imgRect, fill: f.overprint, blend: 'multiply' });
+        if (f.border) items.push({ kind: 'frame', figure: f.id, rect: imgRect, width: f.borderWidth ?? 0.75, color: f.borderColor ?? ink ?? '#111' });
         if (f.bracket) {
           const bw = f.bracketWidth ?? 0.75, bc = f.bracketColor ?? ink ?? '#111';
-          items.push({ kind: 'rule', figure: f.id, rect: { x: rect.x, y: rect.y, w: rect.w, h: 0 }, width: bw, color: bc });
-          items.push({ kind: 'rule', figure: f.id, rect: { x: rect.x, y: rect.y + rect.h, w: rect.w, h: 0 }, width: bw, color: bc });
+          items.push({ kind: 'rule', figure: f.id, rect: { x: imgRect.x, y: imgRect.y, w: imgRect.w, h: 0 }, width: bw, color: bc });
+          items.push({ kind: 'rule', figure: f.id, rect: { x: imgRect.x, y: imgRect.y + imgRect.h, w: imgRect.w, h: 0 }, width: bw, color: bc });
         }
       }
       if (f.caption && inMargin) {
@@ -470,9 +486,14 @@ export function composeDocument({
         });
       } else if (f.caption) {
         const band = g.rowGutter + trim * g.line;
+        // when the picture kept its aspect and stands shorter than its fields,
+        // the caption follows the picture's bottom edge, not the fields'
+        const shrunk = imgRect.h < fieldRect.h - 0.5;
+        const capY = shrunk ? imgRect.y + imgRect.h + CAP_AIR
+                            : fieldRect.y + fieldRect.h + (band - capH) / 2;
         items.push({
           kind: 'text', role: 'caption', figure: f.id,
-          rect: { x: fieldRect.x, y: fieldRect.y + fieldRect.h + (band - capH) / 2, w: fieldRect.w, h: capH },
+          rect: { x: imgRect.x, y: capY, w: imgRect.w, h: capH },
           lines: capLines, text: '', style: capStyle,
           color: f.captionColor,
         });

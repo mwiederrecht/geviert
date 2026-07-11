@@ -53,7 +53,9 @@ const plates = PLATE_PICKS.map((p) => {
 const usedFiles = new Set(plates.map((p) => p.file));
 
 // ── the specimen section stock: everything else, two to a page ──
-const specimens = manifest.filter((m) => !usedFiles.has(m.file));
+// FODDER stays a single plate (the cut-out apparatus, Plate 10); its catalogue
+// pages do not flood the specimen section.
+const specimens = manifest.filter((m) => !usedFiles.has(m.file) && m.book !== 'bloom');
 
 // ── the API, verbatim, wrapped for the mono measure ──
 const dts = readFileSync('types/index.d.ts', 'utf8').split('\n').map((l) => l.replace(/\t/g, '  '));
@@ -155,11 +157,17 @@ function leaf(side, items, numbered = true) {
   const g = foGrid('right');
   const items = matrixItems(g, '#e05a5f');
   const hang = (c, r, w, h) => { const f = g.field(c, r, w, h); return { x: f.x, y: f.y + 10, w: f.w, h: f.h - 10 }; };
+  // The title, set solid the way MB set his: two tight blocks hung from the
+  // first row, lines a leading apart, the pairs a half line apart. The grid
+  // rules the page; the title is one object standing on it.
+  const TITLE = G.style(30, 6, { font: 'sans', weight: 'bold' });
+  const T2 = G.style(30, 6, { font: 'sans' });
+  const top = g.field(0, 0, 4, 4);
+  ['Grid Programmes', 'in Generative Design'].forEach((t, i) => items.push(
+    { kind: 'text', rect: { x: top.x, y: top.y + 10 + i * 36, w: top.w, h: 40 }, text: t, style: TITLE, color: '#fff' }));
+  ['Geviert Programme', 'in der visuellen Gestaltung'].forEach((t, i) => items.push(
+    { kind: 'text', rect: { x: top.x, y: top.y + 10 + 90 + i * 36, w: top.w, h: 40 }, text: t, style: T2, color: '#fff' }));
   items.push(
-    { kind: 'text', rect: hang(0, 0, 4, 1), text: 'Grid Programmes', style: G.style(30, 6, { font: 'sans', weight: 'bold' }), color: '#fff' },
-    { kind: 'text', rect: hang(0, 1, 4, 1), text: 'in Generative Design', style: G.style(30, 6, { font: 'sans', weight: 'bold' }), color: '#fff' },
-    { kind: 'text', rect: hang(0, 2, 4, 1), text: 'Geviert Programme', style: G.style(30, 6, { font: 'sans' }), color: '#fff' },
-    { kind: 'text', rect: hang(0, 3, 4, 1), text: 'in der visuellen Gestaltung', style: G.style(30, 6, { font: 'sans' }), color: '#fff' },
     { kind: 'text', rect: hang(0, 5, 3, 2), style: R.body, color: '#fff',
       text: 'A composition manual for programmers, typographers and seeded machines' },
     { kind: 'text', rect: hang(0, 7, 3, 1), style: R.body, color: '#fff', text: 'GEVIERT' },
@@ -291,17 +299,18 @@ pages.push(leaf((pageNo + 1) % 2 ? 'right' : 'left', (() => {
 
 // ── UI (identical instrument to the other live books) ──
 const stage = document.getElementById('stage');
-let cursor = 0;
-const GAP = 18, MARGIN = 44, PAGE_W = 470;
+let cursor = 0, zoomF = 1;
+const GAP = 18, MARGIN = 44;
 const leaves = () => {
   const avail = Math.max(240, window.innerWidth - MARGIN);
-  const n = Math.max(1, Math.min(4, Math.floor((avail + GAP) / (300 + GAP))));
-  return { n, scale: Math.min((avail - GAP * (n - 1)) / n / A4.w, 1.1) };
+  const n = Math.max(1, Math.min(4, Math.floor((avail + GAP) / (300 * zoomF + GAP))));
+  return { n, scale: Math.min((avail - GAP * (n - 1)) / n / A4.w, 1.1) * zoomF };
 };
 function draw() {
   const { n, scale } = leaves();
   stage.textContent = '';
   stage.style.gap = GAP + 'px';
+  stage.style.justifyContent = (scale * A4.w * n + GAP * (n - 1) > window.innerWidth - MARGIN) ? 'flex-start' : 'center';
   for (let i = cursor; i < Math.min(cursor + n, pages.length); i++) {
     const el = document.createElement('div');
     el.className = 'page';
@@ -322,6 +331,9 @@ const step = (d) => {
 };
 document.getElementById('prev').onclick = () => step(-1);
 document.getElementById('next').onclick = () => step(1);
+const setZoom = (f) => { zoomF = Math.min(2.5, Math.max(1, f)); draw(); };
+document.getElementById('zin').onclick = () => setZoom(zoomF * 1.25);
+document.getElementById('zout').onclick = () => setZoom(zoomF / 1.25);
 document.getElementById('perf').textContent = pages.length + ' pages · ' + Math.round(performance.now() - t0) + ' ms · seed manual-1';
 let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(draw, 140); });
 draw();
@@ -347,17 +359,21 @@ const HEAD = `<meta charset="utf-8">
   body { margin: 0; background: ${embed ? 'transparent' : '#dedbd2'}; color: #1b1b1e;
          font: 14px/1.5 -apple-system, system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
   header { padding: 14px 16px 6px; }
-  .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; opacity: .9; }
+  .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; }
+  #folio { background: #f6f4ee; border: 1px solid #1b1b1e33; border-radius: 3px; padding: 6px 10px;
+           font-variant-numeric: tabular-nums; }
   button { font: inherit; padding: 7px 13px; border-radius: 3px; cursor: pointer;
-           border: 1px solid #1b1b1e44; background: #1b1b1e10; color: #1b1b1e; }
+           border: 1px solid #1b1b1e33; background: #f6f4ee; color: #1b1b1e; }
+  button:hover { background: #fff; }
   button:focus-visible { outline: 2px solid #c8102e; outline-offset: 2px; }
   .meta { font-size: 11px; opacity: .55; margin-top: 6px; font-variant-numeric: tabular-nums; }
-  #stage { display: flex; justify-content: center; align-items: flex-start; padding: 14px 16px 18px; }
+  #stage { display: flex; justify-content: center; align-items: flex-start; padding: 14px 16px 18px; overflow-x: auto; }
   .page { box-shadow: 0 10px 36px rgba(0,0,0,.35); flex: none; -webkit-user-select: text; user-select: text; }
 </style>
 <header>
   <div class="bar">
-    <button id="prev">‹</button><span id="folio">·</span><button id="next">›</button>
+    <button id="prev" aria-label="Previous pages">‹</button><span id="folio">·</span><button id="next" aria-label="Next pages">›</button>
+    <button id="zout" aria-label="Zoom out" style="margin-left:10px">−</button><button id="zin" aria-label="Zoom in">+</button>
     <span class="meta" style="margin:0">shown at <span id="zoom">·</span> of print size</span>
   </div>
   <div class="meta"><span id="perf"></span></div>

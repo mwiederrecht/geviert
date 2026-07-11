@@ -119,7 +119,7 @@ const shell = (title, current, body) => `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · Geviert</title>
 <meta name="description" content="Parameterized graphic design on Swiss grids: Gerstner's programmes and Müller-Brockmann's modular grid as a constraint system.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23111'/><rect x='18' y='18' width='64' height='64' fill='none' stroke='%23c8102e' stroke-width='7'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='9' y='9' width='82' height='82' fill='none' stroke='%23c8102e' stroke-width='11'/></svg>">
 <style>${css}</style>
 <style>/* tokens computed by geviert itself: ${MEASURE}px measure ≈ 11 words of Georgia 17/${BODY.lineHeight} */
 ${TOKENS}</style>

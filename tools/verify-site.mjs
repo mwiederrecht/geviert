@@ -36,10 +36,11 @@ for (const [w, h, tag, theme] of VIEWPORTS) {
   // page; each concept page must actually run its demo (its output populated).
   const walk = [
     ['/', async () => {
-      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      await new Promise((r) => setTimeout(r, 3600));
-      const f = page.frames().find((f) => /\/manual(\.html)?$/.test(f.url()));
-      return f ? await f.evaluate(() => document.getElementById('perf').textContent) : null;
+      await new Promise((r) => setTimeout(r, 1200));
+      return page.evaluate(() => {
+        const i = document.querySelector('.hero-split img');
+        return i && i.complete && i.naturalWidth > 0 ? 'hero spread ' + i.naturalWidth + 'px' : null;
+      });
     }],
     ['/manual-page', async () => {
       await new Promise((r) => setTimeout(r, 3600));

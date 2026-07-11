@@ -188,13 +188,19 @@ export function flowParagraphs(paragraphs: (Paragraph | string)[], rects: Rect[]
   sizes?: { cols: number; rows: number }[];
   cols?: number; rows?: number;
   href?: string;
-  /** preferred w/h; the beam scores placements against it */
+  /**
+   * preferred w/h. The beam scores placements against it, and a placed picture
+   * is NEVER cropped: when the chosen fields miss the aspect, the picture keeps
+   * its proportions inside them (full width hung from the top, or full height
+   * on the reading edge) and the caption follows the picture's edge.
+   */
   aspect?: number;
   aspectWeight?: number;
   caption?: string;
   captionColor?: string;
   /** one ink (feColorMatrix ramp in SVG) */
   duotone?: boolean | { shadow: string; highlight: string };
+  /** 'cover' opts back in to cropping, for photographs that can afford it */
   fit?: 'meet' | 'cover';
   /** run off the paper on these sides */
   bleed?: boolean | ('left' | 'right' | 'top' | 'bottom')[];

@@ -1,6 +1,9 @@
 <!-- title: A page is a constraint | nav: index -->
 <header style="padding-block: clamp(36px,5vw,64px) 0">
   <div class="rule-red"></div>
+  <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 38%);
+              gap: clamp(28px, 4vw, 72px); align-items: start" class="hero-split">
+  <div>
   <h1>A page is<br>a constraint.</h1>
   <p class="lede">Swiss grid systems compiled into executable rules, so that layouts can
     be <em>counted, scored, sampled, and re-rolled</em>. Gerstner's programmes and
@@ -21,25 +24,28 @@
     <audio id="sayA" src="/audio/geviert.mp3" preload="none"></audio>
     <script>document.getElementById('say').addEventListener('click', () => document.getElementById('sayA').play());</script>
   </p>
+  </div>
+  <figure style="margin: 6px 0 0">
+    <a href="/manual-page"><img src="/plates/manual-spread.jpg" alt="A spread from THE GEVIERT MANUAL: two facing A4 pages with plates on the modular grid."
+      style="display: block; width: 100%; border: 1px solid var(--hair)" width="1190" height="842"></a>
+    <figcaption style="font: 500 12px/1.5 var(--sans); color: var(--quiet); margin-top: 10px">
+      A spread from <a href="/manual-page">the manual</a>, composed by the library
+      from seed <code>manual-1</code>.</figcaption>
+  </figure>
+  </div>
+  <style>@media (max-width: 900px) { .hero-split { grid-template-columns: 1fr !important } }</style>
 </header>
 
 <section>
   <p class="label"><span class="n">01</span> &nbsp;The demonstration</p>
-  <h2>The manual below is composing itself.</h2>
+  <h2>The manual composes itself, in your browser.</h2>
   <p><i>The Geviert Manual</i> is the library's account of itself, at book length:
     ten chapters of specification, plates that are real pages from
     <a href="/books">the books it has set</a>, the complete public API in monospace,
-    and the test suite by name. About 95 pages, composed in this page from a
-    manuscript, a plate list, and a seed, in a few hundred milliseconds.
-    Press <b>new grid</b> and it is composed again from nothing.
-    <a href="/manual-page">Read it full-screen →</a></p>
-  <div class="stage">
-    <iframe src="/manual.html" title="THE GEVIERT MANUAL: a book that composes itself" loading="lazy"></iframe>
-  </div>
-  <div class="stage-cap">
-    <span>A full A4 page at print size. The type is small because a page seen whole is small.</span>
-    <span><a href="/pdf/the-geviert-manual.pdf">The same book, printed to PDF →</a></span>
-  </div>
+    and the test suite by name. About 95 pages, composed from a manuscript, a plate
+    list, and a seed in a few hundred milliseconds.
+    <a href="/manual-page">Read it live →</a> or take
+    <a href="/pdf/the-geviert-manual.pdf">the printed PDF</a>.</p>
 </section>
 
 <section>

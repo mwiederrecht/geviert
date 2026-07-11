@@ -48,10 +48,15 @@ const svgs = await page.evaluate(async (story, meta) => {
 
   const { pages } = G.composeDocument({
     grid: makeGrid, styles: T, story, seed: 'shabaka-1',
-    direction: 'rtl', bodyAlign: 'justify', textSpan: 2,
+    direction: 'rtl', bodyAlign: 'justify', textSpan: 1,
     folio: { start: 2, placement: 'center' }, ink: INK,
     paragraphDevice: 'indent',
   });
+
+  // the folios count in the book's own numerals
+  for (const p of pages) for (const it of p.items) {
+    if (it.role === 'folio' && it.lines) it.lines = it.lines.map((s) => s.replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]));
+  }
 
   // title page: the word, huge, hung from a green rule at the right edge
   const tg = makeGrid({ side: 'right' });

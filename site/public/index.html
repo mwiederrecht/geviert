@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>A page is a constraint · Geviert</title>
 <meta name="description" content="Parameterized graphic design on Swiss grids: Gerstner's programmes and Müller-Brockmann's modular grid as a constraint system.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23111'/><rect x='18' y='18' width='64' height='64' fill='none' stroke='%23c8102e' stroke-width='7'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='9' y='9' width='82' height='82' fill='none' stroke='%23c8102e' stroke-width='11'/></svg>">
 <style>/* ─── Geviert's site: ink on paper, and the grid drawn in red so it can be
    seen in the studio. The red vanishes in the press; here it is the accent. ── */
 :root {
@@ -137,7 +137,7 @@ section + section { border-top: 1px solid var(--hair); }
 .books { display: grid; gap: clamp(20px, 2.6vw, 34px);
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin-top: 8px; }
 .book { display: grid; grid-template-rows: 300px auto; gap: 14px; margin: 0; }
-.book img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center top; }
+.book img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: left top; }
 .book p { font-size: 14px; line-height: 1.5; color: var(--quiet); margin: 0; max-width: none; }
 .book .dl { font: 600 12px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase;
   color: var(--red); text-decoration: none; }
@@ -215,6 +215,9 @@ h1, h2 { margin-bottom: var(--m1); }
 <main><div class="content">
 <header style="padding-block: clamp(36px,5vw,64px) 0">
   <div class="rule-red"></div>
+  <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 38%);
+              gap: clamp(28px, 4vw, 72px); align-items: start" class="hero-split">
+  <div>
   <h1>A page is<br>a constraint.</h1>
   <p class="lede">Swiss grid systems compiled into executable rules, so that layouts can
     be <em>counted, scored, sampled, and re-rolled</em>. Gerstner's programmes and
@@ -235,25 +238,28 @@ h1, h2 { margin-bottom: var(--m1); }
     <audio id="sayA" src="/audio/geviert.mp3" preload="none"></audio>
     <script>document.getElementById('say').addEventListener('click', () => document.getElementById('sayA').play());</script>
   </p>
+  </div>
+  <figure style="margin: 6px 0 0">
+    <a href="/manual-page"><img src="/plates/manual-spread.jpg" alt="A spread from THE GEVIERT MANUAL: two facing A4 pages with plates on the modular grid."
+      style="display: block; width: 100%; border: 1px solid var(--hair)" width="1190" height="842"></a>
+    <figcaption style="font: 500 12px/1.5 var(--sans); color: var(--quiet); margin-top: 10px">
+      A spread from <a href="/manual-page">the manual</a>, composed by the library
+      from seed <code>manual-1</code>.</figcaption>
+  </figure>
+  </div>
+  <style>@media (max-width: 900px) { .hero-split { grid-template-columns: 1fr !important } }</style>
 </header>
 
 <section>
   <p class="label"><span class="n">01</span> &nbsp;The demonstration</p>
-  <h2>The manual below is composing itself.</h2>
+  <h2>The manual composes itself, in your browser.</h2>
   <p><i>The Geviert Manual</i> is the library's account of itself, at book length:
     ten chapters of specification, plates that are real pages from
     <a href="/books">the books it has set</a>, the complete public API in monospace,
-    and the test suite by name. About 95 pages, composed in this page from a
-    manuscript, a plate list, and a seed, in a few hundred milliseconds.
-    Press <b>new grid</b> and it is composed again from nothing.
-    <a href="/manual-page">Read it full-screen →</a></p>
-  <div class="stage">
-    <iframe src="/manual.html" title="THE GEVIERT MANUAL: a book that composes itself" loading="lazy"></iframe>
-  </div>
-  <div class="stage-cap">
-    <span>A full A4 page at print size. The type is small because a page seen whole is small.</span>
-    <span><a href="/pdf/the-geviert-manual.pdf">The same book, printed to PDF →</a></span>
-  </div>
+    and the test suite by name. About 95 pages, composed from a manuscript, a plate
+    list, and a seed in a few hundred milliseconds.
+    <a href="/manual-page">Read it live →</a> or take
+    <a href="/pdf/the-geviert-manual.pdf">the printed PDF</a>.</p>
 </section>
 
 <section>
