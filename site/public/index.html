@@ -173,7 +173,7 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
 
 <aside class="rail">
   <a class="wordmark" href="/">Geviert<span class="quad" aria-hidden="true"></span></a>
-  <div class="tag">a page is a constraint, not a canvas</div>
+  <div class="tag">a page is a constraint</div>
   <nav>
   <h5>The library</h5>
   <a class="nav" href="/" aria-current="page">Overview</a>
@@ -199,7 +199,7 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
 <main><div class="content">
 <header style="padding-block: clamp(36px,5vw,64px) 0">
   <div class="rule-red"></div>
-  <h1>A page is a constraint,<br>not a canvas.</h1>
+  <h1>A page is<br>a constraint.</h1>
   <p class="lede">Swiss grid systems compiled into executable rules, so that layouts can
     be <em>counted, scored, sampled, and re-rolled</em>. Gerstner's programmes and
     Müller-Brockmann's modular grid, read as a specification.</p>
@@ -213,7 +213,7 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
 
 <section>
   <p class="label"><span class="n">01</span> &nbsp;The demonstration</p>
-  <h2>This is not a picture of a book.</h2>
+  <h2>The book below is composing itself.</h2>
   <p><i>The Field</i> is an essay in seven chapters on where the grid came from and
     what it is for — and nobody laid out a single page of it. Real A4 leaves, composed
     at print size with a nine point face, scaled down like proofs on a light table.
@@ -285,6 +285,15 @@ renderPage(pages[0]);             <span class="c">// or SVG, or print-ready PDF<
     Zero runtime dependencies. Composes ~30 pages a second on an ordinary laptop.
     MIT, <a href="https://github.com/mwiederrecht/geviert">on GitHub</a>.</p>
 </section>
+<script>
+// live-book iframes report their true height; fit them to it
+addEventListener('message', (e) => {
+  if (e.data?.geviert !== 'h') return;
+  for (const f of document.querySelectorAll('.stage iframe')) {
+    if (f.contentWindow === e.source) f.style.height = Math.min(Math.max(e.data.h, 320), 1500) + 'px';
+  }
+});
+</script>
 <footer class="page-foot">
   <div class="rule-red"></div>
   <p style="max-width:none"><b>Geviert</b> — <i>das Geviert</i>, the em quad: typography's square module,

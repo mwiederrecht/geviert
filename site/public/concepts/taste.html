@@ -173,7 +173,7 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
 
 <aside class="rail">
   <a class="wordmark" href="/">Geviert<span class="quad" aria-hidden="true"></span></a>
-  <div class="tag">a page is a constraint, not a canvas</div>
+  <div class="tag">a page is a constraint</div>
   <nav>
   <h5>The library</h5>
   <a class="nav" href="/">Overview</a>
@@ -254,7 +254,7 @@ const STORY = [
   { text: 'I. THE QUAD', keepWithNext: true },
   'The em quad is a piece of metal you can hold, and it says nothing. It carries no letter, no mark, no face at all. Cast to the exact square of the type size, as wide as the body is tall, it exists to occupy space and then to be locked away where the space it occupies will print as nothing (Plate 1). Every other sort in the case is chosen for what it will show. The quad is chosen for what it will hold open.',
   'Consider what such a piece must be true to. It cannot be roughly square. It has to be square to the body of the face it accompanies, because it will sit shoulder to shoulder with letters in a line that is locked up under pressure and printed under more, and any slack anywhere in that line is slack everywhere (Plate 2). Blankness, it turns out, is the most demanding thing in the case.',
-  'That demand is what the point system answered (Plate 3). Before there was a fixed unit for the type body, a founder’s metal was true only to itself, and a line built from two founders’ sorts was a negotiation that usually failed. The point is not a measure of how a letter looks. It is a measure of the metal the letter rides on.',
+  'That demand is what the point system answered (Plate 3). Before there was a fixed unit for the type body, a founder’s metal was true only to itself, and a line built from two founders’ sorts was a negotiation that usually failed. The point measures the metal the letter rides on, whatever the letter looks like.',
   'A unit looks like a restriction on what you are allowed to say. It is the opposite (Plate 4). The unit is the condition under which anything can be composed with anything. Constraint here is not the wall around the field. It is the ground that makes the field a field, a surface flat enough that unrelated things can be set on it and still stand level.',
 ];
 
@@ -302,6 +302,15 @@ for (const id of ['pull', 'size', 'hero']) $(id).addEventListener('input', rende
 $('grid').addEventListener('change', render);
 $('reroll').addEventListener('click', () => { seed = 'taste-' + Math.floor(Math.random() * 9999); render(); });
 render();
+</script>
+<script>
+// live-book iframes report their true height; fit them to it
+addEventListener('message', (e) => {
+  if (e.data?.geviert !== 'h') return;
+  for (const f of document.querySelectorAll('.stage iframe')) {
+    if (f.contentWindow === e.source) f.style.height = Math.min(Math.max(e.data.h, 320), 1500) + 'px';
+  }
+});
 </script>
 <footer class="page-foot">
   <div class="rule-red"></div>

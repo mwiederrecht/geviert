@@ -139,7 +139,7 @@ const QUOTES = [
   { anchor: 'It came with the conviction still attached',
     text: 'The rectangle went to work, and it took its convictions with it.' },
   { anchor: 'and it left behind a number that looks like a mistake',
-    text: 'Fifty-eight is not a round number. It is a proof.' },
+    text: 'Fifty-eight is a proof. Nobody chose it.' },
   { anchor: 'It ends by stopping.',
     text: 'The last line is where the column concedes.' },
   { anchor: 'The cage turned out to have a door, and the door was the bars.',
@@ -246,6 +246,14 @@ function draw() {
   document.getElementById('folio').textContent =
     (cursor + 1) + '–' + Math.min(cursor + n, pages.length) + ' / ' + pages.length;
   document.getElementById('zoom').textContent = Math.round(scale * 100) + '%';
+  // an embedded book tells its host page how tall it really is, so the frame
+  // fits the leaves instead of leaving a dark apron under them
+  if (window.parent !== window) {
+    // scrollHeight is floored at the iframe's own viewport, so measuring it
+    // ratchets the frame upward forever. The stage's bottom edge is the truth.
+    requestAnimationFrame(() => parent.postMessage(
+      { geviert: 'h', h: Math.ceil(stage.getBoundingClientRect().bottom) + 6 }, '*'));
+  }
 }
 
 const step = (d) => { const { n } = leaves();

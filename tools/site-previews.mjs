@@ -16,13 +16,13 @@ const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application
 
 const SHOTS = [
   // [source svg, output png, css width]
-  ['examples/out/book/essay-04.svg', 'stilleven-a.png', 640],
-  ['examples/out/book/essay-08.svg', 'stilleven-b.png', 640],
-  ['examples/out/book/essayB-03.svg', 'stilleven-b-edition.png', 900],
-  ['examples/out/centering/modern-03.svg', 'centering.png', 640],
-  ['examples/out/margin/margin-02.svg', 'margin.png', 640],
-  ['examples/out/numeral/numeral-06.svg', 'numeral.png', 640],
-  ['examples/out/charts/charts-07.svg', 'tables.png', 640],
+  ['examples/out/book/essay-00.svg', 'stilleven-a.png', 640],
+  
+  ['examples/out/book/essayB-00.svg', 'stilleven-b-edition.png', 900],
+  ['examples/out/centering/modern-00.svg', 'centering.png', 640],
+  ['examples/out/margin/margin-00.svg', 'margin.png', 640],
+  ['examples/out/numeral/numeral-00.svg', 'numeral.png', 640],
+  ['examples/out/charts/charts-00.svg', 'tables.png', 640],
 ];
 
 const out = 'site/public/plates';

@@ -40,7 +40,7 @@ const NAV = [
 const rail = (current) => `
 <aside class="rail">
   <a class="wordmark" href="/">Geviert<span class="quad" aria-hidden="true"></span></a>
-  <div class="tag">a page is a constraint, not a canvas</div>
+  <div class="tag">a page is a constraint</div>
   <nav>
   ${NAV.map(([group, items]) => `<h5>${group}</h5>
   ${items.map(([id, label, href]) =>
@@ -66,6 +66,15 @@ const shell = (title, current, body) => `<!doctype html>
 ${rail(current)}
 <main><div class="content">
 ${body}
+<script>
+// live-book iframes report their true height; fit them to it
+addEventListener('message', (e) => {
+  if (e.data?.geviert !== 'h') return;
+  for (const f of document.querySelectorAll('.stage iframe')) {
+    if (f.contentWindow === e.source) f.style.height = Math.min(Math.max(e.data.h, 320), 1500) + 'px';
+  }
+});
+</script>
 <footer class="page-foot">
   <div class="rule-red"></div>
   <p style="max-width:none"><b>Geviert</b> — <i>das Geviert</i>, the em quad: typography's square module,

@@ -173,7 +173,7 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
 
 <aside class="rail">
   <a class="wordmark" href="/">Geviert<span class="quad" aria-hidden="true"></span></a>
-  <div class="tag">a page is a constraint, not a canvas</div>
+  <div class="tag">a page is a constraint</div>
   <nav>
   <h5>The library</h5>
   <a class="nav" href="/">Overview</a>
@@ -204,7 +204,7 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
     narrower the column, the smaller the typeface. If the column is too narrow and the
     face too large, too few words can be placed on a line and the rapid change from one
     line to the next fatigues the eye.” — Müller-Brockmann, p.57.</p>
-  <p>So in this library the type size is not a setting. It is a <em>consequence</em>:
+  <p>So in this library the type size is a <em>consequence</em>:
     <code>sizeForMeasure()</code> takes the column and returns the largest face, within
     the book's legible range of 8–12 point (p.18), that still puts about eight words on
     a line. Drag the column.</p>
@@ -256,6 +256,15 @@ function render() {
 }
 w.addEventListener('input', render);
 render();
+</script>
+<script>
+// live-book iframes report their true height; fit them to it
+addEventListener('message', (e) => {
+  if (e.data?.geviert !== 'h') return;
+  for (const f of document.querySelectorAll('.stage iframe')) {
+    if (f.contentWindow === e.source) f.style.height = Math.min(Math.max(e.data.h, 320), 1500) + 'px';
+  }
+});
 </script>
 <footer class="page-foot">
   <div class="rule-red"></div>

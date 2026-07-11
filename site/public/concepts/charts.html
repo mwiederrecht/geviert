@@ -173,7 +173,7 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
 
 <aside class="rail">
   <a class="wordmark" href="/">Geviert<span class="quad" aria-hidden="true"></span></a>
-  <div class="tag">a page is a constraint, not a canvas</div>
+  <div class="tag">a page is a constraint</div>
   <nav>
   <h5>The library</h5>
   <a class="nav" href="/">Overview</a>
@@ -266,12 +266,21 @@ function render() {
   }));
   document.getElementById('note').textContent =
     `At ${rows} lines of depth, the coarsest bar misstates its value by ${worst.toFixed(1)} ` +
-    `(of ${max}). The error is the price of the lattice, and it is printed, not hidden: ` +
+    `(of ${max}). The error is the price of the lattice, and it is printed right here: ` +
     `a chart that admits its resolution cannot exaggerate quietly.`;
 }
 document.getElementById('rows').addEventListener('input', render);
 addEventListener('resize', () => render());
 render();
+</script>
+<script>
+// live-book iframes report their true height; fit them to it
+addEventListener('message', (e) => {
+  if (e.data?.geviert !== 'h') return;
+  for (const f of document.querySelectorAll('.stage iframe')) {
+    if (f.contentWindow === e.source) f.style.height = Math.min(Math.max(e.data.h, 320), 1500) + 'px';
+  }
+});
 </script>
 <footer class="page-foot">
   <div class="rule-red"></div>

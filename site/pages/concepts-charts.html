@@ -68,7 +68,7 @@ function render() {
   }));
   document.getElementById('note').textContent =
     `At ${rows} lines of depth, the coarsest bar misstates its value by ${worst.toFixed(1)} ` +
-    `(of ${max}). The error is the price of the lattice, and it is printed, not hidden: ` +
+    `(of ${max}). The error is the price of the lattice, and it is printed right here: ` +
     `a chart that admits its resolution cannot exaggerate quietly.`;
 }
 document.getElementById('rows').addEventListener('input', render);

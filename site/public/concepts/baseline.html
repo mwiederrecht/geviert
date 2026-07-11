@@ -173,7 +173,7 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
 
 <aside class="rail">
   <a class="wordmark" href="/">Geviert<span class="quad" aria-hidden="true"></span></a>
-  <div class="tag">a page is a constraint, not a canvas</div>
+  <div class="tag">a page is a constraint</div>
   <nav>
   <h5>The library</h5>
   <a class="nav" href="/">Overview</a>
@@ -216,7 +216,7 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
     </div>
     <div id="page" style="max-width:100%;overflow:hidden"></div>
     <p class="note">Every red hairline is a slot in the lattice; every line of text
-      stands on one. This is the page's own self-test, not a screenshot of one — select
+      stands on one. This is the page's own self-test, running right now — select
       the text if you doubt it.</p>
   </div>
 
@@ -266,6 +266,15 @@ function render() {
 document.getElementById('reroll').addEventListener('click', render);
 addEventListener('resize', () => render());
 render();
+</script>
+<script>
+// live-book iframes report their true height; fit them to it
+addEventListener('message', (e) => {
+  if (e.data?.geviert !== 'h') return;
+  for (const f of document.querySelectorAll('.stage iframe')) {
+    if (f.contentWindow === e.source) f.style.height = Math.min(Math.max(e.data.h, 320), 1500) + 'px';
+  }
+});
 </script>
 <footer class="page-foot">
   <div class="rule-red"></div>
