@@ -103,3 +103,48 @@ test('renderPage does not justify a paragraph-final line inside a block', () => 
   const withFlush = renderPage({ ...page, items: [{ ...item, flush: [true] }] });
   assert.ok(withFlush.includes('>' + full + '<'), 'the paragraph-final line is one unstretched run');
 });
+
+// ── The title apparatus (MB pp.31-32, 46-47, 66, 70, 87) ──────────────────
+// The book's own titles are 12pt semi-bold over 9pt text (p.87): a title is a
+// paragraph in its OWN style. Its line height must be a whole multiple of the
+// body line (the register, p.66), it occupies that many body-line slots, it is
+// never split across boxes, and the space around it is whole lines (p.70).
+test('a titled paragraph occupies whole slots in its own style', () => {
+  const body = style(9, 3);                       // 12pt line
+  const title = style(15, 9, { weight: 'bold' }); // 24pt line = 2 slots
+  const rect = { x: 0, y: 0, w: 300, h: 20 * body.lineHeight };
+  const { boxes } = flowParagraphs(
+    [{ text: 'THE FIRST CHAPTER', role: 'title', spaceAfter: 1 }, WORDS],
+    [rect], body, { styles: { title } });
+  const b = boxes[0];
+  assert.equal(b.roles[0], 'title');
+  assert.equal(b.slots[0], 2, 'one title line takes two body slots');
+  assert.equal(b.flush[0], true, 'a title never justifies');
+  // the body below it still stands on the lattice: title 2 slots + 1 blank
+  const bodyStart = b.roles.findIndex((r, i) => r === undefined && b.lines[i] !== '');
+  const slotsAbove = b.slots.slice(0, bodyStart).reduce((a, s) => a + s, 0);
+  // title (2) + its spaceAfter (1) + the next paragraph's own separation (1):
+  // the rest zone is EXTRA space, in whole lines (MB pp.69-70)
+  assert.equal(slotsAbove, 4);
+});
+
+test('a title whose line height breaks the register is refused, with the citation', () => {
+  const body = style(9, 3);                        // 12
+  const bad = style(14, 4);                        // 18 — not a multiple of 12
+  assert.throws(
+    () => flowParagraphs([{ text: 'T', role: 'title' }, 'body'], [{ x: 0, y: 0, w: 200, h: 240 }], body, { styles: { title: bad } }),
+    /register|MB pp/);
+});
+
+test('a title is never split across boxes: it moves whole', () => {
+  const body = style(10, 2);                       // 12
+  const title = style(18, 6, { weight: 'bold' }); // 24 = 2 slots
+  // first box: room for 3 slots; a two-line title (4 slots) cannot start there
+  const small = { x: 0, y: 0, w: 90, h: 3 * body.lineHeight };
+  const big = { x: 0, y: 200, w: 90, h: 20 * body.lineHeight };
+  const { boxes } = flowParagraphs(
+    [{ text: 'A TITLE THAT NEEDS TWO LINES HERE', role: 'title' }, WORDS],
+    [small, big], body, { styles: { title } });
+  assert.equal(boxes[0].lines.filter(Boolean).length, 0, 'nothing strands in the small box');
+  assert.ok(boxes[1].roles.filter((r) => r === 'title').length >= 2, 'the whole title sits in the second');
+});

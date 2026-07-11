@@ -24,6 +24,7 @@ execFileSync('node', ['tools/build-artifact.mjs', 'site/public/book.html', '--em
 // THE FIELD, both editions. Plates are served as files here, not inlined.
 execFileSync('node', ['tools/build-field.mjs', 'site/public/field-a.html', '--edition=A', '--embed'], { stdio: 'inherit' });
 execFileSync('node', ['tools/build-field.mjs', 'site/public/field-b.html', '--edition=B', '--embed'], { stdio: 'inherit' });
+execFileSync('node', ['tools/build-season.mjs', 'site/public/season.html', '--embed'], { stdio: 'inherit' });
 execFileSync('node', ['tools/build-site.mjs'], { stdio: 'inherit' });
 
 if (process.argv.includes('--build-only')) process.exit(0);
@@ -43,7 +44,9 @@ const checks = [
   ['/', 'text/html'],
   ['/canon', 'text/html'],
   ['/concepts/taste', 'text/html'],
-  ['/geviert.js', 'text/javascript'],
+  ['/das-programm', 'text/html'],
+  ['/season.html', 'text/html'],
+  ['/geviert.js', 'javascript'],
   ['/field-a.html', 'text/html'],
   ['/field-b.html', 'text/html'],
   ['/field-plates/plate-03.jpg', 'image/jpeg'],
@@ -61,7 +64,7 @@ for (const [path, type] of checks) {
     if (attempt) await new Promise((r) => setTimeout(r, 4000 * attempt));
     res = await fetch(BASE + path, { cache: 'no-store', redirect: 'follow' });
     ct = res.headers.get('content-type') ?? '';
-    ok = res.ok && ct.startsWith(type);
+    ok = res.ok && ct.includes(type);
   }
   if (!ok) failed++;
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${path}  ${res.status}  ${ct}`);

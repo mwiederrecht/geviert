@@ -44,12 +44,24 @@ export function flowText(text, rects, st) {
 // paragraph never leaves its first line alone at a segment foot, nor its last
 // line alone at a segment head.
 //
-// paragraphs: [{ text, keepWithNext?, spaceBefore? }] | [string]
+// paragraphs: [{ text, keepWithNext?, spaceBefore?, role?, rule?, spaceAfter? }] | [string]
 // minLines: no box ever receives fewer than this many lines of a paragraph.
 // A single line stranded in a column is a widow whether it is a paragraph's
 // first line, its last, or a fragment from the middle — the reader cannot tell
 // and does not care. Two is the printer's minimum.
-export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl = true, minLines = 2, mode = 'left', optimal = true } = {}) {
+//
+// A paragraph with a `role` is a TITLE, set in styles[role] — its own face and
+// size, as the canon demands (the book's own titles are 12pt semi-bold over
+// 9pt text, MB p.87; the eight canonical placements, pp.46-47). Its line
+// height must be a whole multiple of the body line, which the cross-size
+// register guarantees (p.66): a title line then occupies that many body-line
+// SLOTS, and every line below it stays on the lattice. "The empty spaces
+// should be the equivalent of one or more lines. Only in this way can one be
+// certain that the lines of two or more columns are always in alignment"
+// (p.70) — so spaceBefore/spaceAfter are counted in whole lines, and a title
+// is never split across boxes or justified. `rule: true` draws a hairline
+// under the title (placement example 8, p.47).
+export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl = true, minLines = 2, mode = 'left', optimal = true, styles = null } = {}) {
   const paras = paragraphs.map((p) => (typeof p === 'string' ? { text: p } : p));
   const lh = st.lineHeight;
 
@@ -59,22 +71,61 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
   // a renderer that justifies everything but its final line will stretch every
   // paragraph's last line — and every heading, which is a paragraph of four
   // words — across the full measure.
-  const boxes = rects.map((rect) => ({ rect, lines: [], indents: [], flush: [], capacity: Math.max(0, Math.floor(rect.h / lh + 1e-6)) }));
+  // `used` counts SLOTS (body lines), not array entries: a title line in a
+  // larger face occupies several. roles/slots run parallel to lines.
+  const boxes = rects.map((rect) => ({ rect, lines: [], indents: [], flush: [], roles: [], slots: [], ruleAfter: [], used: 0, capacity: Math.max(0, Math.floor(rect.h / lh + 1e-6)) }));
   // Where dropped initials actually landed: box index, line index, letter.
   const initials = [];
 
   let bi = 0;
   let carry = null; // {para, lines, at} continuation
 
+  const pushLine = (b, line, role, k, isFlush) => {
+    if (isFlush) b.flush[b.lines.length] = true;
+    b.lines.push(line); b.roles.push(role); b.slots.push(k); b.used += k;
+  };
   const pushBlank = () => {
     const b = boxes[bi];
-    if (b && b.lines.length > 0 && b.lines.length < b.capacity) b.lines.push('');
+    if (b && b.used > 0 && b.used < b.capacity) pushLine(b, '', undefined, 1, false);
   };
 
   for (let pi = 0; pi < paras.length; pi++) {
     const para = paras[pi];
     if (bi >= boxes.length) return finish(boxes, paras.slice(pi));
-    if (para.spaceBefore !== false && !carry) pushBlank();
+    if (!carry) {
+      const n = para.spaceBefore === false ? 0
+        : typeof para.spaceBefore === 'number' ? para.spaceBefore : 1;
+      for (let q = 0; q < n; q++) pushBlank();
+    }
+
+    // ── a titled paragraph: its own style, whole slots, never split ──
+    if (para.role) {
+      const rst = styles?.[para.role];
+      if (!rst) throw new Error(`paragraph role "${para.role}" has no style (pass styles to flowParagraphs)`);
+      const k = rst.lineHeight / lh;
+      if (!Number.isInteger(k) || k < 1) {
+        throw new Error(`role "${para.role}": line height ${rst.lineHeight} is not a whole multiple of the body line ${lh} — titles must hold the register (MB pp.59, 66, 70)`);
+      }
+      let placed = false;
+      while (bi < boxes.length) {
+        const b = boxes[bi];
+        const hl = breakLines(para.text, b.rect.w, rst, { mode: 'left', optimal });
+        const next = paras[pi + 1];
+        const needBelow = para.keepWithNext
+          ? 1 + Math.max(keep, next?.initial?.lines ?? 0) : 0;
+        if (b.capacity - b.used >= hl.length * k + needBelow) {
+          for (const line of hl) pushLine(b, line, para.role, k, true);   // titles never justify
+          if (para.rule) b.ruleAfter[b.lines.length - 1] = true;
+          placed = true;
+          break;
+        }
+        bi++;
+      }
+      if (!placed) return finish(boxes, paras.slice(pi));
+      const after = typeof para.spaceAfter === 'number' ? para.spaceAfter : 0;
+      for (let q = 0; q < after; q++) pushBlank();
+      continue;
+    }
 
     // An initial letter (MB p.36) sinks `initial.lines` deep; the lines beside
     // it are shortened by its width. The paragraph's own text keeps the letter:
@@ -94,7 +145,7 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
       // shortened by it.
       if (bi >= boxes.length) return finish(boxes, [carryOver(para, lines.slice(at), initialRecorded, at), ...paras.slice(pi + 1)]);
       const b = boxes[bi];
-      let room = b.capacity - b.lines.length;
+      let room = b.capacity - b.used;
 
       // A heading must keep `keep` lines of the next paragraph with it — plus
       // the blank line that will separate them. Otherwise it strands at the
@@ -142,10 +193,12 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
       // and shorten those lines' measure so the letter has its well.
       if (init && at === 0 && !initialRecorded) {
         initialRecorded = true;
-        initials.push({ box: bi, line: b.lines.length, letter: init.letter, initial: init });
+        // `slot` is the vertical offset in body lines — NOT the array index,
+        // which undercounts when a multi-slot title stands above.
+        initials.push({ box: bi, line: b.lines.length, slot: b.used, letter: init.letter, initial: init });
         for (let k = 0; k < init.lines; k++) b.indents[b.lines.length + k] = init.width;
       }
-      b.lines.push(...lines.slice(at, at + take));
+      for (const line of lines.slice(at, at + take)) pushLine(b, line, undefined, 1, false);
       at += take;
       if (at >= lines.length && take > 0) b.flush[b.lines.length - 1] = true;
       if (at < lines.length) {
@@ -172,12 +225,17 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
 
   function finish(boxes, leftover) {
     const last = boxes[Math.min(bi, boxes.length - 1)];
-    const spare = leftover.length ? 0 : Math.max(0, (last?.capacity ?? 0) - (last?.lines.length ?? 0));
+    const spare = leftover.length ? 0 : Math.max(0, (last?.capacity ?? 0) - (last?.used ?? 0));
     const overflowText = leftover.map((p) => p.text).join(' ');
     return {
       // trailing blanks only — leading ones never occur, and trimming them
       // would invalidate the recorded initial line indices
-      boxes: boxes.map((b) => ({ rect: b.rect, lines: trimTrailing(b.lines), indents: b.indents, flush: b.flush })),
+      boxes: boxes.map((b) => {
+        const lines = trimTrailing(b.lines);
+        return { rect: b.rect, lines, indents: b.indents, flush: b.flush,
+                 roles: b.roles.slice(0, lines.length), slots: b.slots.slice(0, lines.length),
+                 ruleAfter: b.ruleAfter };
+      }),
       initials,
       overflow: overflowText || null,
       overflowWords: overflowText ? overflowText.split(/\s+/).filter(Boolean).length : 0,

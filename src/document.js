@@ -90,9 +90,28 @@ export function composeDocument({
     }
     return q;
   }) : null;
-  const plainStory = paraMode ? paras.map((p) => p.text).join(' ') : story;
+  const plainStory = paraMode ? paras.map((p) => p.text ?? '').join(' ') : story;
   const words = plainStory.split(/\s+/).filter(Boolean);
-  let paraQueue = paras ? paras.slice() : null;
+
+  // A paragraph marked `pageBreak` opens a NEW page (a concert programme, a
+  // chapter). The story is pre-split into sections; a page draws only from the
+  // current section, and the next section waits for the next leaf.
+  const sections = [];
+  if (paraMode) {
+    let cur = [];
+    for (const q of paras) {
+      if (q.pageBreak && cur.length) { sections.push(cur); cur = []; }
+      const { pageBreak, ...rest } = q;
+      cur.push(rest);
+    }
+    if (cur.length) sections.push(cur);
+  }
+  let si = 0;
+  let paraQueue = paraMode ? sections[0].slice() : null;
+  // word offset of each section start, so `cursor` stays exact across breaks
+  const sectionBase = [];
+  let acc = 0;
+  for (const sec of sections) { sectionBase.push(acc); acc += sec.map((p) => p.text ?? '').join(' ').split(/\s+/).filter(Boolean).length; }
 
   // Resolve each figure's anchor to a word index.
   const figs = figures.map((f, i) => {
@@ -110,7 +129,7 @@ export function composeDocument({
   let pending = [];       // figures waiting for a slot
   let figPtr = 0;
 
-  const textLeft = () => (paraMode ? paraQueue.length > 0 : cursor < words.length);
+  const textLeft = () => (paraMode ? (paraQueue.length > 0 || si < sections.length - 1) : cursor < words.length);
   while ((textLeft() || figPtr < figs.length || pending.length) && pages.length < maxPages) {
     const pageNo = (folio ? folio.start : 1) + pages.length;
     const side = pageNo % 2 === 1 ? 'right' : 'left';
@@ -431,17 +450,22 @@ export function composeDocument({
       if (paraQueue.length) {
         // An initial letter belongs to the paragraph that starts a segment; if
         // pagination pushes that paragraph, the initial travels with it.
-        const flow = flowParagraphs(paraQueue, segments, styles.body, { mode: bodyAlign === 'justify' ? 'justify' : 'left', minLines: 2 });
+        const flow = flowParagraphs(paraQueue, segments, styles.body, { mode: bodyAlign === 'justify' ? 'justify' : 'left', minLines: 2, styles });
         flow.boxes.forEach((b, bi) => {
           if (!b.lines.length) return;
-          items.push({ kind: 'text', rect: b.rect, lines: b.lines, text: '', style: styles.body, align: bodyAlign, indents: b.indents, flush: b.flush });
-          // The flow engine says exactly where each initial landed.
+          // A box may hold lines in several styles (titled paragraphs, MB
+          // pp.46-47). Split it into runs of one style each, so a renderer
+          // still sees what it always saw: one rect, one style, some lines.
+          items.push(...boxRuns(b, styles, bodyAlign, ink));
+          // The flow engine says exactly where each initial landed. `slot` is
+          // its vertical offset in body lines (a title above it may be taller
+          // than its line count).
           for (const ini of flow.initials.filter((x) => x.box === bi)) {
             items.push({
               kind: 'text', role: 'initial', text: ini.letter, style: ini.initial.style,
               rect: {
                 x: b.rect.x,
-                y: b.rect.y + ini.line * styles.body.lineHeight + (ini.initial.offsetY ?? 0),
+                y: b.rect.y + (ini.slot ?? ini.line) * styles.body.lineHeight + (ini.initial.offsetY ?? 0),
                 w: ini.initial.width,
                 h: ini.initial.lines * styles.body.lineHeight + (ini.initial.offsetY ?? 0),
               },
@@ -450,7 +474,13 @@ export function composeDocument({
           }
         });
         paraQueue = flow.overflowParagraphs;
-        cursor = words.length - flow.overflowWords;
+        const sectionWords = sections[si].map((p) => p.text ?? '').join(' ').split(/\s+/).filter(Boolean).length;
+        cursor = sectionBase[si] + (sectionWords - flow.overflowWords);
+      }
+      // this section is set; the next one opens its own leaf
+      if (!paraQueue.length && si < sections.length - 1) {
+        si++;
+        paraQueue = sections[si].slice();
       }
     } else {
       const remaining = words.slice(cursor).join(' ');
@@ -521,6 +551,44 @@ function balancePenalty({ c, r, w, h }, C, R) {
   const touchesEdge = c === 0 || c + w === C || r === 0;
   const adrift = bigness > 0.2 && !touchesEdge ? 0.5 : 0;
   return low + adrift;
+}
+
+// Split one flowed box into items of a single style each. Consecutive lines
+// sharing a role become one item whose rect covers their slots; the body's
+// alignment applies only to body runs (a title is never justified, MB p.80 by
+// extension: it is a last line by nature). ruleAfter marks become hairline
+// items in the blank line below the title (placement example 8, MB p.47).
+function boxRuns(b, styles, bodyAlign, ink) {
+  const lh = styles.body.lineHeight;
+  const out = [];
+  let i = 0, slotOff = 0;
+  while (i < b.lines.length) {
+    const role = b.roles?.[i];
+    let j = i, runSlots = 0;
+    while (j < b.lines.length && (b.roles?.[j]) === role) { runSlots += b.slots?.[j] ?? 1; j++; }
+    const st = role ? styles[role] : styles.body;
+    const rect = { x: b.rect.x, y: b.rect.y + slotOff * lh, w: b.rect.w, h: runSlots * lh };
+    const item = {
+      kind: 'text', rect, lines: b.lines.slice(i, j), text: '', style: st,
+      align: role ? 'left' : bodyAlign,
+      indents: b.indents.slice(i, j), flush: b.flush.slice(i, j),
+    };
+    if (role) { item.role = role; if (styles[role]?.color) item.color = styles[role].color; }
+    out.push(item);
+    // a hairline under a titled line, drawn in the gap below it
+    let lineOff = slotOff;
+    for (let q = i; q < j; q++) {
+      lineOff += b.slots?.[q] ?? 1;
+      if (b.ruleAfter?.[q]) {
+        // the title's slot group ends at lineOff; the rule sits a third of a
+        // line into the empty line beneath it, clear of the descenders
+        out.push({ kind: 'rule', rect: { x: b.rect.x, y: b.rect.y + lineOff * lh + lh * 0.35, w: b.rect.w, h: 0 },
+                   width: 0.75, color: ink ?? '#111' });
+      }
+    }
+    slotOff += runSlots; i = j;
+  }
+  return out;
 }
 
 // Size display text to a field: the largest face whose broken lines fit the

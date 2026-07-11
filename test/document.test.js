@@ -184,3 +184,24 @@ test('captions set in the margin column when there is one, and mirror with it', 
   assert.ok(cap3.it.rect.y > img3.it.rect.y + img3.it.rect.h, 'no margin: caption sits below');
   assert.equal(Math.round(cap3.it.rect.x), Math.round(img3.it.rect.x));
 });
+
+// A paragraph marked pageBreak opens its own leaf — a concert programme, a
+// chapter. Nothing of the next section may appear on the previous page even
+// when there is room for it.
+test('pageBreak: each section opens a fresh page', () => {
+  const d = composeDocument({
+    grid: () => presets.mb32(), styles: STYLES, seed: 'pb',
+    story: [
+      'First section, quite short. ' + PARA,
+      { text: 'Second section starts here. ' + PARA, pageBreak: true },
+      { text: 'Third. ' + PARA, pageBreak: true },
+    ],
+  });
+  assert.ok(d.pages.length >= 3, 'three sections, at least three pages');
+  const textOf = (p) => p.items.filter((i) => i.kind === 'text' && i.lines)
+    .flatMap((i) => i.lines).join(' ');
+  assert.ok(textOf(d.pages[0]).includes('First section'));
+  assert.ok(!textOf(d.pages[0]).includes('Second section'), 'page 1 holds only section 1');
+  assert.ok(textOf(d.pages[1]).includes('Second section'));
+  assert.ok(!textOf(d.pages[1]).includes('Third'), 'page 2 holds only section 2');
+});

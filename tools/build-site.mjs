@@ -23,9 +23,10 @@ const NAV = [
     ['books', 'Books it has made', '/books'],
     ['colophon', 'Colophon', '/colophon'],
   ]],
-  ['The Field — a live book', [
-    ['the-field', 'Edition A · dark', '/the-field'],
-    ['edition-b', 'Edition B · light', '/edition-b'],
+  ['Live books', [
+    ['the-field', 'The Field · dark', '/the-field'],
+    ['edition-b', 'The Field · light', '/edition-b'],
+    ['das-programm', 'Das Programm · all type', '/das-programm'],
   ]],
   ['One idea at a time', [
     ['c-measure', 'The column decides the face', '/concepts/measure'],

@@ -2255,21 +2255,57 @@ var Geviert = (() => {
       spareLines: overflowWords > 0 ? 0 : spareLines
     };
   }
-  function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl = true, minLines = 2, mode = "left", optimal = true } = {}) {
+  function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl = true, minLines = 2, mode = "left", optimal = true, styles = null } = {}) {
     const paras = paragraphs.map((p) => typeof p === "string" ? { text: p } : p);
     const lh = st.lineHeight;
-    const boxes = rects.map((rect) => ({ rect, lines: [], indents: [], flush: [], capacity: Math.max(0, Math.floor(rect.h / lh + 1e-6)) }));
+    const boxes = rects.map((rect) => ({ rect, lines: [], indents: [], flush: [], roles: [], slots: [], ruleAfter: [], used: 0, capacity: Math.max(0, Math.floor(rect.h / lh + 1e-6)) }));
     const initials = [];
     let bi = 0;
     let carry = null;
+    const pushLine = (b, line, role, k, isFlush) => {
+      if (isFlush) b.flush[b.lines.length] = true;
+      b.lines.push(line);
+      b.roles.push(role);
+      b.slots.push(k);
+      b.used += k;
+    };
     const pushBlank = () => {
       const b = boxes[bi];
-      if (b && b.lines.length > 0 && b.lines.length < b.capacity) b.lines.push("");
+      if (b && b.used > 0 && b.used < b.capacity) pushLine(b, "", void 0, 1, false);
     };
     for (let pi = 0; pi < paras.length; pi++) {
       const para = paras[pi];
       if (bi >= boxes.length) return finish(boxes, paras.slice(pi));
-      if (para.spaceBefore !== false && !carry) pushBlank();
+      if (!carry) {
+        const n = para.spaceBefore === false ? 0 : typeof para.spaceBefore === "number" ? para.spaceBefore : 1;
+        for (let q = 0; q < n; q++) pushBlank();
+      }
+      if (para.role) {
+        const rst = styles?.[para.role];
+        if (!rst) throw new Error(`paragraph role "${para.role}" has no style (pass styles to flowParagraphs)`);
+        const k = rst.lineHeight / lh;
+        if (!Number.isInteger(k) || k < 1) {
+          throw new Error(`role "${para.role}": line height ${rst.lineHeight} is not a whole multiple of the body line ${lh} \u2014 titles must hold the register (MB pp.59, 66, 70)`);
+        }
+        let placed = false;
+        while (bi < boxes.length) {
+          const b = boxes[bi];
+          const hl = breakLines(para.text, b.rect.w, rst, { mode: "left", optimal });
+          const next = paras[pi + 1];
+          const needBelow = para.keepWithNext ? 1 + Math.max(keep, next?.initial?.lines ?? 0) : 0;
+          if (b.capacity - b.used >= hl.length * k + needBelow) {
+            for (const line of hl) pushLine(b, line, para.role, k, true);
+            if (para.rule) b.ruleAfter[b.lines.length - 1] = true;
+            placed = true;
+            break;
+          }
+          bi++;
+        }
+        if (!placed) return finish(boxes, paras.slice(pi));
+        const after = typeof para.spaceAfter === "number" ? para.spaceAfter : 0;
+        for (let q = 0; q < after; q++) pushBlank();
+        continue;
+      }
       const init = para.initial;
       let lines = init ? breakIndented(para.text, boxes[bi].rect.w, st, init.lines, init.width, { mode, optimal }) : breakLines(para.text, boxes[bi].rect.w, st, { mode, optimal });
       let at = 0;
@@ -2278,7 +2314,7 @@ var Geviert = (() => {
       while (at < lines.length) {
         if (bi >= boxes.length) return finish(boxes, [carryOver(para, lines.slice(at), initialRecorded, at), ...paras.slice(pi + 1)]);
         const b = boxes[bi];
-        let room = b.capacity - b.lines.length;
+        let room = b.capacity - b.used;
         if (para.keepWithNext && at === 0) {
           const next = paras[pi + 1];
           const needBelow = Math.max(keep, next?.initial?.lines ?? 0);
@@ -2317,10 +2353,10 @@ var Geviert = (() => {
         if (widowControl && lines.length - at - take === 1 && take > 1) take -= 1;
         if (init && at === 0 && !initialRecorded) {
           initialRecorded = true;
-          initials.push({ box: bi, line: b.lines.length, letter: init.letter, initial: init });
+          initials.push({ box: bi, line: b.lines.length, slot: b.used, letter: init.letter, initial: init });
           for (let k = 0; k < init.lines; k++) b.indents[b.lines.length + k] = init.width;
         }
-        b.lines.push(...lines.slice(at, at + take));
+        for (const line of lines.slice(at, at + take)) pushLine(b, line, void 0, 1, false);
         at += take;
         if (at >= lines.length && take > 0) b.flush[b.lines.length - 1] = true;
         if (at < lines.length) {
@@ -2340,12 +2376,23 @@ var Geviert = (() => {
     }
     function finish(boxes2, leftover) {
       const last = boxes2[Math.min(bi, boxes2.length - 1)];
-      const spare = leftover.length ? 0 : Math.max(0, (last?.capacity ?? 0) - (last?.lines.length ?? 0));
+      const spare = leftover.length ? 0 : Math.max(0, (last?.capacity ?? 0) - (last?.used ?? 0));
       const overflowText = leftover.map((p) => p.text).join(" ");
       return {
         // trailing blanks only — leading ones never occur, and trimming them
         // would invalidate the recorded initial line indices
-        boxes: boxes2.map((b) => ({ rect: b.rect, lines: trimTrailing(b.lines), indents: b.indents, flush: b.flush })),
+        boxes: boxes2.map((b) => {
+          const lines = trimTrailing(b.lines);
+          return {
+            rect: b.rect,
+            lines,
+            indents: b.indents,
+            flush: b.flush,
+            roles: b.roles.slice(0, lines.length),
+            slots: b.slots.slice(0, lines.length),
+            ruleAfter: b.ruleAfter
+          };
+        }),
         initials,
         overflow: overflowText || null,
         overflowWords: overflowText ? overflowText.split(/\s+/).filter(Boolean).length : 0,
@@ -2524,9 +2571,29 @@ var Geviert = (() => {
       }
       return q;
     }) : null;
-    const plainStory = paraMode ? paras.map((p) => p.text).join(" ") : story2;
+    const plainStory = paraMode ? paras.map((p) => p.text ?? "").join(" ") : story2;
     const words = plainStory.split(/\s+/).filter(Boolean);
-    let paraQueue = paras ? paras.slice() : null;
+    const sections = [];
+    if (paraMode) {
+      let cur = [];
+      for (const q of paras) {
+        if (q.pageBreak && cur.length) {
+          sections.push(cur);
+          cur = [];
+        }
+        const { pageBreak, ...rest } = q;
+        cur.push(rest);
+      }
+      if (cur.length) sections.push(cur);
+    }
+    let si = 0;
+    let paraQueue = paraMode ? sections[0].slice() : null;
+    const sectionBase = [];
+    let acc = 0;
+    for (const sec of sections) {
+      sectionBase.push(acc);
+      acc += sec.map((p) => p.text ?? "").join(" ").split(/\s+/).filter(Boolean).length;
+    }
     const figs = figures.map((f3, i) => {
       let wordIdx = words.length - 1;
       if (f3.anchor) {
@@ -2540,7 +2607,7 @@ var Geviert = (() => {
     let cursor = 0;
     let pending = [];
     let figPtr = 0;
-    const textLeft = () => paraMode ? paraQueue.length > 0 : cursor < words.length;
+    const textLeft = () => paraMode ? paraQueue.length > 0 || si < sections.length - 1 : cursor < words.length;
     while ((textLeft() || figPtr < figs.length || pending.length) && pages.length < maxPages) {
       const pageNo = (folio2 ? folio2.start : 1) + pages.length;
       const side = pageNo % 2 === 1 ? "right" : "left";
@@ -2814,10 +2881,10 @@ var Geviert = (() => {
       }
       if (paraMode) {
         if (paraQueue.length) {
-          const flow = flowParagraphs(paraQueue, segments, styles.body, { mode: bodyAlign === "justify" ? "justify" : "left", minLines: 2 });
+          const flow = flowParagraphs(paraQueue, segments, styles.body, { mode: bodyAlign === "justify" ? "justify" : "left", minLines: 2, styles });
           flow.boxes.forEach((b, bi) => {
             if (!b.lines.length) return;
-            items.push({ kind: "text", rect: b.rect, lines: b.lines, text: "", style: styles.body, align: bodyAlign, indents: b.indents, flush: b.flush });
+            items.push(...boxRuns(b, styles, bodyAlign, ink));
             for (const ini of flow.initials.filter((x) => x.box === bi)) {
               items.push({
                 kind: "text",
@@ -2826,7 +2893,7 @@ var Geviert = (() => {
                 style: ini.initial.style,
                 rect: {
                   x: b.rect.x,
-                  y: b.rect.y + ini.line * styles.body.lineHeight + (ini.initial.offsetY ?? 0),
+                  y: b.rect.y + (ini.slot ?? ini.line) * styles.body.lineHeight + (ini.initial.offsetY ?? 0),
                   w: ini.initial.width,
                   h: ini.initial.lines * styles.body.lineHeight + (ini.initial.offsetY ?? 0)
                 },
@@ -2835,7 +2902,12 @@ var Geviert = (() => {
             }
           });
           paraQueue = flow.overflowParagraphs;
-          cursor = words.length - flow.overflowWords;
+          const sectionWords = sections[si].map((p) => p.text ?? "").join(" ").split(/\s+/).filter(Boolean).length;
+          cursor = sectionBase[si] + (sectionWords - flow.overflowWords);
+        }
+        if (!paraQueue.length && si < sections.length - 1) {
+          si++;
+          paraQueue = sections[si].slice();
         }
       } else {
         const remaining = words.slice(cursor).join(" ");
@@ -2894,6 +2966,51 @@ var Geviert = (() => {
     const touchesEdge = c === 0 || c + w === C || r === 0;
     const adrift = bigness > 0.2 && !touchesEdge ? 0.5 : 0;
     return low + adrift;
+  }
+  function boxRuns(b, styles, bodyAlign, ink) {
+    const lh = styles.body.lineHeight;
+    const out = [];
+    let i = 0, slotOff = 0;
+    while (i < b.lines.length) {
+      const role = b.roles?.[i];
+      let j = i, runSlots = 0;
+      while (j < b.lines.length && b.roles?.[j] === role) {
+        runSlots += b.slots?.[j] ?? 1;
+        j++;
+      }
+      const st = role ? styles[role] : styles.body;
+      const rect = { x: b.rect.x, y: b.rect.y + slotOff * lh, w: b.rect.w, h: runSlots * lh };
+      const item = {
+        kind: "text",
+        rect,
+        lines: b.lines.slice(i, j),
+        text: "",
+        style: st,
+        align: role ? "left" : bodyAlign,
+        indents: b.indents.slice(i, j),
+        flush: b.flush.slice(i, j)
+      };
+      if (role) {
+        item.role = role;
+        if (styles[role]?.color) item.color = styles[role].color;
+      }
+      out.push(item);
+      let lineOff = slotOff;
+      for (let q = i; q < j; q++) {
+        lineOff += b.slots?.[q] ?? 1;
+        if (b.ruleAfter?.[q]) {
+          out.push({
+            kind: "rule",
+            rect: { x: b.rect.x, y: b.rect.y + lineOff * lh + lh * 0.35, w: b.rect.w, h: 0 },
+            width: 0.75,
+            color: ink ?? "#111"
+          });
+        }
+      }
+      slotOff += runSlots;
+      i = j;
+    }
+    return out;
   }
   function fitTextToRect(text, rect, base) {
     const ceiling = Math.min(Math.floor(rect.h / 3), Math.round(base.size * 2.2));
