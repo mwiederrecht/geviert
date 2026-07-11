@@ -33,6 +33,7 @@ const NAV = [
     ['c-breaking', 'Greedy vs Knuth–Plass', '/concepts/line-breaking'],
     ['c-baseline', 'The baseline is measured', '/concepts/baseline'],
     ['c-taste', 'Taste is a number', '/concepts/taste'],
+    ['c-charts', 'The data holds the register', '/concepts/charts'],
   ]],
 ];
 

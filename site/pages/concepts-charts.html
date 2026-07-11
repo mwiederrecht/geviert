@@ -1,0 +1,77 @@
+<!-- title: The data holds the register | nav: c-charts -->
+<section>
+  <p class="label">One idea at a time · 5</p>
+  <h1>Even the data stands on the baselines.</h1>
+  <p>“All illustrations, photographs and statistics have the size of 1, 2, 3 or 4 grid
+    fields.” — Müller-Brockmann, p.14. Statistics. A chart in this library takes grid
+    fields like a photograph, and then obeys one law more: a bar may only be a
+    <em>whole number of text lines</em> tall, because no distance on the page may be a
+    half line (pp.58–59), and the data is not excused.</p>
+  <p>That forces a visible, honest rounding. Drag the chart's depth and watch the bars
+    re-quantise: fewer lines, coarser truth; more lines, finer. The chart declares its
+    resolution the way a ruler declares its smallest mark — and the readout below shows
+    exactly what each value became.</p>
+
+  <div class="demo">
+    <div class="controls">
+      <label>field depth
+        <input id="rows" type="range" min="4" max="18" value="9" step="1">
+        <output id="ro">9 lines</output>
+      </label>
+      <output id="err" style="min-width:16em"></output>
+    </div>
+    <div id="chart" style="max-width:100%"></div>
+    <p class="note" id="note"></p>
+  </div>
+
+  <p class="next"><a href="/books">See it in a book: AGAINST TABLES draws its own body →</a></p>
+</section>
+
+<script src="/geviert.js"></script>
+<script type="module">
+const G = Geviert;
+await G.useBrowserFonts({ families: { sans: 'Helvetica, Arial, sans-serif' } });
+
+const DATA = [
+  { label: '1786', value: 240 },
+  { label: '1801', value: 225 },
+  { label: '1858', value: 168 },
+  { label: '1869', value: 157 },
+  { label: '1914', value: 112 },
+];
+const st = G.style(11, 4, { font: 'sans' });      // 15pt line, the lattice
+const label = G.style(9, 6, { font: 'sans' });
+
+const el = document.getElementById('chart');
+function render() {
+  const rows = +document.getElementById('rows').value;
+  document.getElementById('ro').textContent = rows + ' lines';
+  const lh = st.lineHeight;
+  const w = Math.min(560, el.clientWidth || 560);
+  const h = (rows + 1) * lh + label.lineHeight;
+  const item = { kind: 'chart', rect: { x: 8, y: 8, w: w - 16, h },
+    data: DATA, line: lh, labelStyle: label, barColor: '#c8102e', color: 'var(--ink)' };
+  G.renderDOM({ page: { w, h: h + 16 }, items: [item] }, el, { background: 'transparent' });
+  el.style.width = w + 'px';
+
+  // the honest readout: value → lines → drawn value
+  const max = Math.max(...DATA.map((d) => d.value));
+  const usable = rows;                             // one line reserved for values
+  const drawn = DATA.map((d) => {
+    const lines = Math.max(1, Math.round((d.value / max) * usable));
+    return `${d.value}→${lines}`;
+  });
+  document.getElementById('err').textContent = 'value→lines: ' + drawn.join('  ');
+  const worst = Math.max(...DATA.map((d) => {
+    const lines = Math.max(1, Math.round((d.value / max) * usable));
+    return Math.abs(d.value - (lines / usable) * max);
+  }));
+  document.getElementById('note').textContent =
+    `At ${rows} lines of depth, the coarsest bar misstates its value by ${worst.toFixed(1)} ` +
+    `(of ${max}). The error is the price of the lattice, and it is printed, not hidden: ` +
+    `a chart that admits its resolution cannot exaggerate quietly.`;
+}
+document.getElementById('rows').addEventListener('input', render);
+addEventListener('resize', () => render());
+render();
+</script>

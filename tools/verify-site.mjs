@@ -62,6 +62,11 @@ for (const [w, h, tag, theme] of VIEWPORTS) {
       const v = await page.evaluate(() => document.getElementById('dev')?.textContent);
       return v && v.includes('worst deviation') ? v : null;
     }],
+    ['/concepts/charts', async () => {
+      await new Promise((r) => setTimeout(r, 1500));
+      const v = await page.evaluate(() => document.getElementById('err')?.textContent);
+      return v && v.includes('value') ? v.slice(0, 40) : null;
+    }],
     ['/concepts/taste', async () => {
       await new Promise((r) => setTimeout(r, 2200));
       const n = await page.evaluate(() => document.querySelectorAll('#page [data-baseline], #page img').length);
