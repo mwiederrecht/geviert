@@ -2629,7 +2629,12 @@ var Geviert = (() => {
       const capacity = Math.max(1, Math.round(textCols * freeRows * linesPerField * wordsPerLine2));
       const due = [...pending];
       pending = [];
-      while (figPtr < figs.length && figs[figPtr].wordIdx < cursor + capacity) due.push(figs[figPtr++]);
+      const sectionCap = paraMode ? Math.min(capacity, paraQueue.reduce((a, q) => a + (q.text ?? "").split(/\s+/).filter(Boolean).length, 0)) : capacity;
+      while (figPtr < figs.length && figs[figPtr].wordIdx < cursor + sectionCap) due.push(figs[figPtr++]);
+      const sectionWordsLeft = paraMode ? paraQueue.reduce((a, q) => a + (q.text ?? "").split(/\s+/).filter(Boolean).length, 0) : words.length - cursor;
+      if (due.length === 1 && sectionWordsLeft < capacity * 0.4 && (due[0].sizes?.length ?? 0) > 1) {
+        due[0].sizes = [...due[0].sizes].sort((a, b) => b.cols * b.rows - a.cols * a.rows);
+      }
       const plateFig = due.find((f3) => f3.fullPage);
       if (plateFig) {
         const rest = due.filter((f3) => f3 !== plateFig);

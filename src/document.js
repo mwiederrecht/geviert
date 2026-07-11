@@ -157,7 +157,29 @@ export function composeDocument({
     const capacity = Math.max(1, Math.round(textCols * freeRows * linesPerField * wordsPerLine));
     const due = [...pending];
     pending = [];
-    while (figPtr < figs.length && figs[figPtr].wordIdx < cursor + capacity) due.push(figs[figPtr++]);
+    // A figure comes due when its reference could land on this page — but never
+    // ahead of its own SECTION. With pageBreak chapters, a picture anchored in
+    // the next chapter must not drift back onto this chapter's tail: it would
+    // stand adrift on a page that has nothing to do with it (p.82), beside none
+    // of its own text (p.63).
+    const sectionCap = paraMode
+      ? Math.min(capacity, paraQueue.reduce((a, q) => a + (q.text ?? '').split(/\s+/).filter(Boolean).length, 0))
+      : capacity;
+    while (figPtr < figs.length && figs[figPtr].wordIdx < cursor + sectionCap) due.push(figs[figPtr++]);
+
+    // A quiet page — a chapter's tail with little text left — is legitimate:
+    // the rest zone is a design element and the type area floats high (MB
+    // pp.51, 69). But a SMALL picture alone on a quiet page is adrift in the
+    // p.82 sense, the odd one out with nothing to relate to. On such a page a
+    // lone figure must govern the emptiness or not come at all: prefer its
+    // LARGEST size (one picture may dominate, p.70) by reversing its sizes.
+    const sectionWordsLeft = paraMode
+      ? paraQueue.reduce((a, q) => a + (q.text ?? '').split(/\s+/).filter(Boolean).length, 0)
+      : words.length - cursor;
+    if (due.length === 1 && sectionWordsLeft < capacity * 0.4 && (due[0].sizes?.length ?? 0) > 1) {
+      // mutate, do not clone: the report reads placement off this very object
+      due[0].sizes = [...due[0].sizes].sort((a, b) => b.cols * b.rows - a.cols * a.rows);
+    }
 
     // A full-page plate takes the whole leaf: image to all four edges, caption
     // laid in the margin. It interrupts the text, which resumes overleaf.
