@@ -20,12 +20,39 @@ const BASE = 'https://geviert.melissawiederrecht.com';
 const run = (cmd) => execSync(cmd, { stdio: 'inherit' });
 
 run('npm run build');
-execFileSync('node', ['tools/build-artifact.mjs', 'site/public/book.html', '--embed'], { stdio: 'inherit' });
 // THE FIELD, both editions. Plates are served as files here, not inlined.
 execFileSync('node', ['tools/build-field.mjs', 'site/public/field-a.html', '--edition=A', '--embed'], { stdio: 'inherit' });
 execFileSync('node', ['tools/build-field.mjs', 'site/public/field-b.html', '--edition=B', '--embed'], { stdio: 'inherit' });
-execFileSync('node', ['tools/build-season.mjs', 'site/public/season.html', '--embed'], { stdio: 'inherit' });
 execFileSync('node', ['tools/build-site.mjs'], { stdio: 'inherit' });
+
+// ── the em-dash gate ──
+// House rule: no em dashes anywhere a visitor can read. The gate scans every
+// built page and refuses to deploy if one slipped in, with file and context.
+{
+  const { readdirSync, statSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const offenders = [];
+  const walk = (dir) => {
+    for (const f of readdirSync(dir)) {
+      const full = join(dir, f);
+      if (statSync(full).isDirectory()) { walk(full); continue; }
+      if (!/\.(html|css|js|svg)$/.test(f)) continue;
+      const text = readFileSync(full, 'utf8');
+      let i = text.indexOf('—');
+      while (i !== -1) {
+        offenders.push(`${full}: …${text.slice(Math.max(0, i - 40), i + 40).replace(/\s+/g, ' ')}…`);
+        i = text.indexOf('—', i + 1);
+      }
+    }
+  };
+  walk('site/public');
+  if (offenders.length) {
+    console.error(`EM-DASH GATE: ${offenders.length} found, deploy refused:`);
+    for (const o of offenders.slice(0, 20)) console.error('  ' + o);
+    process.exit(1);
+  }
+  console.log('em-dash gate: clean');
+}
 
 if (process.argv.includes('--build-only')) process.exit(0);
 
@@ -44,8 +71,7 @@ const checks = [
   ['/', 'text/html'],
   ['/canon', 'text/html'],
   ['/concepts/taste', 'text/html'],
-  ['/das-programm', 'text/html'],
-  ['/season.html', 'text/html'],
+  ['/the-field', 'text/html'],
   ['/geviert.js', 'javascript'],
   ['/field-a.html', 'text/html'],
   ['/field-b.html', 'text/html'],

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Taste is a number — Geviert</title>
+<title>Taste is a number · Geviert</title>
 <meta name="description" content="Parameterized graphic design on Swiss grids: Gerstner's programmes and Müller-Brockmann's modular grid as a constraint system.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23111'/><rect x='18' y='18' width='64' height='64' fill='none' stroke='%23c8102e' stroke-width='7'/></svg>">
 <style>/* ─── Geviert's site: ink on paper, and the grid drawn in red so it can be
@@ -168,6 +168,17 @@ pre .k { color: var(--red); }
 
 footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: var(--quiet); }
 </style>
+<style>/* tokens computed by geviert itself: 488px measure ≈ 11 words of Georgia 17/28 */
+:root {
+  --lh: 28px;
+  --measure: 488px;
+  --m1: 28px; --m2: 56px; --m3: 84px;
+}
+body { font-size: 17px; line-height: 28px; }
+p, .lede { max-width: var(--measure); }
+section { padding-block: var(--m3); }
+h1, h2 { margin-bottom: var(--m1); }
+</style>
 </head>
 <body>
 
@@ -179,11 +190,8 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
   <a class="nav" href="/">Overview</a>
   <a class="nav" href="/canon">The canon, as code</a>
   <a class="nav" href="/books">Books it has made</a>
-  <a class="nav" href="/colophon">Colophon</a>
-  <h5>Live books</h5>
-  <a class="nav" href="/the-field">The Field · dark</a>
-  <a class="nav" href="/edition-b">The Field · light</a>
-  <a class="nav" href="/das-programm">Das Programm · all type</a>
+  <h5>The live book</h5>
+  <a class="nav" href="/the-field">The Field · both editions</a>
   <h5>One idea at a time</h5>
   <a class="nav" href="/concepts/measure">The column decides the face</a>
   <a class="nav" href="/concepts/line-breaking">Greedy vs Knuth–Plass</a>
@@ -203,7 +211,7 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
   <p>The composer scores every candidate page by rules read out of Müller-Brockmann: few
     graded picture sizes (p.11), aligned edges (pp.60, 91), one picture may dominate
     (p.70), a picture belongs near its reference. Each rule is a number, and someone
-    chose those numbers. That is a confession as much as a design — the postwar grid
+    chose those numbers. That is a confession as much as a design: the postwar grid
     sold itself as the removal of the designer's hand, and the generator does not make
     that claim. It relocates the hand into the weights.</p>
   <p>Here is the hand. Three of the weights, on one page of <i>The Field</i>, recomposed
@@ -214,17 +222,17 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
       <div>
         <div class="controls" style="flex-direction:column;align-items:stretch;gap:22px">
           <label style="flex-direction:column;align-items:stretch;gap:8px">
-            <span>anchor pull — how hard a picture is held near its reference<br>
+            <span>anchor pull: how hard a picture is held near its reference<br>
             <output id="o-pull">0.45</output></span>
             <input id="pull" type="range" min="0" max="2.5" value="0.45" step="0.05" style="width:100%">
           </label>
           <label style="flex-direction:column;align-items:stretch;gap:8px">
-            <span>cost of a new size — few graded sizes, MB p.11<br>
+            <span>cost of a new size: few graded sizes, MB p.11<br>
             <output id="o-size">1.2</output></span>
             <input id="size" type="range" min="0" max="4" value="1.2" step="0.1" style="width:100%">
           </label>
           <label style="flex-direction:column;align-items:stretch;gap:8px">
-            <span>hero chance — may one picture dominate, MB p.70<br>
+            <span>hero chance: may one picture dominate, MB p.70<br>
             <output id="o-hero">0.30</output></span>
             <input id="hero" type="range" min="0" max="1" value="0.3" step="0.05" style="width:100%">
           </label>
@@ -236,7 +244,7 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
         </div>
         <p class="note">At zero pull the pictures drift anywhere the score allows. Pulled
           hard, every picture pins itself to its reference's column and the pages go
-          rigid — that was once a bug here, and now it is a slider.</p>
+          rigid; that was once a bug here, and now it is a slider.</p>
       </div>
       <div id="page" style="justify-self:center"></div>
     </div>
@@ -314,7 +322,7 @@ addEventListener('message', (e) => {
 </script>
 <footer class="page-foot">
   <div class="rule-red"></div>
-  <p style="max-width:none"><b>Geviert</b> — <i>das Geviert</i>, the em quad: typography's square module,
+  <p style="max-width:none"><b>Geviert</b>: <i>das Geviert</i>, the em quad, typography's square module,
   from the old German <i>vieren</i>, “to make four.” MIT. Every rule cites its page.</p>
 </footer>
 </div></main>

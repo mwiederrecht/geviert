@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The data holds the register — Geviert</title>
+<title>The data holds the register · Geviert</title>
 <meta name="description" content="Parameterized graphic design on Swiss grids: Gerstner's programmes and Müller-Brockmann's modular grid as a constraint system.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23111'/><rect x='18' y='18' width='64' height='64' fill='none' stroke='%23c8102e' stroke-width='7'/></svg>">
 <style>/* ─── Geviert's site: ink on paper, and the grid drawn in red so it can be
@@ -168,6 +168,17 @@ pre .k { color: var(--red); }
 
 footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: var(--quiet); }
 </style>
+<style>/* tokens computed by geviert itself: 488px measure ≈ 11 words of Georgia 17/28 */
+:root {
+  --lh: 28px;
+  --measure: 488px;
+  --m1: 28px; --m2: 56px; --m3: 84px;
+}
+body { font-size: 17px; line-height: 28px; }
+p, .lede { max-width: var(--measure); }
+section { padding-block: var(--m3); }
+h1, h2 { margin-bottom: var(--m1); }
+</style>
 </head>
 <body>
 
@@ -179,11 +190,8 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
   <a class="nav" href="/">Overview</a>
   <a class="nav" href="/canon">The canon, as code</a>
   <a class="nav" href="/books">Books it has made</a>
-  <a class="nav" href="/colophon">Colophon</a>
-  <h5>Live books</h5>
-  <a class="nav" href="/the-field">The Field · dark</a>
-  <a class="nav" href="/edition-b">The Field · light</a>
-  <a class="nav" href="/das-programm">Das Programm · all type</a>
+  <h5>The live book</h5>
+  <a class="nav" href="/the-field">The Field · both editions</a>
   <h5>One idea at a time</h5>
   <a class="nav" href="/concepts/measure">The column decides the face</a>
   <a class="nav" href="/concepts/line-breaking">Greedy vs Knuth–Plass</a>
@@ -201,13 +209,13 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
   <p class="label">One idea at a time · 5</p>
   <h1>Even the data stands on the baselines.</h1>
   <p>“All illustrations, photographs and statistics have the size of 1, 2, 3 or 4 grid
-    fields.” — Müller-Brockmann, p.14. Statistics. A chart in this library takes grid
+    fields.” (Müller-Brockmann, p.14.) Statistics. A chart in this library takes grid
     fields like a photograph, and then obeys one law more: a bar may only be a
     <em>whole number of text lines</em> tall, because no distance on the page may be a
     half line (pp.58–59), and the data is not excused.</p>
   <p>That forces a visible, honest rounding. Drag the chart's depth and watch the bars
     re-quantise: fewer lines, coarser truth; more lines, finer. The chart declares its
-    resolution the way a ruler declares its smallest mark — and the readout below shows
+    resolution the way a ruler declares its smallest mark, and the readout below shows
     exactly what each value became.</p>
 
   <div class="demo">
@@ -284,7 +292,7 @@ addEventListener('message', (e) => {
 </script>
 <footer class="page-foot">
   <div class="rule-red"></div>
-  <p style="max-width:none"><b>Geviert</b> — <i>das Geviert</i>, the em quad: typography's square module,
+  <p style="max-width:none"><b>Geviert</b>: <i>das Geviert</i>, the em quad, typography's square module,
   from the old German <i>vieren</i>, “to make four.” MIT. Every rule cites its page.</p>
 </footer>
 </div></main>

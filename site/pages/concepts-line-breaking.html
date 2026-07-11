@@ -3,12 +3,12 @@
   <p class="label">One idea at a time · 2</p>
   <h1>A line is not broken alone.</h1>
   <p>The obvious way to break a paragraph is greedy: fill each line until the next word
-    will not fit, cut, repeat. Every early line is comfortable, and the cost is deferred —
+    will not fit, cut, repeat. Every early line is comfortable, and the cost is deferred:
     the last third pays the bill in stretched spaces. Knuth and Plass (1981) instead
     minimise the <em>total</em> badness of the paragraph, considered together: one line
     agrees to be set a little loose so that three lines after it can be set well.</p>
   <p>Both paragraphs below are justified to the same measure. The tint behind each line
-    is its tension — how far its spaces are stretched or squeezed from natural. Drag the
+    is its tension: how far its spaces are stretched or squeezed from natural. Drag the
     measure and watch where the strain goes.</p>
 
   <div class="demo">
@@ -25,7 +25,7 @@
     </div>
     <p class="note">Red is strain. Greedy piles it at the bottom; Knuth–Plass spends a
       little everywhere and never much anywhere. The last line of each is set flush left,
-      never justified — a paragraph ends by stopping (MB p.80).</p>
+      never justified; a paragraph ends by stopping (MB p.80).</p>
   </div>
 
   <p class="next"><a href="/concepts/baseline">Next: where the lines sit →</a></p>
@@ -68,7 +68,7 @@ function render() {
   const k = paint(document.getElementById('kp'), G.breakLines(TEXT, width, st, { mode: 'justify' }), width);
   document.getElementById('wo').textContent = width + ' pt';
   document.getElementById('score').textContent =
-    `mean strain — greedy ${(g.mean * 100).toFixed(0)}%, Knuth–Plass ${(k.mean * 100).toFixed(0)}%`;
+    `mean strain: greedy ${(g.mean * 100).toFixed(0)}%, Knuth–Plass ${(k.mean * 100).toFixed(0)}%`;
   document.getElementById('greedy').parentElement.parentElement.style.setProperty('--w', width + 'px');
   for (const id of ['greedy', 'kp']) document.getElementById(id).style.width = (width + 12) + 'px';
 }

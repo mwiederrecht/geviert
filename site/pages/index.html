@@ -17,7 +17,7 @@
   <p class="label"><span class="n">01</span> &nbsp;The demonstration</p>
   <h2>The book below is composing itself.</h2>
   <p><i>The Field</i> is an essay in seven chapters on where the grid came from and
-    what it is for — and nobody laid out a single page of it. Real A4 leaves, composed
+    what it is for, and nobody laid out a single page of it. Real A4 leaves, composed
     at print size with a nine point face, scaled down like proofs on a light table.
     Press <b>new grid</b>, and the book is composed again from nothing. It is the first
     of <a href="/books">five books the library has set</a>; the others are PDFs, and
@@ -33,11 +33,11 @@
 
 <section>
   <p class="label"><span class="n">02</span> &nbsp;The argument</p>
-  <div style="display:grid;gap:clamp(24px,3vw,48px);grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+  <div>
     <div>
       <h2>Instead of solutions for problems, programmes for solutions.</h2>
       <p>That is Gerstner, in 1964, and it is the whole API. You do not author a layout.
-        You author the constraints a layout must satisfy — and the library enumerates the
+        You author the constraints a layout must satisfy, and the library enumerates the
         ones that do, scores them by rules taken from the books, and lets a seed choose.
         The same seed returns the same page, forever.</p>
       <p>Every typesetting engine can set a beautiful line. TeX has done it since 1981,
@@ -48,8 +48,8 @@
       <h2>There is no way to express an off-grid position.</h2>
       <p>Which sounds like a cage and turns out to be a door. Because the set of legal
         pages is finite, layout stops being a matter of nudging boxes and becomes a
-        search. The rules decide which pages are permitted. Taste — a small object of
-        named weights — decides which permitted page is good.</p>
+        search. The rules decide which pages are permitted. Taste, a small object of
+        named weights, decides which permitted page is good.</p>
       <p>Each rule has <a href="/canon">a page number</a>, and each idea has
         <a href="/concepts/measure">a demo you can hold</a>.</p>
     </div>
@@ -76,7 +76,7 @@
     { anchor: <span class="k">'(Chart 1)'</span>, sizes: [{ cols: 2, rows: 3 }],
       chart: { data } },       <span class="c">// bars are WHOLE TEXT LINES, by law</span>
   ],
-  paragraphDevice: <span class="k">'indent'</span>,   <span class="c">// or 'line' — MB p.34 names both</span>
+  paragraphDevice: <span class="k">'indent'</span>,   <span class="c">// or 'line'; MB p.34 names both</span>
   bodyAlign: <span class="k">'justify'</span>,        <span class="c">// grid-aware Knuth–Plass</span>
   seed: <span class="k">'a-seed'</span>,              <span class="c">// same seed, same book, forever</span>
 }).pages;

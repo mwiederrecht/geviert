@@ -3,7 +3,7 @@
   <p class="label">One idea at a time · 3</p>
   <h1>The baseline is measured, never computed.</h1>
   <p>Browsers quantise font metrics. A baseline computed from
-    <code>fontBoundingBoxAscent</code> lands a fraction of a pixel out — the <em>same</em>
+    <code>fontBoundingBoxAscent</code> lands a fraction of a pixel out, the <em>same</em>
     fraction on every line, which is precisely the error a baseline grid cannot absorb.
     On this machine it measured 0.505&nbsp;px per line before we stopped computing.</p>
   <p>So the library renders one hidden probe per font, asks the browser where it actually
@@ -18,7 +18,7 @@
     </div>
     <div id="page" style="max-width:100%;overflow:hidden"></div>
     <p class="note">Every red hairline is a slot in the lattice; every line of text
-      stands on one. This is the page's own self-test, running right now — select
+      stands on one. This is the page's own self-test, running right now; select
       the text if you doubt it.</p>
   </div>
 

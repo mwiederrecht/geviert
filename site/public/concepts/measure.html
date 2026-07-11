@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The column decides the face — Geviert</title>
+<title>The column decides the face · Geviert</title>
 <meta name="description" content="Parameterized graphic design on Swiss grids: Gerstner's programmes and Müller-Brockmann's modular grid as a constraint system.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23111'/><rect x='18' y='18' width='64' height='64' fill='none' stroke='%23c8102e' stroke-width='7'/></svg>">
 <style>/* ─── Geviert's site: ink on paper, and the grid drawn in red so it can be
@@ -168,6 +168,17 @@ pre .k { color: var(--red); }
 
 footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: var(--quiet); }
 </style>
+<style>/* tokens computed by geviert itself: 488px measure ≈ 11 words of Georgia 17/28 */
+:root {
+  --lh: 28px;
+  --measure: 488px;
+  --m1: 28px; --m2: 56px; --m3: 84px;
+}
+body { font-size: 17px; line-height: 28px; }
+p, .lede { max-width: var(--measure); }
+section { padding-block: var(--m3); }
+h1, h2 { margin-bottom: var(--m1); }
+</style>
 </head>
 <body>
 
@@ -179,11 +190,8 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
   <a class="nav" href="/">Overview</a>
   <a class="nav" href="/canon">The canon, as code</a>
   <a class="nav" href="/books">Books it has made</a>
-  <a class="nav" href="/colophon">Colophon</a>
-  <h5>Live books</h5>
-  <a class="nav" href="/the-field">The Field · dark</a>
-  <a class="nav" href="/edition-b">The Field · light</a>
-  <a class="nav" href="/das-programm">Das Programm · all type</a>
+  <h5>The live book</h5>
+  <a class="nav" href="/the-field">The Field · both editions</a>
   <h5>One idea at a time</h5>
   <a class="nav" href="/concepts/measure" aria-current="page">The column decides the face</a>
   <a class="nav" href="/concepts/line-breaking">Greedy vs Knuth–Plass</a>
@@ -203,7 +211,7 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
   <p>“The width of the columns influences the size of the typeface. As a rule the
     narrower the column, the smaller the typeface. If the column is too narrow and the
     face too large, too few words can be placed on a line and the rapid change from one
-    line to the next fatigues the eye.” — Müller-Brockmann, p.57.</p>
+    line to the next fatigues the eye.” (Müller-Brockmann, p.57.)</p>
   <p>So in this library the type size is a <em>consequence</em>:
     <code>sizeForMeasure()</code> takes the column and returns the largest face, within
     the book's legible range of 8–12 point (p.18), that still puts about eight words on
@@ -218,7 +226,7 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
       <output id="verdict" style="min-width:14em"></output>
     </div>
     <div id="col" style="background:var(--paper);border:1px solid var(--hair);padding:18px 20px;width:340px;max-width:100%"></div>
-    <p class="note">The face steps down in whole points as the column narrows — sizes are
+    <p class="note">The face steps down in whole points as the column narrows; sizes are
       never fractional, because a face is a thing a founder casts, not a number a slider
       makes. Watch the words-per-line reading: the rule holds it near eight the whole way.</p>
   </div>
@@ -268,7 +276,7 @@ addEventListener('message', (e) => {
 </script>
 <footer class="page-foot">
   <div class="rule-red"></div>
-  <p style="max-width:none"><b>Geviert</b> — <i>das Geviert</i>, the em quad: typography's square module,
+  <p style="max-width:none"><b>Geviert</b>: <i>das Geviert</i>, the em quad, typography's square module,
   from the old German <i>vieren</i>, “to make four.” MIT. Every rule cites its page.</p>
 </footer>
 </div></main>

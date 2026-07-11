@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Greedy vs Knuth–Plass — Geviert</title>
+<title>Greedy vs Knuth–Plass · Geviert</title>
 <meta name="description" content="Parameterized graphic design on Swiss grids: Gerstner's programmes and Müller-Brockmann's modular grid as a constraint system.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23111'/><rect x='18' y='18' width='64' height='64' fill='none' stroke='%23c8102e' stroke-width='7'/></svg>">
 <style>/* ─── Geviert's site: ink on paper, and the grid drawn in red so it can be
@@ -168,6 +168,17 @@ pre .k { color: var(--red); }
 
 footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: var(--quiet); }
 </style>
+<style>/* tokens computed by geviert itself: 488px measure ≈ 11 words of Georgia 17/28 */
+:root {
+  --lh: 28px;
+  --measure: 488px;
+  --m1: 28px; --m2: 56px; --m3: 84px;
+}
+body { font-size: 17px; line-height: 28px; }
+p, .lede { max-width: var(--measure); }
+section { padding-block: var(--m3); }
+h1, h2 { margin-bottom: var(--m1); }
+</style>
 </head>
 <body>
 
@@ -179,11 +190,8 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
   <a class="nav" href="/">Overview</a>
   <a class="nav" href="/canon">The canon, as code</a>
   <a class="nav" href="/books">Books it has made</a>
-  <a class="nav" href="/colophon">Colophon</a>
-  <h5>Live books</h5>
-  <a class="nav" href="/the-field">The Field · dark</a>
-  <a class="nav" href="/edition-b">The Field · light</a>
-  <a class="nav" href="/das-programm">Das Programm · all type</a>
+  <h5>The live book</h5>
+  <a class="nav" href="/the-field">The Field · both editions</a>
   <h5>One idea at a time</h5>
   <a class="nav" href="/concepts/measure">The column decides the face</a>
   <a class="nav" href="/concepts/line-breaking" aria-current="page">Greedy vs Knuth–Plass</a>
@@ -201,12 +209,12 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
   <p class="label">One idea at a time · 2</p>
   <h1>A line is not broken alone.</h1>
   <p>The obvious way to break a paragraph is greedy: fill each line until the next word
-    will not fit, cut, repeat. Every early line is comfortable, and the cost is deferred —
+    will not fit, cut, repeat. Every early line is comfortable, and the cost is deferred:
     the last third pays the bill in stretched spaces. Knuth and Plass (1981) instead
     minimise the <em>total</em> badness of the paragraph, considered together: one line
     agrees to be set a little loose so that three lines after it can be set well.</p>
   <p>Both paragraphs below are justified to the same measure. The tint behind each line
-    is its tension — how far its spaces are stretched or squeezed from natural. Drag the
+    is its tension: how far its spaces are stretched or squeezed from natural. Drag the
     measure and watch where the strain goes.</p>
 
   <div class="demo">
@@ -223,7 +231,7 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
     </div>
     <p class="note">Red is strain. Greedy piles it at the bottom; Knuth–Plass spends a
       little everywhere and never much anywhere. The last line of each is set flush left,
-      never justified — a paragraph ends by stopping (MB p.80).</p>
+      never justified; a paragraph ends by stopping (MB p.80).</p>
   </div>
 
   <p class="next"><a href="/concepts/baseline">Next: where the lines sit →</a></p>
@@ -266,7 +274,7 @@ function render() {
   const k = paint(document.getElementById('kp'), G.breakLines(TEXT, width, st, { mode: 'justify' }), width);
   document.getElementById('wo').textContent = width + ' pt';
   document.getElementById('score').textContent =
-    `mean strain — greedy ${(g.mean * 100).toFixed(0)}%, Knuth–Plass ${(k.mean * 100).toFixed(0)}%`;
+    `mean strain: greedy ${(g.mean * 100).toFixed(0)}%, Knuth–Plass ${(k.mean * 100).toFixed(0)}%`;
   document.getElementById('greedy').parentElement.parentElement.style.setProperty('--w', width + 'px');
   for (const id of ['greedy', 'kp']) document.getElementById(id).style.width = (width + 12) + 'px';
 }
@@ -284,7 +292,7 @@ addEventListener('message', (e) => {
 </script>
 <footer class="page-foot">
   <div class="rule-red"></div>
-  <p style="max-width:none"><b>Geviert</b> — <i>das Geviert</i>, the em quad: typography's square module,
+  <p style="max-width:none"><b>Geviert</b>: <i>das Geviert</i>, the em quad, typography's square module,
   from the old German <i>vieren</i>, “to make four.” MIT. Every rule cites its page.</p>
 </footer>
 </div></main>

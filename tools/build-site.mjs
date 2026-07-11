@@ -5,11 +5,37 @@
 // Each body lives in site/pages/<name>.html and begins with a comment line:
 //   <!-- title: The canon | nav: canon -->
 // The shell provides the sidebar; `nav:` marks which entry is current. Pages
-// are plain HTML fragments — scripts and all — so a concept page is just its
+// are plain HTML fragments, scripts and all, so a concept page is just its
 // own demo. The library bundle is copied to /geviert.js for the demos.
 
 import { readFileSync, writeFileSync, readdirSync, copyFileSync, mkdirSync } from 'node:fs';
 import { join, basename } from 'node:path';
+import '../examples/fonts/georgia.js';
+import { style, measure, sizeForMeasure } from '../src/index.js';
+
+// ── the site's own typography, computed by the library it presents ──
+// The prose face is Georgia at 17px. The library decides the rest:
+//   line   whole pixels, no fractional leading (no half lines, MB pp.58-59)
+//   measure the width at which 17px Georgia carries ~11 words a line
+//           (long-text norm, MB pp.30-31), measured from the font's own
+//           metrics rather than guessed in ch units
+//   rhythm  section spacing in whole lines of that leading
+// One measure, everywhere: every paragraph on the site shares it.
+const BODY = style(17, 11, { font: 'georgia' });          // 28px line
+// the probe is the site's own register of prose, so the average word is honest
+const PROBE = 'Swiss grid systems compiled into executable rules, so that layouts can be counted, scored, sampled, and rerolled against the canon';
+const avgWord = (measure(PROBE, BODY) + measure(' ', BODY)) / PROBE.split(' ').length;
+const MEASURE = Math.round(avgWord * 10);                  // the 10-word norm, MB pp.30-31
+const TOKENS = `:root {
+  --lh: ${BODY.lineHeight}px;
+  --measure: ${MEASURE}px;
+  --m1: ${BODY.lineHeight}px; --m2: ${BODY.lineHeight * 2}px; --m3: ${BODY.lineHeight * 3}px;
+}
+body { font-size: ${BODY.size}px; line-height: ${BODY.lineHeight}px; }
+p, .lede { max-width: var(--measure); }
+section { padding-block: var(--m3); }
+h1, h2 { margin-bottom: var(--m1); }
+`;
 
 const PAGES = 'site/pages';
 const OUT = 'site/public';
@@ -21,12 +47,9 @@ const NAV = [
     ['index', 'Overview', '/'],
     ['canon', 'The canon, as code', '/canon'],
     ['books', 'Books it has made', '/books'],
-    ['colophon', 'Colophon', '/colophon'],
   ]],
-  ['Live books', [
-    ['the-field', 'The Field · dark', '/the-field'],
-    ['edition-b', 'The Field · light', '/edition-b'],
-    ['das-programm', 'Das Programm · all type', '/das-programm'],
+  ['The live book', [
+    ['the-field', 'The Field · both editions', '/the-field'],
   ]],
   ['One idea at a time', [
     ['c-measure', 'The column decides the face', '/concepts/measure'],
@@ -57,10 +80,12 @@ const shell = (title, current, body) => `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} — Geviert</title>
+<title>${title} · Geviert</title>
 <meta name="description" content="Parameterized graphic design on Swiss grids: Gerstner's programmes and Müller-Brockmann's modular grid as a constraint system.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23111'/><rect x='18' y='18' width='64' height='64' fill='none' stroke='%23c8102e' stroke-width='7'/></svg>">
 <style>${css}</style>
+<style>/* tokens computed by geviert itself: ${MEASURE}px measure ≈ 11 words of Georgia 17/${BODY.lineHeight} */
+${TOKENS}</style>
 </head>
 <body>
 ${rail(current)}
@@ -77,7 +102,7 @@ addEventListener('message', (e) => {
 </script>
 <footer class="page-foot">
   <div class="rule-red"></div>
-  <p style="max-width:none"><b>Geviert</b> — <i>das Geviert</i>, the em quad: typography's square module,
+  <p style="max-width:none"><b>Geviert</b>: <i>das Geviert</i>, the em quad, typography's square module,
   from the old German <i>vieren</i>, “to make four.” MIT. Every rule cites its page.</p>
 </footer>
 </div></main>

@@ -5,7 +5,7 @@
   <p>The composer scores every candidate page by rules read out of Müller-Brockmann: few
     graded picture sizes (p.11), aligned edges (pp.60, 91), one picture may dominate
     (p.70), a picture belongs near its reference. Each rule is a number, and someone
-    chose those numbers. That is a confession as much as a design — the postwar grid
+    chose those numbers. That is a confession as much as a design: the postwar grid
     sold itself as the removal of the designer's hand, and the generator does not make
     that claim. It relocates the hand into the weights.</p>
   <p>Here is the hand. Three of the weights, on one page of <i>The Field</i>, recomposed
@@ -16,17 +16,17 @@
       <div>
         <div class="controls" style="flex-direction:column;align-items:stretch;gap:22px">
           <label style="flex-direction:column;align-items:stretch;gap:8px">
-            <span>anchor pull — how hard a picture is held near its reference<br>
+            <span>anchor pull: how hard a picture is held near its reference<br>
             <output id="o-pull">0.45</output></span>
             <input id="pull" type="range" min="0" max="2.5" value="0.45" step="0.05" style="width:100%">
           </label>
           <label style="flex-direction:column;align-items:stretch;gap:8px">
-            <span>cost of a new size — few graded sizes, MB p.11<br>
+            <span>cost of a new size: few graded sizes, MB p.11<br>
             <output id="o-size">1.2</output></span>
             <input id="size" type="range" min="0" max="4" value="1.2" step="0.1" style="width:100%">
           </label>
           <label style="flex-direction:column;align-items:stretch;gap:8px">
-            <span>hero chance — may one picture dominate, MB p.70<br>
+            <span>hero chance: may one picture dominate, MB p.70<br>
             <output id="o-hero">0.30</output></span>
             <input id="hero" type="range" min="0" max="1" value="0.3" step="0.05" style="width:100%">
           </label>
@@ -38,7 +38,7 @@
         </div>
         <p class="note">At zero pull the pictures drift anywhere the score allows. Pulled
           hard, every picture pins itself to its reference's column and the pages go
-          rigid — that was once a bug here, and now it is a slider.</p>
+          rigid; that was once a bug here, and now it is a slider.</p>
       </div>
       <div id="page" style="justify-self:center"></div>
     </div>

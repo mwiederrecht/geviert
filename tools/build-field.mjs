@@ -31,6 +31,7 @@ const PLATE_DIR = 'examples/field/plates';
 const SMALL_DIR = 'examples/field/plates-small';
 const credits = JSON.parse(readFileSync(join(PLATE_DIR, 'credits.json'), 'utf8'));
 
+const CREDITS = credits;
 const PLATES = credits.map((c) => {
   const name = `plate-${String(c.plate).padStart(2, '0')}.jpg`;
   const file = join(inline ? SMALL_DIR : PLATE_DIR, name);
@@ -79,6 +80,7 @@ const lib = readFileSync('dist/geviert.min.js', 'utf8');
 const APP = String.raw`
 const G = Geviert;
 const PLATES = __PLATES__;
+const CREDITS = __CREDITS__;
 const CAPTIONS = __CAPTIONS__;
 const PARA = __PARA__;
 const ED = __ED__;
@@ -217,6 +219,23 @@ function compose() {
     bodyAlign: 'justify', textSpan: span, aspectWeight: 0.55, maxPages: 90,
   });
   pages = res.pages;
+
+  // The colophon is a page of the book, set by the book: plate credits and
+  // the construction, in the caption style, low on its own leaf.
+  const side = (pages.length + 1) % 2 === 0 ? 'left' : 'right';
+  const cg = makeGrid({ side });
+  const credLines = CREDITS.map((c) =>
+    'Plate ' + c.plate + ': ' + String(c.artist || c.title || 'via Wikimedia Commons').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').slice(0, 80) + '.').join(' ');
+  pages.push({ number: pages.length + 1, grid: cg, side, items: [{
+    kind: 'text', style: T.caption, color: ED.ink,
+    rect: cg.field(0, Math.max(0, spec.rows - 4), Math.min(4, cols), 4),
+    text: 'Set in ' + size + ' on ' + lineHeight + ' point on a grid of ' + cols + ' columns and ' + spec.rows +
+      ' rows, composed by programme from a space of valid books; this is seed “' + seed + '”. ' +
+      'Every rule cites its page in Josef Müller-Brockmann, Grid Systems in Graphic Design (1981). ' +
+      'The plates are works of the constructive avant-garde, 1915 to 1930, all public domain, via Wikimedia Commons. ' +
+      credLines + ' Typeset by GEVIERT, das Geviert, the em quad.',
+  }] });
+
   if (cursor >= pages.length) cursor = 0;
   draw();
 
@@ -272,7 +291,7 @@ compose();
 
 const HEAD = `<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${ED.title} — composed in your browser</title>
+<title>${ED.title} · composed in your browser</title>
 <style>
   body { margin: 0; background: ${embed ? 'transparent' : ED.chrome}; color: ${ED.ink};
          font: 14px/1.5 -apple-system, system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
@@ -296,11 +315,11 @@ const HEAD = `<meta charset="utf-8">
   ${embed ? '' : `<h1><b>${ED.title}</b> · A BOOK ABOUT THE GRID, COMPOSED BY THE GRID</h1>
   <div class="sub">${ED.sub}</div>`}
   <div class="bar">
-    <button id="prev">‹</button><span id="folio">—</span><button id="next">›</button>
+    <button id="prev">‹</button><span id="folio">·</span><button id="next">›</button>
     <button id="reroll">reroll seed</button>
     <button id="regrid" class="accent">new grid</button>
     <label><input type="checkbox" id="grid"> show the grid</label>
-    <span class="meta" style="margin:0">shown at <span id="zoom">—</span> of print size</span>
+    <span class="meta" style="margin:0">shown at <span id="zoom">·</span> of print size</span>
   </div>
   <div class="meta"><span id="spec"></span></div>
   <div class="meta"><span id="type"></span> · <span id="perf"></span> · <span id="seed"></span></div>
@@ -309,9 +328,10 @@ const HEAD = `<meta charset="utf-8">
 
 const app = APP
   .replace('__PLATES__', JSON.stringify(PLATES))
+  .replace('__CREDITS__', JSON.stringify(CREDITS.map((c) => ({ plate: c.plate, artist: c.artist, title: c.title }))))
   .replace('__CAPTIONS__', JSON.stringify(CAPTIONS))
   .replace('__PARA__', JSON.stringify(FIELD))
   .replace('__ED__', JSON.stringify(ED));
 
 writeFileSync(out, `${HEAD}\n<script>${lib}<\/script>\n<script type="module">${app}<\/script>`);
-console.log(`${out} — edition ${edition}, ${Math.round(Buffer.byteLength(readFileSync(out)) / 1024)} KB, ${PLATES.length} plates${inline ? ' inlined' : ''}`);
+console.log(`${out}: edition ${edition}, ${Math.round(Buffer.byteLength(readFileSync(out)) / 1024)} KB, ${PLATES.length} plates${inline ? ' inlined' : ''}`);

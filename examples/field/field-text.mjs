@@ -1,4 +1,4 @@
-// THE FIELD — a book about the grid, composed by the thing it describes.
+// THE FIELD: a book about the grid, composed by the thing it describes.
 //
 // Seven chapters, twenty plates, about ten thousand words. The argument: the
 // grid was invented as a metaphysics (1915), reinvented as an administration

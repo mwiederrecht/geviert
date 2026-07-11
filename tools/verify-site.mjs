@@ -42,10 +42,15 @@ for (const [w, h, tag, theme] of VIEWPORTS) {
       return f ? await f.evaluate(() => document.getElementById('folio').textContent + ' — ' +
         document.getElementById('spec').textContent) : null;
     }],
-    ['/edition-b', async () => {
-      await new Promise((r) => setTimeout(r, 2600));
-      const f = page.frames().find((f) => /field-b/.test(f.url()));
-      return f ? await f.evaluate(() => document.getElementById('folio').textContent) : null;
+    ['/the-field', async () => {
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await new Promise((r) => setTimeout(r, 2800));
+      const a = page.frames().find((f) => /field-a/.test(f.url()));
+      const b = page.frames().find((f) => /field-b/.test(f.url()));
+      if (!a || !b) return null;
+      const fa = await a.evaluate(() => document.getElementById('folio').textContent);
+      const fb = await b.evaluate(() => document.getElementById('folio').textContent);
+      return `A ${fa} · B ${fb}`;
     }],
     ['/concepts/measure', async () => {
       await new Promise((r) => setTimeout(r, 1500));

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>A page is a constraint — Geviert</title>
+<title>A page is a constraint · Geviert</title>
 <meta name="description" content="Parameterized graphic design on Swiss grids: Gerstner's programmes and Müller-Brockmann's modular grid as a constraint system.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23111'/><rect x='18' y='18' width='64' height='64' fill='none' stroke='%23c8102e' stroke-width='7'/></svg>">
 <style>/* ─── Geviert's site: ink on paper, and the grid drawn in red so it can be
@@ -168,6 +168,17 @@ pre .k { color: var(--red); }
 
 footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: var(--quiet); }
 </style>
+<style>/* tokens computed by geviert itself: 488px measure ≈ 11 words of Georgia 17/28 */
+:root {
+  --lh: 28px;
+  --measure: 488px;
+  --m1: 28px; --m2: 56px; --m3: 84px;
+}
+body { font-size: 17px; line-height: 28px; }
+p, .lede { max-width: var(--measure); }
+section { padding-block: var(--m3); }
+h1, h2 { margin-bottom: var(--m1); }
+</style>
 </head>
 <body>
 
@@ -179,11 +190,8 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
   <a class="nav" href="/" aria-current="page">Overview</a>
   <a class="nav" href="/canon">The canon, as code</a>
   <a class="nav" href="/books">Books it has made</a>
-  <a class="nav" href="/colophon">Colophon</a>
-  <h5>Live books</h5>
-  <a class="nav" href="/the-field">The Field · dark</a>
-  <a class="nav" href="/edition-b">The Field · light</a>
-  <a class="nav" href="/das-programm">Das Programm · all type</a>
+  <h5>The live book</h5>
+  <a class="nav" href="/the-field">The Field · both editions</a>
   <h5>One idea at a time</h5>
   <a class="nav" href="/concepts/measure">The column decides the face</a>
   <a class="nav" href="/concepts/line-breaking">Greedy vs Knuth–Plass</a>
@@ -215,7 +223,7 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
   <p class="label"><span class="n">01</span> &nbsp;The demonstration</p>
   <h2>The book below is composing itself.</h2>
   <p><i>The Field</i> is an essay in seven chapters on where the grid came from and
-    what it is for — and nobody laid out a single page of it. Real A4 leaves, composed
+    what it is for, and nobody laid out a single page of it. Real A4 leaves, composed
     at print size with a nine point face, scaled down like proofs on a light table.
     Press <b>new grid</b>, and the book is composed again from nothing. It is the first
     of <a href="/books">five books the library has set</a>; the others are PDFs, and
@@ -231,11 +239,11 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
 
 <section>
   <p class="label"><span class="n">02</span> &nbsp;The argument</p>
-  <div style="display:grid;gap:clamp(24px,3vw,48px);grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+  <div>
     <div>
       <h2>Instead of solutions for problems, programmes for solutions.</h2>
       <p>That is Gerstner, in 1964, and it is the whole API. You do not author a layout.
-        You author the constraints a layout must satisfy — and the library enumerates the
+        You author the constraints a layout must satisfy, and the library enumerates the
         ones that do, scores them by rules taken from the books, and lets a seed choose.
         The same seed returns the same page, forever.</p>
       <p>Every typesetting engine can set a beautiful line. TeX has done it since 1981,
@@ -246,8 +254,8 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
       <h2>There is no way to express an off-grid position.</h2>
       <p>Which sounds like a cage and turns out to be a door. Because the set of legal
         pages is finite, layout stops being a matter of nudging boxes and becomes a
-        search. The rules decide which pages are permitted. Taste — a small object of
-        named weights — decides which permitted page is good.</p>
+        search. The rules decide which pages are permitted. Taste, a small object of
+        named weights, decides which permitted page is good.</p>
       <p>Each rule has <a href="/canon">a page number</a>, and each idea has
         <a href="/concepts/measure">a demo you can hold</a>.</p>
     </div>
@@ -274,7 +282,7 @@ footer.page-foot { padding: 40px 0 64px; font: 500 13px/1.6 var(--sans); color: 
     { anchor: <span class="k">'(Chart 1)'</span>, sizes: [{ cols: 2, rows: 3 }],
       chart: { data } },       <span class="c">// bars are WHOLE TEXT LINES, by law</span>
   ],
-  paragraphDevice: <span class="k">'indent'</span>,   <span class="c">// or 'line' — MB p.34 names both</span>
+  paragraphDevice: <span class="k">'indent'</span>,   <span class="c">// or 'line'; MB p.34 names both</span>
   bodyAlign: <span class="k">'justify'</span>,        <span class="c">// grid-aware Knuth–Plass</span>
   seed: <span class="k">'a-seed'</span>,              <span class="c">// same seed, same book, forever</span>
 }).pages;
@@ -296,7 +304,7 @@ addEventListener('message', (e) => {
 </script>
 <footer class="page-foot">
   <div class="rule-red"></div>
-  <p style="max-width:none"><b>Geviert</b> — <i>das Geviert</i>, the em quad: typography's square module,
+  <p style="max-width:none"><b>Geviert</b>: <i>das Geviert</i>, the em quad, typography's square module,
   from the old German <i>vieren</i>, “to make four.” MIT. Every rule cites its page.</p>
 </footer>
 </div></main>
