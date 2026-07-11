@@ -184,3 +184,30 @@ test('a heading keeps enough room for a following initial', async () => {
   assert.ok(f.boxes[1].lines[0].includes('LICENSED'), 'heading and initial travel together');
   assert.equal(f.initials[0].box, 1);
 });
+
+// The cut-out apparatus (MB p.98): a photograph without edges is tied into the
+// grid by a colour area beneath it, a line border with the field's dimensions,
+// or rules marking the field's top and bottom; an overprinted colour area
+// makes it dominant.
+test('tint, border, bracket and overprint tie a cut-out into the grid', () => {
+  const d = composeDocument({
+    grid: () => presets.mb32(), styles: STYLES, seed: 't',
+    story: STORY + ' see (Fig 1) here.',
+    figures: [{ id: 'f1', anchor: '(Fig 1)', cols: 2, rows: 2,
+      tint: '#7a8460', border: true, bracket: true, overprint: '#c8462c' }],
+  });
+  const items = d.pages.flatMap((p) => p.items).filter((i) => i.figure === 'f1');
+  const img = items.find((i) => i.kind === 'image');
+  const tint = items.find((i) => i.kind === 'block' && !i.blend);
+  const over = items.find((i) => i.kind === 'block' && i.blend === 'multiply');
+  const frame = items.find((i) => i.kind === 'frame');
+  const rules = items.filter((i) => i.kind === 'rule');
+  assert.ok(img && tint && over && frame, 'all four devices emitted');
+  assert.equal(img.fit, 'meet', 'a tinted cut-out is contained, not cropped');
+  assert.ok(items.indexOf(tint) < items.indexOf(img), 'tint lies UNDER the photograph');
+  assert.ok(items.indexOf(over) > items.indexOf(img), 'overprint lies OVER it');
+  assert.deepEqual(tint.rect, img.rect, 'the colour area is sized to the fields');
+  assert.equal(rules.length, 2);
+  assert.ok(Math.abs(rules[0].rect.y - img.rect.y) < 1e-6, 'one rule at the top limit');
+  assert.ok(Math.abs(rules[1].rect.y - (img.rect.y + img.rect.h)) < 1e-6, 'one at the bottom');
+});

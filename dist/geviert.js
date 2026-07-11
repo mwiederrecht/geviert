@@ -1633,8 +1633,9 @@ var Geviert = (() => {
         const r = imageItem(rect, item, clipName());
         defs += r.defs;
         body += r.body;
-      } else if (item.kind === "block") body += `<rect x="${f2(rect.x)}" y="${f2(rect.y)}" width="${f2(rect.w)}" height="${f2(rect.h)}" fill="${item.fill ?? "#9a9a9a"}"/>`;
+      } else if (item.kind === "block") body += `<rect x="${f2(rect.x)}" y="${f2(rect.y)}" width="${f2(rect.w)}" height="${f2(rect.h)}" fill="${item.fill ?? "#9a9a9a"}"${item.blend ? ` style="mix-blend-mode:${item.blend}"` : ""}/>`;
       else if (item.kind === "rule") body += `<line x1="${f2(rect.x)}" y1="${f2(rect.y)}" x2="${f2(rect.x + rect.w)}" y2="${f2(rect.y)}" stroke="${item.color ?? "#111"}" stroke-width="${item.width ?? 1}"/>`;
+      else if (item.kind === "frame") body += `<rect x="${f2(rect.x)}" y="${f2(rect.y)}" width="${f2(rect.w)}" height="${f2(rect.h)}" fill="none" stroke="${item.color ?? "#111"}" stroke-width="${item.width ?? 1}"/>`;
       else throw new Error(`Unknown item kind '${item.kind}'`);
     }
     const faces = fontFaceCSS();
@@ -1826,7 +1827,20 @@ var Geviert = (() => {
           top: px(rect.y, scale),
           width: px(rect.w, scale),
           height: px(rect.h, scale),
-          background: item.fill ?? "#999"
+          background: item.fill ?? "#999",
+          mixBlendMode: item.blend ?? ""
+        });
+        continue;
+      }
+      if (item.kind === "frame") {
+        add(doc.createElement("div"), {
+          position: "absolute",
+          left: px(rect.x, scale),
+          top: px(rect.y, scale),
+          width: px(rect.w, scale),
+          height: px(rect.h, scale),
+          boxSizing: "border-box",
+          border: `${(item.width ?? 1) * scale}px solid ${item.color ?? "#111"}`
         });
         continue;
       }
@@ -2255,7 +2269,7 @@ var Geviert = (() => {
       spareLines: overflowWords > 0 ? 0 : spareLines
     };
   }
-  function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl = true, minLines = 2, mode = "left", optimal = true, styles = null } = {}) {
+  function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl = true, minLines = 2, mode = "left", optimal = true, styles = null, device = "line", indentWidth = null } = {}) {
     const paras = paragraphs.map((p) => typeof p === "string" ? { text: p } : p);
     const lh = st.lineHeight;
     const boxes = rects.map((rect) => ({ rect, lines: [], indents: [], flush: [], roles: [], slots: [], ruleAfter: [], used: 0, capacity: Math.max(0, Math.floor(rect.h / lh + 1e-6)) }));
@@ -2277,9 +2291,12 @@ var Geviert = (() => {
       const para = paras[pi];
       if (bi >= boxes.length) return finish(boxes, paras.slice(pi));
       if (!carry) {
-        const n = para.spaceBefore === false ? 0 : typeof para.spaceBefore === "number" ? para.spaceBefore : 1;
+        const defaultGap = device === "indent" ? 0 : 1;
+        const n = para.spaceBefore === false ? 0 : typeof para.spaceBefore === "number" ? para.spaceBefore : defaultGap;
         for (let q = 0; q < n; q++) pushBlank();
       }
+      const wantIndent = device === "indent" && !carry && !para.initial && !para.role && !para.continued && pi > 0 && !paras[pi - 1].role && para.spaceBefore === void 0;
+      const em = indentWidth ?? st.size;
       if (para.role) {
         const rst = styles?.[para.role];
         if (!rst) throw new Error(`paragraph role "${para.role}" has no style (pass styles to flowParagraphs)`);
@@ -2307,7 +2324,7 @@ var Geviert = (() => {
         continue;
       }
       const init = para.initial;
-      let lines = init ? breakIndented(para.text, boxes[bi].rect.w, st, init.lines, init.width, { mode, optimal }) : breakLines(para.text, boxes[bi].rect.w, st, { mode, optimal });
+      let lines = init ? breakIndented(para.text, boxes[bi].rect.w, st, init.lines, init.width, { mode, optimal }) : wantIndent ? breakIndented(para.text, boxes[bi].rect.w, st, 1, em, { mode, optimal }) : breakLines(para.text, boxes[bi].rect.w, st, { mode, optimal });
       let at = 0;
       let initialRecorded = false;
       let brokenAt = boxes[bi].rect.w;
@@ -2346,11 +2363,12 @@ var Geviert = (() => {
           continue;
         }
         if (at === 0 && b.rect.w !== brokenAt) {
-          lines = init ? breakIndented(para.text, b.rect.w, st, init.lines, init.width, { mode, optimal }) : breakLines(para.text, b.rect.w, st, { mode, optimal });
+          lines = init ? breakIndented(para.text, b.rect.w, st, init.lines, init.width, { mode, optimal }) : wantIndent ? breakIndented(para.text, b.rect.w, st, 1, em, { mode, optimal }) : breakLines(para.text, b.rect.w, st, { mode, optimal });
           brokenAt = b.rect.w;
         }
         let take = Math.min(room, lines.length - at);
         if (widowControl && lines.length - at - take === 1 && take > 1) take -= 1;
+        if (wantIndent && at === 0) b.indents[b.lines.length] = em;
         if (init && at === 0 && !initialRecorded) {
           initialRecorded = true;
           initials.push({ box: bi, line: b.lines.length, slot: b.used, letter: init.letter, initial: init });
@@ -2552,6 +2570,9 @@ var Geviert = (() => {
     // Set captions in the margin column when the page has one. Pass false to keep
     // them under their pictures even then.
     marginCaptions = true,
+    // How a new paragraph announces itself: 'line' (an empty line) or 'indent'
+    // (first line indented one em, paragraphs set solid) — MB p.34 names both.
+    paragraphDevice = "line",
     // Softmax temperature for the page composer's search. 0 = strict top-k, which
     // is a tunnel: the same corner of the space wins for every seed. Higher lets
     // a seed reach further out, at some cost in average page quality.
@@ -2823,7 +2844,15 @@ var Geviert = (() => {
             color: f3.quoteColor
           });
         } else {
-          items.push({ kind: "image", rect, figure: f3.id, href: f3.href, seed: f3.seed ?? f3.id, duotone: f3.duotone, fit: f3.fit });
+          if (f3.tint) items.push({ kind: "block", figure: f3.id, rect, fill: f3.tint });
+          items.push({ kind: "image", rect, figure: f3.id, href: f3.href, seed: f3.seed ?? f3.id, duotone: f3.duotone, fit: f3.fit ?? (f3.tint ? "meet" : void 0) });
+          if (f3.overprint) items.push({ kind: "block", figure: f3.id, rect, fill: f3.overprint, blend: "multiply" });
+          if (f3.border) items.push({ kind: "frame", figure: f3.id, rect, width: f3.borderWidth ?? 0.75, color: f3.borderColor ?? ink ?? "#111" });
+          if (f3.bracket) {
+            const bw = f3.bracketWidth ?? 0.75, bc = f3.bracketColor ?? ink ?? "#111";
+            items.push({ kind: "rule", figure: f3.id, rect: { x: rect.x, y: rect.y, w: rect.w, h: 0 }, width: bw, color: bc });
+            items.push({ kind: "rule", figure: f3.id, rect: { x: rect.x, y: rect.y + rect.h, w: rect.w, h: 0 }, width: bw, color: bc });
+          }
         }
         if (f3.caption && inMargin) {
           let y = fieldRect.y;
@@ -2886,7 +2915,7 @@ var Geviert = (() => {
       }
       if (paraMode) {
         if (paraQueue.length) {
-          const flow = flowParagraphs(paraQueue, segments, styles.body, { mode: bodyAlign === "justify" ? "justify" : "left", minLines: 2, styles });
+          const flow = flowParagraphs(paraQueue, segments, styles.body, { mode: bodyAlign === "justify" ? "justify" : "left", minLines: 2, styles, device: paragraphDevice });
           flow.boxes.forEach((b, bi) => {
             if (!b.lines.length) return;
             items.push(...boxRuns(b, styles, bodyAlign, ink));

@@ -61,7 +61,12 @@ export function flowText(text, rects, st) {
 // (p.70) — so spaceBefore/spaceAfter are counted in whole lines, and a title
 // is never split across boxes or justified. `rule: true` draws a hairline
 // under the title (placement example 8, p.47).
-export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl = true, minLines = 2, mode = 'left', optimal = true, styles = null } = {}) {
+// device: how a new paragraph announces itself (MB p.34: "an empty line
+// preceding it, indenting the first line, or an initial letter"). 'line' is
+// the airy default; 'indent' sets paragraphs solid, first lines indented one
+// em — except the first paragraph of a sequence and any paragraph following a
+// title, which start flush, as book convention has it.
+export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl = true, minLines = 2, mode = 'left', optimal = true, styles = null, device = 'line', indentWidth = null } = {}) {
   const paras = paragraphs.map((p) => (typeof p === 'string' ? { text: p } : p));
   const lh = st.lineHeight;
 
@@ -93,10 +98,16 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
     const para = paras[pi];
     if (bi >= boxes.length) return finish(boxes, paras.slice(pi));
     if (!carry) {
+      const defaultGap = device === 'indent' ? 0 : 1;
       const n = para.spaceBefore === false ? 0
-        : typeof para.spaceBefore === 'number' ? para.spaceBefore : 1;
+        : typeof para.spaceBefore === 'number' ? para.spaceBefore : defaultGap;
       for (let q = 0; q < n; q++) pushBlank();
     }
+    // In the indent device, a plain paragraph mid-sequence marks itself by its
+    // first line: shortened at the break, indented at the render.
+    const wantIndent = device === 'indent' && !carry && !para.initial && !para.role
+      && !para.continued && pi > 0 && !paras[pi - 1].role && para.spaceBefore === undefined;
+    const em = indentWidth ?? st.size;
 
     // ── a titled paragraph: its own style, whole slots, never split ──
     if (para.role) {
@@ -133,7 +144,9 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
     const init = para.initial;
     let lines = init
       ? breakIndented(para.text, boxes[bi].rect.w, st, init.lines, init.width, { mode, optimal })
-      : breakLines(para.text, boxes[bi].rect.w, st, { mode, optimal });
+      : wantIndent
+        ? breakIndented(para.text, boxes[bi].rect.w, st, 1, em, { mode, optimal })
+        : breakLines(para.text, boxes[bi].rect.w, st, { mode, optimal });
     let at = 0;
     let initialRecorded = false;
     let brokenAt = boxes[bi].rect.w;
@@ -181,7 +194,9 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
       if (at === 0 && b.rect.w !== brokenAt) {
         lines = init
           ? breakIndented(para.text, b.rect.w, st, init.lines, init.width, { mode, optimal })
-          : breakLines(para.text, b.rect.w, st, { mode, optimal });
+          : wantIndent
+            ? breakIndented(para.text, b.rect.w, st, 1, em, { mode, optimal })
+            : breakLines(para.text, b.rect.w, st, { mode, optimal });
         brokenAt = b.rect.w;
       }
 
@@ -191,6 +206,7 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
 
       // Record the initial at the exact box and line where the paragraph starts,
       // and shorten those lines' measure so the letter has its well.
+      if (wantIndent && at === 0) b.indents[b.lines.length] = em;
       if (init && at === 0 && !initialRecorded) {
         initialRecorded = true;
         // `slot` is the vertical offset in body lines — NOT the array index,

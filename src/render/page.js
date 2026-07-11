@@ -46,8 +46,9 @@ export function renderPage({ grid: g, page, items = [], showGrid = false, showBa
     if (!rect) throw new Error('item needs rect or at');
     if (item.kind === 'text') body += textItem(rect, item);
     else if (item.kind === 'image') { const r = imageItem(rect, item, clipName()); defs += r.defs; body += r.body; }
-    else if (item.kind === 'block') body += `<rect x="${f(rect.x)}" y="${f(rect.y)}" width="${f(rect.w)}" height="${f(rect.h)}" fill="${item.fill ?? '#9a9a9a'}"/>`;
+    else if (item.kind === 'block') body += `<rect x="${f(rect.x)}" y="${f(rect.y)}" width="${f(rect.w)}" height="${f(rect.h)}" fill="${item.fill ?? '#9a9a9a'}"${item.blend ? ` style="mix-blend-mode:${item.blend}"` : ''}/>`;
     else if (item.kind === 'rule') body += `<line x1="${f(rect.x)}" y1="${f(rect.y)}" x2="${f(rect.x + rect.w)}" y2="${f(rect.y)}" stroke="${item.color ?? '#111'}" stroke-width="${item.width ?? 1}"/>`;
+    else if (item.kind === 'frame') body += `<rect x="${f(rect.x)}" y="${f(rect.y)}" width="${f(rect.w)}" height="${f(rect.h)}" fill="none" stroke="${item.color ?? '#111'}" stroke-width="${item.width ?? 1}"/>`;
     else throw new Error(`Unknown item kind '${item.kind}'`);
   }
 

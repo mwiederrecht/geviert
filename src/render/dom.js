@@ -104,6 +104,15 @@ export function renderDOM(page, container, { scale = 1, background, showGrid = f
       add(doc.createElement('div'), {
         position: 'absolute', left: px(rect.x, scale), top: px(rect.y, scale),
         width: px(rect.w, scale), height: px(rect.h, scale), background: item.fill ?? '#999',
+        mixBlendMode: item.blend ?? '',
+      });
+      continue;
+    }
+    if (item.kind === 'frame') {
+      add(doc.createElement('div'), {
+        position: 'absolute', left: px(rect.x, scale), top: px(rect.y, scale),
+        width: px(rect.w, scale), height: px(rect.h, scale), boxSizing: 'border-box',
+        border: `${(item.width ?? 1) * scale}px solid ${item.color ?? '#111'}`,
       });
       continue;
     }

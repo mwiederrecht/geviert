@@ -148,3 +148,24 @@ test('a title is never split across boxes: it moves whole', () => {
   assert.equal(boxes[0].lines.filter(Boolean).length, 0, 'nothing strands in the small box');
   assert.ok(boxes[1].roles.filter((r) => r === 'title').length >= 2, 'the whole title sits in the second');
 });
+
+// MB p.34: "A new paragraph can be distinguished optically by an empty line
+// preceding it, by indenting the first line, or by an initial letter."
+// The indent device sets paragraphs solid, first lines indented one em; the
+// first paragraph and any paragraph after a title start flush.
+test("the indent device: solid setting, first lines indented, openers flush", () => {
+  const body = style(10, 2);
+  const rect = { x: 0, y: 0, w: 220, h: 40 * body.lineHeight };
+  const title = style(20, 4, { weight: 'bold' });
+  const { boxes } = flowParagraphs(
+    [{ text: 'A TITLE', role: 'title' }, WORDS, WORDS.slice(0, 80), WORDS.slice(0, 60)],
+    [rect], body, { styles: { title }, device: 'indent' });
+  const b = boxes[0];
+  assert.ok(!b.lines.includes(''), 'no blank lines between paragraphs: set solid');
+  const indented = Object.keys(b.indents).map(Number);
+  assert.equal(indented.length, 2, 'exactly the two mid-sequence paragraphs indent');
+  for (const i of indented) assert.equal(b.indents[i], body.size, 'the indent is one em');
+  // the paragraph directly after the title starts flush
+  const afterTitle = b.roles.findIndex((r, i) => r === undefined && b.lines[i] !== '');
+  assert.ok(!indented.includes(afterTitle), 'no indent after a title');
+});

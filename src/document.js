@@ -60,6 +60,9 @@ export function composeDocument({
   // Set captions in the margin column when the page has one. Pass false to keep
   // them under their pictures even then.
   marginCaptions = true,
+  // How a new paragraph announces itself: 'line' (an empty line) or 'indent'
+  // (first line indented one em, paragraphs set solid) — MB p.34 names both.
+  paragraphDevice = 'line',
   // Softmax temperature for the page composer's search. 0 = strict top-k, which
   // is a tunnel: the same corner of the space wins for every seed. Higher lets
   // a seed reach further out, at some cost in average page quality.
@@ -405,7 +408,22 @@ export function composeDocument({
           color: f.quoteColor,
         });
       } else {
-        items.push({ kind: 'image', rect, figure: f.id, href: f.href, seed: f.seed ?? f.id, duotone: f.duotone, fit: f.fit });
+        // The cut-out apparatus (MB p.98): a photograph without edges must be
+        // tied into the grid. Three sanctioned devices, and one for dominance:
+        //   tint      an area of colour UNDER the cut-out, sized to its fields
+        //   border    a line border with the dimensions of the grid field
+        //   bracket   rules marking the top and bottom limits of the field
+        //   overprint an area of colour printed OVER the photograph, to make
+        //             it stand out and look dominant
+        if (f.tint) items.push({ kind: 'block', figure: f.id, rect, fill: f.tint });
+        items.push({ kind: 'image', rect, figure: f.id, href: f.href, seed: f.seed ?? f.id, duotone: f.duotone, fit: f.fit ?? (f.tint ? 'meet' : undefined) });
+        if (f.overprint) items.push({ kind: 'block', figure: f.id, rect, fill: f.overprint, blend: 'multiply' });
+        if (f.border) items.push({ kind: 'frame', figure: f.id, rect, width: f.borderWidth ?? 0.75, color: f.borderColor ?? ink ?? '#111' });
+        if (f.bracket) {
+          const bw = f.bracketWidth ?? 0.75, bc = f.bracketColor ?? ink ?? '#111';
+          items.push({ kind: 'rule', figure: f.id, rect: { x: rect.x, y: rect.y, w: rect.w, h: 0 }, width: bw, color: bc });
+          items.push({ kind: 'rule', figure: f.id, rect: { x: rect.x, y: rect.y + rect.h, w: rect.w, h: 0 }, width: bw, color: bc });
+        }
       }
       if (f.caption && inMargin) {
         // Beside the picture, in the margin column, top edges level. If another
@@ -472,7 +490,7 @@ export function composeDocument({
       if (paraQueue.length) {
         // An initial letter belongs to the paragraph that starts a segment; if
         // pagination pushes that paragraph, the initial travels with it.
-        const flow = flowParagraphs(paraQueue, segments, styles.body, { mode: bodyAlign === 'justify' ? 'justify' : 'left', minLines: 2, styles });
+        const flow = flowParagraphs(paraQueue, segments, styles.body, { mode: bodyAlign === 'justify' ? 'justify' : 'left', minLines: 2, styles, device: paragraphDevice });
         flow.boxes.forEach((b, bi) => {
           if (!b.lines.length) return;
           // A box may hold lines in several styles (titled paragraphs, MB
