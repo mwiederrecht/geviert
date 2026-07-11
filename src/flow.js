@@ -115,7 +115,11 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
       if (!rst) throw new Error(`paragraph role "${para.role}" has no style (pass styles to flowParagraphs)`);
       const k = rst.lineHeight / lh;
       if (!Number.isInteger(k) || k < 1) {
-        throw new Error(`role "${para.role}": line height ${rst.lineHeight} is not a whole multiple of the body line ${lh} — titles must hold the register (MB pp.59, 66, 70)`);
+        const below = Math.floor(rst.lineHeight / lh) * lh;
+        const above = Math.ceil(Math.max(1, rst.lineHeight / lh)) * lh;
+        throw new Error(`role "${para.role}": line height ${rst.lineHeight}pt is not a whole multiple of the body line ${lh}pt, ` +
+          `so its lines would drift off the lattice — titles must hold the register (MB pp.59, 66, 70). ` +
+          `For a ${rst.size}pt face, use leading ${Math.max(0, below - rst.size)} (line ${below}) or ${above - rst.size} (line ${above}).`);
       }
       let placed = false;
       while (bi < boxes.length) {

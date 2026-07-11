@@ -63,6 +63,21 @@ export function composeDocument({
   // How a new paragraph announces itself: 'line' (an empty line) or 'indent'
   // (first line indented one em, paragraphs set solid) — MB p.34 names both.
   paragraphDevice = 'line',
+  // The em of the indent, when the device is 'indent'. Default: the body size.
+  indentWidth = null,
+  // Elastic limits for justified word spaces, in multiples of the natural
+  // space: a line needing spaces outside them is left ragged. These are taste,
+  // not canon — the canon only says lines may be set flush both sides (p.80).
+  justify = { shrink: 0.55, stretch: 4 },
+  // Breathing room around an under-caption, in points, before the band below
+  // a captioned picture grows by another whole line (MB p.64).
+  captionAir = 6,
+  // The hairline under a titled line (placement example 8, p.47): how far into
+  // the following empty line it sits (fraction of a body line), and its weight.
+  titleRule = { offset: 0.35, width: 0.75 },
+  // How a pull quote is sized to its field: the ceiling as a multiple of the
+  // display size, and its leading as a fraction of its face.
+  quoteFit = { ceiling: 2.2, leading: 0.28 },
   // Softmax temperature for the page composer's search. 0 = strict top-k, which
   // is a tunnel: the same corner of the space wins for every seed. Higher lets
   // a seed reach further out, at some cost in average page quality.
@@ -217,7 +232,7 @@ export function composeDocument({
     // below a captioned figure — "the vertical distance between pictures will
     // be 1, 2, 3 or more empty lines" depending on the captions (MB p.64).
     const trimTop = new Map(); // "c:r" → lines shaved off that cell's top
-    const CAP_AIR = 6;         // minimum breathing room around a caption, pt
+    const CAP_AIR = captionAir; // minimum breathing room around a caption, pt
     const capStyle = styles.caption ?? styles.body;
 
     // ————— compose the page's figures TOGETHER, not one by one —————
@@ -401,7 +416,7 @@ export function composeDocument({
         // the quote is set at the display size and broken at the field width,
         // which leaves three small lines in the top-left of a dead field.)
         const base = f.quoteStyle ?? styles.display ?? styles.body;
-        const fit = fitTextToRect(f.quote, rect, base);
+        const fit = fitTextToRect(f.quote, rect, base, quoteFit);
         items.push({
           kind: 'text', role: 'quote', figure: f.id,
           rect: fit.rect, lines: fit.lines, text: '', style: fit.style,
@@ -498,13 +513,13 @@ export function composeDocument({
       if (paraQueue.length) {
         // An initial letter belongs to the paragraph that starts a segment; if
         // pagination pushes that paragraph, the initial travels with it.
-        const flow = flowParagraphs(paraQueue, segments, styles.body, { mode: bodyAlign === 'justify' ? 'justify' : 'left', minLines: 2, styles, device: paragraphDevice });
+        const flow = flowParagraphs(paraQueue, segments, styles.body, { mode: bodyAlign === 'justify' ? 'justify' : 'left', minLines: 2, styles, device: paragraphDevice, indentWidth });
         flow.boxes.forEach((b, bi) => {
           if (!b.lines.length) return;
           // A box may hold lines in several styles (titled paragraphs, MB
           // pp.46-47). Split it into runs of one style each, so a renderer
           // still sees what it always saw: one rect, one style, some lines.
-          items.push(...boxRuns(b, styles, bodyAlign, ink));
+          items.push(...boxRuns(b, styles, bodyAlign, ink, { justify, titleRule }));
           // The flow engine says exactly where each initial landed. `slot` is
           // its vertical offset in body lines (a title above it may be taller
           // than its line count).
@@ -606,7 +621,7 @@ function balancePenalty({ c, r, w, h }, C, R) {
 // alignment applies only to body runs (a title is never justified, MB p.80 by
 // extension: it is a last line by nature). ruleAfter marks become hairline
 // items in the blank line below the title (placement example 8, MB p.47).
-function boxRuns(b, styles, bodyAlign, ink) {
+function boxRuns(b, styles, bodyAlign, ink, opts = {}) {
   const lh = styles.body.lineHeight;
   const out = [];
   let i = 0, slotOff = 0;
@@ -621,6 +636,7 @@ function boxRuns(b, styles, bodyAlign, ink) {
       align: role ? 'left' : bodyAlign,
       indents: b.indents.slice(i, j), flush: b.flush.slice(i, j),
     };
+    if (opts.justify && item.align === 'justify') item.justify = opts.justify;
     if (role) {
       item.role = role;
       if (styles[role]?.color) item.color = styles[role].color;
@@ -634,10 +650,11 @@ function boxRuns(b, styles, bodyAlign, ink) {
     for (let q = i; q < j; q++) {
       lineOff += b.slots?.[q] ?? 1;
       if (b.ruleAfter?.[q]) {
-        // the title's slot group ends at lineOff; the rule sits a third of a
-        // line into the empty line beneath it, clear of the descenders
-        out.push({ kind: 'rule', rect: { x: b.rect.x, y: b.rect.y + lineOff * lh + lh * 0.35, w: b.rect.w, h: 0 },
-                   width: 0.75, color: ink ?? '#111' });
+        // the title's slot group ends at lineOff; the rule sits a little way
+        // into the empty line beneath it, clear of the descenders
+        const tr = opts.titleRule ?? {};
+        out.push({ kind: 'rule', rect: { x: b.rect.x, y: b.rect.y + lineOff * lh + lh * (tr.offset ?? 0.35), w: b.rect.w, h: 0 },
+                   width: tr.width ?? 0.75, color: ink ?? '#111' });
       }
     }
     slotOff += runSlots; i = j;
@@ -654,10 +671,10 @@ function boxRuns(b, styles, bodyAlign, ink) {
 // is huge by design because it must fill out the baseline module. The block is
 // then centred in the field — a quote is display matter, like a picture, and a
 // picture is not asked to sit on the body's baselines.
-function fitTextToRect(text, rect, base) {
-  const ceiling = Math.min(Math.floor(rect.h / 3), Math.round(base.size * 2.2));
+function fitTextToRect(text, rect, base, fit = {}) {
+  const ceiling = Math.min(Math.floor(rect.h / 3), Math.round(base.size * (fit.ceiling ?? 2.2)));
   for (let size = Math.max(base.size, ceiling); size >= 8; size--) {
-    const st = makeStyle(size, Math.max(2, Math.round(size * 0.28)),
+    const st = makeStyle(size, Math.max(2, Math.round(size * (fit.leading ?? 0.28))),
       { font: base.font, weight: base.weight, italic: base.italic });
     const lines = breakLines(text, rect.w, st);
     const h = lines.length * st.lineHeight;

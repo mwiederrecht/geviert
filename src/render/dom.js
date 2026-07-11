@@ -219,7 +219,9 @@ export function renderDOM(page, container, { scale = 1, background, showGrid = f
         // pulled apart — the same rule the SVG renderer obeys.
         const natural = measure(' ', st);
         const space = natural + extra;
-        if (space <= natural * 4 && space >= natural * 0.55) {
+        // the same elastic limits as the SVG renderer, and the same escape
+        // hatch: item.justify = { shrink, stretch }
+        if (space <= natural * (item.justify?.stretch ?? 4) && space >= natural * (item.justify?.shrink ?? 0.55)) {
           el.style.wordSpacing = px(extra, scale);
           el.style.whiteSpace = 'nowrap';
         }

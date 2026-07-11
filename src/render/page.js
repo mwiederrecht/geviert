@@ -154,7 +154,7 @@ function textItem(rect, item) {
     // A block carries many paragraphs, so it must tell us where they end.
     const isLast = i === lines.length - 1 || item.flush?.[i] === true;
     if (item.align === 'justify' && !isLast && line.includes(' ')) {
-      s += justifyLine(line, lineX, baseline, lineW, st);
+      s += justifyLine(line, lineX, baseline, lineW, st, item.justify);
     } else {
       s += `<text x="${f(lineX)}" y="${f(baseline)}">${esc(line)}</text>`;
     }
@@ -191,7 +191,7 @@ function duotoneFilter(id, shadow, highlight) {
 // Distribute the slack of a justified line into its word spaces, and place
 // each word absolutely. No letter-spacing: the word space is the only elastic
 // in metal, and it is the only elastic here.
-function justifyLine(line, x, baseline, width, st) {
+function justifyLine(line, x, baseline, width, st, limits) {
   const words = line.split(' ');
   const inkW = words.reduce((n, w) => n + measure(w, st), 0);
   const gaps = words.length - 1;
@@ -200,7 +200,9 @@ function justifyLine(line, x, baseline, width, st) {
   // Word spaces are elastic in both directions — they stretch, and they SHRINK.
   // (The line breaker relies on this: a line may be set tighter than natural.)
   // Only a line demanding spaces outside the elastic limits is left ragged.
-  const MIN = natural * 0.55, MAX = natural * 4;
+  // The limits are TASTE, not law, so they are yours to move: pass
+  // item.justify = { shrink, stretch } (multiples of the natural space).
+  const MIN = natural * (limits?.shrink ?? 0.55), MAX = natural * (limits?.stretch ?? 4);
   if (space > MAX || space < MIN) {
     return `<text x="${f(x)}" y="${f(baseline)}">${esc(line)}</text>`;
   }

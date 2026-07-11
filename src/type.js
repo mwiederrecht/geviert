@@ -283,8 +283,18 @@ export function typeSystem({ module, roles }) {
     const lh = st.lineHeight;
     const divides = module % lh === 0 || lh % module === 0;
     if (!divides) {
-      problems.push(`${name}: line height ${lh}pt does not register with the ${module}pt module ` +
-        `(need module % lineHeight == 0 or lineHeight % module == 0; MB pp.59, 66)`);
+      // Refusing is the product; refusing UNHELPFULLY is a bug. Say which
+      // nearby settings would hold the register, so the error teaches the
+      // rule instead of merely enforcing it.
+      const legal = [];
+      for (let cand = Math.max(2, lh - 6); cand <= lh + 12 && legal.length < 4; cand++) {
+        if (module % cand === 0 || cand % module === 0) {
+          legal.push(`${st.size}/${cand - st.size} (line ${cand})`);
+        }
+      }
+      problems.push(`${name}: line height ${lh}pt (${st.size}pt + ${st.leading}pt) does not register with the ${module}pt module. ` +
+        `Every distance on the page is a multiple of one module, so line heights must divide it or be divided by it (MB pp.59, 66). ` +
+        `Nearest legal settings for ${st.size}pt: ${legal.join(', ') || 'none nearby; consider a different module'}.`);
     }
   }
   if (problems.length) throw new Error('Type system breaks baseline register:\n  ' + problems.join('\n  '));

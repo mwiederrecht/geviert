@@ -25,6 +25,62 @@ for solutions.* You author constraints; the library enumerates every layout that
 satisfies them; a seed picks one. Deterministic: same programme + same seed →
 same layout, forever.
 
+## Is this for you?
+
+Read this before anything else, because it will either delight you or send you
+away, and both are fine.
+
+**There is no way to express an off-grid position.** Not discouraged — no
+syntax for it. A picture is a rectangle of whole grid fields; a title stands on
+whole body lines; a chart's bars are whole lines tall. If your work needs a box
+nudged 3 pixels left, you need a different tool, and you'll know within one
+paragraph of the docs rather than on day two.
+
+What that refusal buys: because every legal page is built from countable parts,
+the set of valid layouts is finite — so layout becomes a *search*, taste
+becomes a small object of named weights you can read and change, and a seed can
+reproduce any book forever. This is a **designer in a library**: opinionated,
+citable, deterministic. It is not a layout engine that does what it's told.
+
+If you want: seeded editorial layouts for generative art, print-quality PDFs
+from data, browser-native paginated documents with live selectable text, or the
+Swiss canon as an executable specification — you're home.
+
+## Quickstart
+
+```js
+import { composeDocument, grid, style, typeSystem, renderPage } from 'geviert';
+import { registerFontFile } from 'geviert/font-file';   // optional peer: opentype.js
+
+await registerFontFile('inter', './Inter-Regular.ttf'); // any TTF/OTF/WOFF, one call
+
+const T = typeSystem({ module: 12, roles: {
+  body:    style(9, 3, { font: 'inter' }),
+  chapter: style(17, 7, { font: 'inter', weight: 'bold' }),
+  caption: style(7, 5, { font: 'inter' }),
+}}).roles;                                              // refuses, helpfully, if it can't register
+
+const { pages } = composeDocument({
+  grid: ({ side }) => grid({ page: 'A4',
+    margins: { inner: 42, head: 46, outer: 50, tail: 78 },
+    columns: 4, columnGutter: 13, line: T.body.lineHeight, rows: 8, side }),
+  styles: T,
+  story: [
+    { text: 'ONE', role: 'chapter', rule: true, spaceAfter: 1 },
+    'A paragraph. Another sentence of it, with a picture nearby (Fig 1).',
+  ],
+  figures: [{ anchor: '(Fig 1)', sizes: [{ cols: 2, rows: 2 }], href: 'photo.jpg',
+              caption: 'Fig 1. Sized in fields, placed by search.' }],
+  seed: 'any-string',
+});
+
+const svg = renderPage({ grid: pages[0].grid, items: pages[0].items });
+```
+
+Ships with TypeScript types for the whole surface. Composes ~30 pages/second
+with figures, justification and Knuth–Plass on an ordinary laptop (280-page
+benchmark: `node tools/bench-book.mjs`).
+
 ## The pieces
 
 - **Units & paper** — Didot points, ciceros, mm; ISO 216 exact (MB pp.16-18)
@@ -105,12 +161,27 @@ mg.field(4, 1, 0, 2, 3);                     // a field on the 4-column division
 ## Running
 
 ```
-npm test             # 41 canon tests — assertions cite book pages
+npm test             # 103 canon tests — assertions cite book pages
 npm run examples     # examples/out/: grids, KG p.61 figure, contact sheet,
                      # plate reproductions, 6 typeset editions, mobile poster
 npm run build        # dist/geviert.js (+ .min) browser bundle
 node tools/svg-to-pdf.mjs in.svg out.pdf   # print-ready PDF at true size
 ```
+
+## Escape hatches and honest edges
+
+- Taste constants are **named options with cited defaults**, not magic: the
+  justify elastic limits, caption air, title-rule position, pull-quote sizing,
+  the anchor pull, the whole harmony object. Disagree with a number? Pass your
+  own.
+- Register errors **teach**: break the module and the error names the nearest
+  legal settings for your size instead of just refusing.
+- Optional peers, all opt-in, core stays zero-dependency: `opentype.js`
+  (font files at runtime), `hyphen` (TeX hyphenation patterns),
+  `@chenglou/pretext` (30× faster greedy breaking, eval script included).
+- Not here (yet): tables, running heads, generated TOCs, line/pie charts,
+  right-to-left or vertical setting, facing-page balance. The canon chapters on
+  exhibition systems and corporate identity are out of scope on purpose.
 
 ## Status
 

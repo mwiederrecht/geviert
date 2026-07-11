@@ -27,7 +27,7 @@ nowhere, name it, give it a default, and expose it as a parameter.
 ## Tests
 
 ```
-npm test          # 92 tests, no network, no browser
+npm test          # 100+ tests, no network, no browser
 ```
 
 Tests are assertions about the canon, not about the implementation. The suite

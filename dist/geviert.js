@@ -1596,7 +1596,13 @@ var Geviert = (() => {
       const lh = st.lineHeight;
       const divides = module % lh === 0 || lh % module === 0;
       if (!divides) {
-        problems.push(`${name}: line height ${lh}pt does not register with the ${module}pt module (need module % lineHeight == 0 or lineHeight % module == 0; MB pp.59, 66)`);
+        const legal = [];
+        for (let cand = Math.max(2, lh - 6); cand <= lh + 12 && legal.length < 4; cand++) {
+          if (module % cand === 0 || cand % module === 0) {
+            legal.push(`${st.size}/${cand - st.size} (line ${cand})`);
+          }
+        }
+        problems.push(`${name}: line height ${lh}pt (${st.size}pt + ${st.leading}pt) does not register with the ${module}pt module. Every distance on the page is a multiple of one module, so line heights must divide it or be divided by it (MB pp.59, 66). Nearest legal settings for ${st.size}pt: ${legal.join(", ") || "none nearby; consider a different module"}.`);
       }
     }
     if (problems.length) throw new Error("Type system breaks baseline register:\n  " + problems.join("\n  "));
@@ -1708,7 +1714,7 @@ var Geviert = (() => {
       const lineW = item.indents?.[i] != null ? rect.w - item.indents[i] : rect.w;
       const isLast = i === lines.length - 1 || item.flush?.[i] === true;
       if (item.align === "justify" && !isLast && line.includes(" ")) {
-        s += justifyLine(line, lineX, baseline, lineW, st);
+        s += justifyLine(line, lineX, baseline, lineW, st, item.justify);
       } else {
         s += `<text x="${f2(lineX)}" y="${f2(baseline)}">${esc2(line)}</text>`;
       }
@@ -1731,13 +1737,13 @@ var Geviert = (() => {
     const tableR = `${s[0]} ${l[0]}`, tableG = `${s[1]} ${l[1]}`, tableB = `${s[2]} ${l[2]}`;
     return `<filter id="${id2}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"/><feComponentTransfer><feFuncR type="table" tableValues="${tableR}"/><feFuncG type="table" tableValues="${tableG}"/><feFuncB type="table" tableValues="${tableB}"/></feComponentTransfer></filter>`;
   }
-  function justifyLine(line, x, baseline, width, st) {
+  function justifyLine(line, x, baseline, width, st, limits) {
     const words = line.split(" ");
     const inkW = words.reduce((n, w) => n + measure(w, st), 0);
     const gaps = words.length - 1;
     const space = gaps > 0 ? (width - inkW) / gaps : 0;
     const natural = measure(" ", st);
-    const MIN = natural * 0.55, MAX = natural * 4;
+    const MIN = natural * (limits?.shrink ?? 0.55), MAX = natural * (limits?.stretch ?? 4);
     if (space > MAX || space < MIN) {
       return `<text x="${f2(x)}" y="${f2(baseline)}">${esc2(line)}</text>`;
     }
@@ -1968,7 +1974,7 @@ var Geviert = (() => {
           const extra = (rect.w - indent - measure(line, st)) / gaps;
           const natural = measure(" ", st);
           const space = natural + extra;
-          if (space <= natural * 4 && space >= natural * 0.55) {
+          if (space <= natural * (item.justify?.stretch ?? 4) && space >= natural * (item.justify?.shrink ?? 0.55)) {
             el.style.wordSpacing = px(extra, scale);
             el.style.whiteSpace = "nowrap";
           }
@@ -2378,7 +2384,9 @@ var Geviert = (() => {
         if (!rst) throw new Error(`paragraph role "${para.role}" has no style (pass styles to flowParagraphs)`);
         const k = rst.lineHeight / lh;
         if (!Number.isInteger(k) || k < 1) {
-          throw new Error(`role "${para.role}": line height ${rst.lineHeight} is not a whole multiple of the body line ${lh} \u2014 titles must hold the register (MB pp.59, 66, 70)`);
+          const below2 = Math.floor(rst.lineHeight / lh) * lh;
+          const above2 = Math.ceil(Math.max(1, rst.lineHeight / lh)) * lh;
+          throw new Error(`role "${para.role}": line height ${rst.lineHeight}pt is not a whole multiple of the body line ${lh}pt, so its lines would drift off the lattice \u2014 titles must hold the register (MB pp.59, 66, 70). For a ${rst.size}pt face, use leading ${Math.max(0, below2 - rst.size)} (line ${below2}) or ${above2 - rst.size} (line ${above2}).`);
         }
         let placed = false;
         while (bi < boxes.length) {
@@ -2649,6 +2657,21 @@ var Geviert = (() => {
     // How a new paragraph announces itself: 'line' (an empty line) or 'indent'
     // (first line indented one em, paragraphs set solid) — MB p.34 names both.
     paragraphDevice = "line",
+    // The em of the indent, when the device is 'indent'. Default: the body size.
+    indentWidth = null,
+    // Elastic limits for justified word spaces, in multiples of the natural
+    // space: a line needing spaces outside them is left ragged. These are taste,
+    // not canon — the canon only says lines may be set flush both sides (p.80).
+    justify = { shrink: 0.55, stretch: 4 },
+    // Breathing room around an under-caption, in points, before the band below
+    // a captioned picture grows by another whole line (MB p.64).
+    captionAir = 6,
+    // The hairline under a titled line (placement example 8, p.47): how far into
+    // the following empty line it sits (fraction of a body line), and its weight.
+    titleRule = { offset: 0.35, width: 0.75 },
+    // How a pull quote is sized to its field: the ceiling as a multiple of the
+    // display size, and its leading as a fraction of its face.
+    quoteFit = { ceiling: 2.2, leading: 0.28 },
     // Softmax temperature for the page composer's search. 0 = strict top-k, which
     // is a tunnel: the same corner of the space wins for every seed. Higher lets
     // a seed reach further out, at some cost in average page quality.
@@ -2762,7 +2785,7 @@ var Geviert = (() => {
         continue;
       }
       const trimTop = /* @__PURE__ */ new Map();
-      const CAP_AIR = 6;
+      const CAP_AIR = captionAir;
       const capStyle = styles.caption ?? styles.body;
       const snap = textSnap ?? textSpan > 1;
       const colStep = Math.max(1, Math.min(textSpan, C));
@@ -2908,7 +2931,7 @@ var Geviert = (() => {
         }
         if (f3.quote) {
           const base = f3.quoteStyle ?? styles.display ?? styles.body;
-          const fit = fitTextToRect(f3.quote, rect, base);
+          const fit = fitTextToRect(f3.quote, rect, base, quoteFit);
           items.push({
             kind: "text",
             role: "quote",
@@ -3006,10 +3029,10 @@ var Geviert = (() => {
       }
       if (paraMode) {
         if (paraQueue.length) {
-          const flow = flowParagraphs(paraQueue, segments, styles.body, { mode: bodyAlign === "justify" ? "justify" : "left", minLines: 2, styles, device: paragraphDevice });
+          const flow = flowParagraphs(paraQueue, segments, styles.body, { mode: bodyAlign === "justify" ? "justify" : "left", minLines: 2, styles, device: paragraphDevice, indentWidth });
           flow.boxes.forEach((b, bi) => {
             if (!b.lines.length) return;
-            items.push(...boxRuns(b, styles, bodyAlign, ink));
+            items.push(...boxRuns(b, styles, bodyAlign, ink, { justify, titleRule }));
             for (const ini of flow.initials.filter((x) => x.box === bi)) {
               items.push({
                 kind: "text",
@@ -3092,7 +3115,7 @@ var Geviert = (() => {
     const adrift = bigness > 0.2 && !touchesEdge ? 0.5 : 0;
     return low + adrift;
   }
-  function boxRuns(b, styles, bodyAlign, ink) {
+  function boxRuns(b, styles, bodyAlign, ink, opts = {}) {
     const lh = styles.body.lineHeight;
     const out = [];
     let i = 0, slotOff = 0;
@@ -3115,6 +3138,7 @@ var Geviert = (() => {
         indents: b.indents.slice(i, j),
         flush: b.flush.slice(i, j)
       };
+      if (opts.justify && item.align === "justify") item.justify = opts.justify;
       if (role) {
         item.role = role;
         if (styles[role]?.color) item.color = styles[role].color;
@@ -3125,10 +3149,11 @@ var Geviert = (() => {
       for (let q = i; q < j; q++) {
         lineOff += b.slots?.[q] ?? 1;
         if (b.ruleAfter?.[q]) {
+          const tr = opts.titleRule ?? {};
           out.push({
             kind: "rule",
-            rect: { x: b.rect.x, y: b.rect.y + lineOff * lh + lh * 0.35, w: b.rect.w, h: 0 },
-            width: 0.75,
+            rect: { x: b.rect.x, y: b.rect.y + lineOff * lh + lh * (tr.offset ?? 0.35), w: b.rect.w, h: 0 },
+            width: tr.width ?? 0.75,
             color: ink ?? "#111"
           });
         }
@@ -3138,12 +3163,12 @@ var Geviert = (() => {
     }
     return out;
   }
-  function fitTextToRect(text, rect, base) {
-    const ceiling = Math.min(Math.floor(rect.h / 3), Math.round(base.size * 2.2));
+  function fitTextToRect(text, rect, base, fit = {}) {
+    const ceiling = Math.min(Math.floor(rect.h / 3), Math.round(base.size * (fit.ceiling ?? 2.2)));
     for (let size = Math.max(base.size, ceiling); size >= 8; size--) {
       const st2 = style(
         size,
-        Math.max(2, Math.round(size * 0.28)),
+        Math.max(2, Math.round(size * (fit.leading ?? 0.28))),
         { font: base.font, weight: base.weight, italic: base.italic }
       );
       const lines = breakLines(text, rect.w, st2);

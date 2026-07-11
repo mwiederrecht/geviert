@@ -5,15 +5,30 @@
   "type": "module",
   "main": "src/index.js",
   "exports": {
-    ".": "./src/index.js",
+    ".": {
+      "types": "./types/index.d.ts",
+      "default": "./src/index.js"
+    },
     "./svg": "./src/render/svg.js",
-    "./hyphen-en": "./src/hyphen-en.js",
-    "./pretext": "./src/pretext.js"
+    "./hyphen-en": {
+      "types": "./types/hyphen-en.d.ts",
+      "default": "./src/hyphen-en.js"
+    },
+    "./pretext": {
+      "types": "./types/pretext.d.ts",
+      "default": "./src/pretext.js"
+    },
+    "./font-file": {
+      "types": "./types/font-file.d.ts",
+      "default": "./src/font-file.js"
+    }
   },
   "files": [
     "src",
+    "types",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "test": "node --test \"test/**/*.test.js\"",
@@ -42,11 +57,13 @@
     "esbuild": "^0.28.1",
     "hyphen": "^1.14.1",
     "opentype.js": "^2.0.0",
-    "puppeteer-core": "^24.43.1"
+    "puppeteer-core": "^24.43.1",
+    "typescript": "^7.0.2"
   },
   "peerDependencies": {
+    "@chenglou/pretext": "^0.0.8",
     "hyphen": "^1.14.0",
-    "@chenglou/pretext": "^0.0.8"
+    "opentype.js": "^2.0.0"
   },
   "peerDependenciesMeta": {
     "hyphen": {
@@ -54,11 +71,15 @@
     },
     "@chenglou/pretext": {
       "optional": true
+    },
+    "opentype.js": {
+      "optional": true
     }
   },
   "homepage": "https://geviert.melissawiederrecht.com",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mwiederrecht/geviert.git"
-  }
+  },
+  "types": "./types/index.d.ts"
 }

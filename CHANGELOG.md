@@ -11,6 +11,25 @@ Design* (1981); **KG** is Gerstner, *Designing Programmes* (1964).
 
 Everything so far. The library is pre-1.0 and the API may still move.
 
+### The front door (release-readiness pass)
+
+- **`registerFontFile()`** (`geviert/font-file`, optional peer `opentype.js`):
+  any TTF/OTF/WOFF becomes a measurable font in one call — path, URL, or
+  ArrayBuffer; `embed: true` carries the face into SVG output as a data URI.
+  Replaces the offline metrics ritual. PANOSE decides the CSS fallback.
+- **TypeScript types** for the whole public surface (`types/index.d.ts`),
+  verified against a consumer snippet under `--strict`.
+- **Errors teach.** A style that breaks the register is refused WITH the
+  nearest legal settings for that size named in the message.
+- **Taste constants became named options** with cited defaults:
+  `justify: { shrink, stretch }` (elastic limits, both renderers),
+  `captionAir`, `titleRule: { offset, width }`, `quoteFit: { ceiling, leading }`,
+  `indentWidth` — all on `composeDocument`.
+- **The honest number:** 280-page benchmark with 379 figures, justified
+  Knuth–Plass, indent device: 9.6 s (~34 ms/page). `tools/bench-book.mjs`.
+- Charts (MB p.14), the centred-axis role setting (p.79), and the paragraph
+  indent device (p.34) — see AGAINST TABLES.
+
 ### The kernel
 
 - **Units and paper.** Didot points, ciceros, millimetres; ISO 216 exactly
