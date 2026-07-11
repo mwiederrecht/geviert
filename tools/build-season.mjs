@@ -199,8 +199,12 @@ function draw() {
   }
 }
 
-const step = (d) => { const n = perPage();
-  cursor = Math.max(0, Math.min(Math.max(0, pages.length - 1), cursor + d * n)); draw(); };
+const step = (d) => {
+  const n = perPage();
+  const lastStart = Math.floor(Math.max(0, pages.length - 1) / n) * n;
+  cursor = Math.max(0, Math.min(lastStart, Math.floor(cursor / n) * n + d * n));
+  draw();
+};
 document.getElementById('prev').onclick = () => step(-1);
 document.getElementById('next').onclick = () => step(1);
 document.getElementById('grid').onchange = draw;

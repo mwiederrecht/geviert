@@ -215,10 +215,59 @@ function compose() {
   const res = G.composeDocument({
     grid: makeGrid, styles: T, story, seed,
     figures: figuresFor(cols, span, spec.rows),
-    folio: { start: 1, placement: 'outer' }, ink: ED.ink,
+    folio: { start: 2, placement: 'outer' }, ink: ED.ink,
     bodyAlign: 'justify', textSpan: span, aspectWeight: 0.55, maxPages: 90,
   });
   pages = res.pages;
+
+  // ── the title page: the book's first leaf, quiet and its own ──
+  {
+    const tg = makeGrid({ side: 'right' });
+    const ta = tg.typeArea;
+    const items = [
+      { kind: 'rule', rect: { x: ta.x, y: tg.field(0, 1, 1, 1).y, w: ta.w, h: 0 }, width: 2, color: ED.accent },
+      { kind: 'text', rect: { ...tg.field(0, 1, cols, 2), y: tg.field(0, 1, 1, 1).y + 14 },
+        text: 'THE FIELD', style: G.style(56, 16, { font: 'sans', weight: 'bold' }), color: ED.ink },
+      { kind: 'text', rect: tg.field(0, 3, Math.min(4, cols), 1), style: T.body,
+        text: 'An essay in seven chapters on the grid: invented as a metaphysics, employed as an administration, and here composed as a generator.', color: ED.ink },
+      { kind: 'text', rect: tg.field(0, spec.rows - 1, Math.min(4, cols), 1), style: T.caption,
+        text: 'GEVIERT · TWENTY PLATES · ' + seed.toUpperCase(), color: ED.accent },
+    ];
+    pages.unshift({ number: 0, grid: tg, side: 'right', items });
+  }
+
+  // ── dress the full-page plate: the square floats on the visible matrix ──
+  // A lone image centred on an empty leaf reads as an accident. Draw the
+  // field matrix behind it in a tone one step off the ground (the cover's own
+  // trick), stand the plate on it, and set its caption low with a rule.
+  for (const pg of pages) {
+    if (!pg.plate) continue;
+    const g2 = pg.grid, ta2 = g2.typeArea;
+    const HAIR = 0.6;
+    const tone = ED.paper === '#100f0d' ? '#1d1b18' : '#e2dfd6';
+    const matrix = [];
+    for (const col of g2.columns) for (const x of [col.x, col.x + col.w]) {
+      matrix.push({ kind: 'block', rect: { x: x - HAIR / 2, y: ta2.y, w: HAIR, h: ta2.h }, fill: tone });
+    }
+    for (const row of g2.rows) {
+      matrix.push({ kind: 'rule', rect: { x: ta2.x, y: row.y, w: ta2.w, h: 0 }, width: HAIR, color: tone });
+      matrix.push({ kind: 'rule', rect: { x: ta2.x, y: row.y + 4, w: ta2.w, h: 0 }, width: HAIR, color: tone });
+    }
+    // the image keeps to the type area's square heart instead of the full leaf
+    const img = pg.items.find((i) => i.kind === 'image');
+    if (img) {
+      const side2 = Math.min(ta2.w, ta2.h * 0.62);
+      img.rect = { x: ta2.x + (ta2.w - side2) / 2, y: ta2.y + g2.rows[0].h, w: side2, h: side2 };
+      img.fit = 'meet';
+    }
+    const cap = pg.items.find((i) => i.role === 'caption');
+    if (cap && img) {
+      cap.rect = { x: img.rect.x, y: img.rect.y + img.rect.h + g2.line, w: img.rect.w, h: g2.line * 3 };
+      cap.color = ED.ink;
+      matrix.push({ kind: 'rule', rect: { x: img.rect.x, y: cap.rect.y - 4, w: img.rect.w, h: 0 }, width: 0.75, color: ED.accent });
+    }
+    pg.items = [...matrix, ...pg.items.filter((i) => i.kind !== 'block' || i.fill !== undefined)];
+  }
 
   // The colophon is a page of the book, set by the book: plate credits and
   // the construction, in the caption style, low on its own leaf.
@@ -275,8 +324,16 @@ function draw() {
   }
 }
 
-const step = (d) => { const { n } = leaves();
-  cursor = Math.max(0, Math.min(Math.max(0, pages.length - 1), cursor + d * n)); draw(); };
+// The book is read in strides of n leaves, so the cursor lives ON the stride:
+// 0, n, 2n, ... , lastStart. Clamping to pages.length-1 instead let the final
+// step land off-stride, which showed the last leaf twice going forward and a
+// different sequence coming back.
+const step = (d) => {
+  const { n } = leaves();
+  const lastStart = Math.floor(Math.max(0, pages.length - 1) / n) * n;
+  cursor = Math.max(0, Math.min(lastStart, Math.floor(cursor / n) * n + d * n));
+  draw();
+};
 document.getElementById('prev').onclick = () => step(-1);
 document.getElementById('next').onclick = () => step(1);
 document.getElementById('grid').onchange = draw;

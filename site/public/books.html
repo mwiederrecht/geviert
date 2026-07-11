@@ -112,6 +112,13 @@ section + section { border-top: 1px solid var(--hair); }
   padding: 12px 2px 0; display: flex; justify-content: space-between; gap: 16px; }
 .stage-cap span:last-child { text-align: right; }
 
+/* ── two measures ──
+   Two columns of exactly the measure, side by side where the page can hold
+   both, one column otherwise. A column of prose is the measure, everywhere. */
+.two-measures { display: grid; gap: var(--m2, 56px);
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--measure, 34em), 100%), max-content)); }
+.two-measures p:last-child { margin-bottom: 0; }
+
 /* ── tables ── */
 .canon { width: 100%; border-collapse: collapse; font-size: 15px; }
 .canon th, .canon td { text-align: left; padding: 11px 14px 11px 0;
@@ -212,16 +219,15 @@ h1, h2 { margin-bottom: var(--m1); }
     type system, and a seed, passed to one function, which returned pages. And each is a
     different grid and face over the same machinery.</p>
   <div class="books">
-    <figure class="book">
-      <img src="plates/tables.jpg" alt="A page of AGAINST TABLES: red bar charts whose bars are whole text lines, beside a chapter opening." width="640" height="906">
-      <div>
-        <h3>Against Tables</h3>
-        <p>How numbers learned to draw: Playfair, Nightingale, Minard. The
-          charts in it are drawn by the library itself, bars a whole number of
-          text lines tall, charting the book's own body.</p>
-        <a class="dl" href="pdf/against-tables.pdf">PDF ↓</a>
-      </div>
-    </figure>
+    <figure class="book" style="margin:0">
+        <img src="plates/margin.jpg" alt="A square page from THE MARGIN with a pull quote and rotated marginal text." width="640" height="640">
+        <div>
+          <h3>The Margin</h3>
+          <p>A square book, made to exercise the difficult things: pull quotes in
+            grid fields, rotated marginal text, justified setting, dropped initials.</p>
+          <a class="dl" href="pdf/the-margin.pdf">PDF ↓</a>
+        </div>
+      </figure>
     <figure class="book">
       <img src="plates/numeral.jpg" alt="A page of THE NUMERAL: a chapter numeral in blue, a title over a rule, and the Reisch woodcut with a marginal caption." width="640" height="906">
       <div>
@@ -233,25 +239,7 @@ h1, h2 { margin-bottom: var(--m1); }
         <a class="dl" href="pdf/the-numeral.pdf">PDF ↓</a>
       </div>
     </figure>
-      <figure class="book" style="margin:0">
-        <img src="plates/stilleven-a.jpg" alt="A page of STILLEVEN: a Dutch floral plate above two columns of essay text." width="640" height="906">
-        <div>
-          <h3>Stilleven</h3>
-          <p>An essay on the Dutch flower piece, twenty plates, dark ground.
-            The drop caps, the marginal captions, the widow control: all derived.</p>
-          <a class="dl" href="pdf/stilleven.pdf">PDF ↓</a>
-        </div>
-      </figure>
-      <figure class="book" style="margin:0">
-        <img src="plates/stilleven-b-edition.jpg" alt="A landscape spread of the same essay in a grotesque face on a light ground." width="900" height="637">
-        <div>
-          <h3>Stilleven, edition B</h3>
-          <p>The same words and the same pictures, a different grid and a different
-            face. One argument, two typographies, no hand-work between them.</p>
-          <a class="dl" href="pdf/stilleven-edition-b.pdf">PDF ↓</a>
-        </div>
-      </figure>
-      <figure class="book" style="margin:0">
+    <figure class="book" style="margin:0">
         <img src="plates/centering.jpg" alt="A page of THE CENTERING, set in a grotesque with a marginal caption column." width="640" height="906">
         <div>
           <h3>The Centering</h3>
@@ -260,13 +248,32 @@ h1, h2 { margin-bottom: var(--m1); }
           <a class="dl" href="pdf/the-centering.pdf">PDF ↓</a>
         </div>
       </figure>
-      <figure class="book" style="margin:0">
-        <img src="plates/margin.jpg" alt="A square page from THE MARGIN with a pull quote and rotated marginal text." width="640" height="640">
+    <figure class="book">
+      <img src="plates/tables.jpg" alt="A page of AGAINST TABLES: red bar charts whose bars are whole text lines, beside a chapter opening." width="640" height="906">
+      <div>
+        <h3>Against Tables</h3>
+        <p>How numbers learned to draw: Playfair, Nightingale, Minard. The
+          charts in it are drawn by the library itself, bars a whole number of
+          text lines tall, charting the book's own body.</p>
+        <a class="dl" href="pdf/against-tables.pdf">PDF ↓</a>
+      </div>
+    </figure>
+    <figure class="book" style="margin:0">
+        <img src="plates/stilleven-a.jpg" alt="A page of STILLEVEN: a Dutch floral plate above two columns of essay text." width="640" height="906">
         <div>
-          <h3>The Margin</h3>
-          <p>A square book, made to exercise the difficult things: pull quotes in
-            grid fields, rotated marginal text, justified setting, dropped initials.</p>
-          <a class="dl" href="pdf/the-margin.pdf">PDF ↓</a>
+          <h3>Stilleven</h3>
+          <p>An essay on the Dutch flower piece, twenty plates, dark ground.
+            The drop caps, the marginal captions, the widow control: all derived.</p>
+          <a class="dl" href="pdf/stilleven.pdf">PDF ↓</a>
+        </div>
+      </figure>
+    <figure class="book" style="margin:0">
+        <img src="plates/stilleven-b-edition.jpg" alt="A landscape spread of the same essay in a grotesque face on a light ground." width="900" height="637">
+        <div>
+          <h3>Stilleven, edition B</h3>
+          <p>The same words and the same pictures, a different grid and a different
+            face. One argument, two typographies, no hand-work between them.</p>
+          <a class="dl" href="pdf/stilleven-edition-b.pdf">PDF ↓</a>
         </div>
       </figure>
     </div>

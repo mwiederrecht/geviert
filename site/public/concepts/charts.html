@@ -112,6 +112,13 @@ section + section { border-top: 1px solid var(--hair); }
   padding: 12px 2px 0; display: flex; justify-content: space-between; gap: 16px; }
 .stage-cap span:last-child { text-align: right; }
 
+/* ── two measures ──
+   Two columns of exactly the measure, side by side where the page can hold
+   both, one column otherwise. A column of prose is the measure, everywhere. */
+.two-measures { display: grid; gap: var(--m2, 56px);
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--measure, 34em), 100%), max-content)); }
+.two-measures p:last-child { margin-bottom: 0; }
+
 /* ── tables ── */
 .canon { width: 100%; border-collapse: collapse; font-size: 15px; }
 .canon th, .canon td { text-align: left; padding: 11px 14px 11px 0;
