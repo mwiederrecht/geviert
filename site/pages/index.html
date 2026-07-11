@@ -59,6 +59,7 @@
 <section>
   <p class="label"><span class="n">03</span> &nbsp;The shape of it</p>
   <h2>Give it words, pictures, a grid, and a seed.</h2>
+  <pre><code>npm install geviert</code></pre>
   <pre><code><span class="c">// Any real font, one call (optional peer: opentype.js)</span>
 <span class="k">await</span> registerFontFile(<span class="k">'inter'</span>, <span class="k">'./Inter-Regular.ttf'</span>);
 
@@ -84,6 +85,5 @@ renderDOM(pages[0], el);          <span class="c">// live text on the baseline g
 renderPage(pages[0]);             <span class="c">// or SVG, or print-ready PDF</span></code></pre>
   <p style="font: 500 13px/1.5 var(--sans); color: var(--quiet)">Fully typed.
     Zero runtime dependencies. Composes ~30 pages a second on an ordinary laptop.
-    First npm release imminent; until then it lives
-    <a href="https://github.com/mwiederrecht/geviert">on GitHub</a>.</p>
+    MIT, <a href="https://github.com/mwiederrecht/geviert">on GitHub</a>.</p>
 </section>

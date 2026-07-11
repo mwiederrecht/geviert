@@ -48,6 +48,10 @@ Swiss canon as an executable specification — you're home.
 
 ## Quickstart
 
+```
+npm install geviert
+```
+
 ```js
 import { composeDocument, grid, style, typeSystem, renderPage } from 'geviert';
 import { registerFontFile } from 'geviert/font-file';   // optional peer: opentype.js
