@@ -1,7 +1,7 @@
 {
   "name": "geviert",
   "version": "0.1.0",
-  "description": "Parameterized graphic design on Swiss grid systems: Gerstner's mobile grid, M\u0623\u00bcller-Brockmann's modular typographic grids, and seeded constraint-solved layouts (programmes).",
+  "description": "Parameterized graphic design on Swiss grid systems: Müller-Brockmann's modular typographic grids, Gerstner's programmes, and seeded, constraint-solved page composition. A page is a constraint.",
   "type": "module",
   "main": "src/index.js",
   "exports": {
@@ -26,6 +26,7 @@
   "files": [
     "src",
     "types",
+    "dist",
     "README.md",
     "LICENSE",
     "CHANGELOG.md"
@@ -36,7 +37,8 @@
     "build": "esbuild src/index.js --bundle --format=iife --global-name=Geviert --outfile=dist/geviert.js && esbuild src/index.js --bundle --format=iife --global-name=Geviert --minify --outfile=dist/geviert.min.js",
     "site": "node tools/deploy-site.mjs --build-only",
     "deploy": "node tools/deploy-site.mjs",
-    "previews": "node tools/site-previews.mjs"
+    "previews": "node tools/site-previews.mjs",
+    "prepublishOnly": "npm test && npm run build"
   },
   "keywords": [
     "grid",
@@ -81,5 +83,12 @@
     "type": "git",
     "url": "git+https://github.com/mwiederrecht/geviert.git"
   },
-  "types": "./types/index.d.ts"
+  "types": "./types/index.d.ts",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "bugs": {
+    "url": "https://github.com/mwiederrecht/geviert/issues"
+  }
 }

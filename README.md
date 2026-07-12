@@ -228,4 +228,4 @@ node tools/svg-to-pdf.mjs in.svg out.pdf   # print-ready PDF at true size
 manual it composes about itself. APIs may still move while the version starts
 with a zero. Maintained as time allows, by one person, with care.
 
-License: MIT.
+License: MIT. Image sources for every book: [CREDITS.md](CREDITS.md).

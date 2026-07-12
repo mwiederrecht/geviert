@@ -7,9 +7,34 @@ follow [Semantic Versioning](https://semver.org/) from its first release.
 Rules cite their page: **MB** is Müller-Brockmann, *Grid Systems in Graphic
 Design* (1981); **KG** is Gerstner, *Designing Programmes* (1964).
 
-## [Unreleased]
+## [0.1.0] - 2026-07-13
 
-Everything so far. The library is pre-1.0 and the API may still move.
+The first published release. Everything below shipped in the run-up; the
+library is pre-1.0 and the API may still move while the version starts with
+a zero. Highlights of the release itself:
+
+- **`programmes`** - named presets (`book`, `essay`, `booklet`): a complete
+  commission (legal grid, registered type system, setting) spreadable into
+  `composeDocument`, so the shortest path to a good page is one line.
+- **Book furniture**: running heads (`runningHead`), footnotes (`notes` on a
+  paragraph, set at the foot of the column, never split across pages, refused
+  with the arithmetic when they cannot stand), generated contents
+  (`report.contents` + `contentsLeaf()`), and cross-references (`{page:id}`
+  tokens resolved by recomposition until stable).
+- **The no-crop law**: a placed picture keeps its declared aspect inside its
+  fields; cropping is opt-in (`fit: 'cover'`); bleeds keep their crop.
+- **Right-to-left setting** (`direction: 'rtl'`), measured shaped in a
+  browser; measuring joining scripts from width tables throws a teaching
+  error instead of composing wrong widths.
+- **The manual**: a ~57-page book the library composes about itself, live on
+  the site, on a sqrt2 lattice in which every square span of fields has the
+  proportion of the paper - with 14 self-generated demonstrations, 6
+  commissions printed source-beside-result, its errors quoted, the canon
+  with page numbers, and every option accounted for.
+- Ten books on the shelf proving the features, including a bilingual
+  German/English volume and an Arabic essay.
+
+## [Unreleased]
 
 ### The front door (release-readiness pass)
 
