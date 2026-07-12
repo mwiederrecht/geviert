@@ -556,9 +556,10 @@ function matrixItems(g, tone) {
   for (const col of g.columns) for (const x of [col.x, col.x + col.w]) {
     items.push({ kind: 'block', rect: { x: x - HAIR / 2, y: ta.y, w: HAIR, h: ta.h }, fill: tone });
   }
-  for (const row of g.rows) {
-    items.push({ kind: 'rule', rect: { x: ta.x, y: row.y, w: ta.w, h: 0 }, width: HAIR, color: tone });
-    items.push({ kind: 'rule', rect: { x: ta.x, y: row.y + 4, w: ta.w, h: 0 }, width: HAIR, color: tone });
+  // every row edge, top AND bottom: the gutters appear as narrow bands and
+  // the lattice closes at the foot instead of trailing off
+  for (const row of g.rows) for (const y of [row.y, row.y + row.h]) {
+    items.push({ kind: 'rule', rect: { x: ta.x, y, w: ta.w, h: 0 }, width: HAIR, color: tone });
   }
   return items;
 }
