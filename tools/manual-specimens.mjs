@@ -43,7 +43,9 @@ for (const src of sources) {
   if (!vb) continue;
   const w = 460, h = Math.round(w * (+vb[2] / +vb[1]));
   await page.setViewport({ width: w, height: h, deviceScaleFactor: 2 });
-  await page.setContent(`<style>html,body{margin:0}svg{display:block;width:${w}px;height:${h}px}</style>` + svg);
+  // load via a file URL so file:/// image hrefs inside the SVGs resolve
+  writeFileSync('_spec_tmp.html', `<style>html,body{margin:0}svg{display:block;width:${w}px;height:${h}px}</style>` + svg);
+  await page.goto('file:///' + process.cwd().replace(/\\/g, '/') + '/_spec_tmp.html');
   await page.evaluate(() => Promise.all([...document.images].map((i) => i.complete ? null : new Promise((r) => i.addEventListener('load', r)))));
   const name = `spec-${String(n).padStart(3, '0')}.jpg`;
   await page.screenshot({ path: join(OUT, name), type: 'jpeg', quality: 72 });
@@ -53,5 +55,6 @@ for (const src of sources) {
   n++;
 }
 await browser.close();
+try { (await import('node:fs')).unlinkSync('_spec_tmp.html'); } catch {}
 writeFileSync(join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 1));
 console.log(n, 'specimens rendered to', OUT);

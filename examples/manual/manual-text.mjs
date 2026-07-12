@@ -304,9 +304,255 @@ The beam that places figures is scored by harmony weights: newSize 1.2, sameBand
 
 The beam finds good pages. It does not claim the best page. The space of placements is large, the beam is finite, and a system that announced optimality over a space it had not exhausted would be reporting a feeling. The report of Chapter 7 states what was achieved and the weights above state what was sought. The reader may inspect both.
 
-## Closing
+# THE UNIT, DEMONSTRATED
 
-The reader now possesses the complete specification and is expected to compose accordingly.
+The chapters above state the law; the chapters that follow enter the evidence. Every plate in this part was composed by the library at the moment this copy of the manual was composed, from the seed on the colophon. None is an illustration in the decorative sense. Each is the output of the rule it stands beside, and if the rule were removed from the library the plate would change or refuse to exist. The reader who distrusts a claim is invited to distrust the plate, recompose, and watch the plate come back.
+
+## One leading, one point, one page of drift
+
+The register is not a preference about neatness; it is arithmetic, and arithmetic compounds. Demonstration 1 sets the same paragraph twice against the same 12 point lattice: once at 9 on 3, where the line height equals the module and every baseline lands on a lattice line from the first to the last, and once at 9 on 4, one point over, where the first baseline lands true and every line after it adds a point of error (Demonstration 1). Nothing about the second setting looks wrong at line two. By the foot of the column it is adrift by more than a whole line, and a second column set beside it would shear against it visibly. This is why the type system refuses an off-module role at construction rather than warning about it at page time: a one point error is invisible exactly as long as it is cheap to fix.
+
+## The column decides the face
+
+Chapter 2 stated the dependency: measure first, then size, seven to ten words a line (MB pp.18, 30-31, 57). Demonstration 2 sets one paragraph at one size across three measures (Demonstration 2). In the narrow column the 9 point face manages about four words a line and the setting falls apart into stripes; in the wide column it carries thirteen and the eye loses the return; in the middle column it carries eight and reads. The lesson is directional. The column width is given by the grid, so the face must be chosen to suit it, and sizeForMeasure exists so that the choice is a computation, printed with its words-per-line count, rather than a squint.
+
+# THE SETTING, DEMONSTRATED
+
+## What justification costs, and where the cost goes
+
+A justified column buys two straight edges, and pays for them in word spaces. The only question is whether the payment is spread or dumped. Demonstration 3 sets the same paragraph twice at the same measure (Demonstration 3): once broken greedily, line by line with no look-ahead, and once by the Knuth-Plass algorithm the library borrows, which breaks the whole paragraph at once and distributes the strain. The mean deviation of the greedy setting's spaces from the natural space is roughly twice that of the paragraph-at-once setting, and the number is printed beneath each column because a typographic argument that will not state its measurements is a mood. The library's elastic limits, 0.55 to 4 times the natural space, bound the worst line in either case; a line that cannot be set within them is left ragged, which is a report, not a failure.
+
+# THE SEARCH, DEMONSTRATED
+
+## Four seeds, four pages, one law
+
+Demonstration 4 composes one small page four times, changing nothing but the seed (Demonstration 4). The manuscript is the same, the grid is the same, the pictures are the same sizes from the same graded set. The pages differ in everything the rules leave open: which band the pictures sit on, which column the text enters, where the white space pools. This is the entire thesis of the library at panel size. A programme that produced one page would be a layout; a programme that produced arbitrary pages would be noise. The claim defended here is the middle one: the seeds walk a space whose every point is legal, and the reader may hold all four pages to every rule in Part One.
+
+## The weights are load-bearing
+
+Chapter 8 published the harmony weights and called them the taste of the system. Demonstration 5 removes them (Demonstration 5). The left page is composed under the shipped weights; the right page is the same commission with every relational cost set to zero, so that the beam scores placements only by their distance from the anchor. The right page is legal. Every picture sits in whole fields on the register; nothing overlaps; a rule-checker would pass it. It is also visibly worse: sizes multiply, pictures relate to nothing, the page has no bands. This is the strongest available argument that the weights do work: not that removing them breaks the rules, but that removing them keeps the rules and loses the page.
+
+## The disposition is a decision, made once
+
+Demonstration 6 composes the same page three times with the band choice pinned: pictures on the top band, the middle band, the foot band (Demonstration 6). In ordinary composition the seed draws this disposition once per page and the beam pulls placements toward it; here the draw is forced so the pull is visible. The point is architectural. Variety in this library does not come from loosening the rules; it comes from a small set of page-level decisions, made before any picture is placed, that the rules then serve. Coherence per page, variety across pages.
+
+# THE PICTURE, DEMONSTRATED
+
+## The crop is a confession
+
+A picture placed into fields that do not share its proportions must lose material or keep it. Demonstration 7 shows both policies on the same commission (Demonstration 7): on the left the default, in which the picture keeps its aspect, hangs from the head of its fields at full width, and its caption follows its true edge; on the right the opt-in, fit set to cover, in which the picture fills the fields exactly and surrenders its margins to the crop. The default is the law stated in Chapter 6 and it exists because of what this manual's plates are: pages. A cropped photograph is a photograph; a cropped page is a misquotation. Cover remains available for material that can afford it, and asking for it in the source is the confession the law requires.
+
+## A chart is text that learned to stand up
+
+Demonstration 8 draws a statistic under the baseline lattice (Demonstration 8). Every bar is a whole number of text lines tall, by construction rather than by rounding: the chart item quantises its values to the line and prints beside prose without a seam, because bar and body answer to the same unit (MB pp.14, 58-59). The lattice is drawn through the panel so the reader can audit the claim bar by bar. A chart whose bars land between lines would be a picture of numbers; this one is typography.
+
+# THE MARGIN, DEMONSTRATED
+
+## The white is specified
+
+Margins in this library are not the leftover after content; they are set first, and two constructions from the canon are drawn in Demonstration 9 (Demonstration 9). The first gives the type area half the paper's area, the second a third, both with margins in the advisory proportions in which the inner margin is narrowest, the head next, and the tail deepest, so the type area floats high and the page does not look as though its contents were about to fall out of it (MB p.51). The construction is printed with its arithmetic because marginsForAreaFraction is a function, and a function's output belongs in its documentation.
+
+# THE DIRECTION, DEMONSTRATED
+
+## The mirror is exact
+
+Demonstration 10 sets a short passage twice: Latin left to right, Arabic right to left (Demonstration 10). Under direction rtl the first column is the rightmost, the first-line indent falls on the right, the ragged edge falls on the left, and justification stretches the same elastic spaces between the same limits. Nothing else changes, and that is the demonstration: direction in this library is a reading order, not a second engine. The Arabic is measured shaped, in a real browser, because the width of a joined word is a property of its drawn form and of nothing else.
+
+# THE APPARATUS, DEMONSTRATED
+
+## The paragraph announces itself
+
+Müller-Brockmann names the lawful ways a paragraph may declare its own beginning: the empty line, the indented first line, the initial (MB p.34). Demonstration 11 sets the same three paragraphs under the first two devices (Demonstration 11). Under the empty line the page spends a whole line of its register on each seam and reads airily; under the indent the paragraphs set solid and the seam costs one em of the first line. Neither is free and neither is wrong; the option is paragraphDevice, and the indent's em is itself an option, defaulting to the body size. What is not offered is a half-line of space, for the reason Part One made structural: there is no such distance on the page.
+
+## The title stands on its apparatus
+
+A title is not a large paragraph. It owns a face, whole slots of the register, a hairline if asked, and a rest zone of whole empty lines that gives it its importance (MB pp.46-47, 69-70). Demonstration 12 sets the same chapter opening twice (Demonstration 12): once with its apparatus, the rule under the line and the rest zone after it, and once stripped, the title crowded by its own text at the ordinary line spacing. The stripped version wastes nothing and says nothing. The rest zone is the typographic equivalent of pausing before speaking, and it is specified in whole lines because every pause on this page is.
+
+## The quote fills its field
+
+A pull quote occupies grid fields exactly as a picture does, and like a picture it must fill them. Demonstration 13 shows the fitting (Demonstration 13): on the left the library's sizing, the largest face whose broken lines fill the field, centred on whole lines; on the right the same quote with the fitting ceiling forced low, so the words sit small in the top corner of a dead field. The right panel is what a naive implementation produces and what quoteFit exists to prevent: a field is a claim on the reader's attention, and a claim half-occupied is half-retracted.
+
+## The bleed is licensed, not taken
+
+A picture that reaches the edge of the type area may be carried off the edge of the paper; MB reserves the device for plates that must be monumental (p.39), and the library grants it only on the sides the picture already touches. Demonstration 14 composes the same commission twice (Demonstration 14): once contained, once with bleed granted, the picture running through the margin to the trim. The rule to notice is the license's condition. A picture in the middle of the page asking to bleed is refused by geometry, because bleed in this library is an extension of an edge already reached, never a teleport to one.
+
+# THE ERRORS, QUOTED
+
+A library's error messages are its posture under stress, and this one was written to teach at the moment of refusal. The messages below are quoted verbatim; each is thrown before any page exists, because the cheapest place to catch a typographic error is prior to typography.
+
+## The register refused
+
+Ask the type system for a role whose line height misses the module and it answers with the two nearest settings that do not:
+
+>>> Type system breaks baseline register: head: line height 18pt (10pt + 8pt) does not register with the 8pt module. Every distance on the page is a multiple of one module, so line heights must divide it or be divided by it (MB pp.59, 66). Nearest legal settings for 10pt: 10/6 (line 16), 10/14 (line 24).
+
+The error happened, in this exact form, to the author of this manual while setting the Arabic essay on the shelf, and the correction it named is the one the published book uses. The manual reports this as a satisfied customer.
+
+## The geometry refused
+
+A grid whose type area cannot hold its rows in whole lines is refused at construction:
+
+>>> Type area too shallow for 8 field rows at 12pt lines
+
+There is no partial acceptance and no silent shrinking of the demand. The caller asked for eight rows; the page can honestly hold fewer; the library declines to pretend otherwise and says how the demand and the page disagree.
+
+## The citizenship refused
+
+A figure whose anchor does not occur in the story is an orphan, and orphans are refused before placement:
+
+>>> Figure plate-3: anchor "(Plate 3)" not found in story
+
+The anchor is the figure's citizenship in the text. A picture that cannot say which sentence it belongs to would be placed by accident and would travel when the text reflows; the library prefers the author find out at compose time, in one line, with the figure named.
+
+# NINE BOOKS, NINE PROOFS
+
+The library's shelf is its evidence locker, and each volume on it was composed to prove a capability under load. One page of each is entered here, with the claim it carries. Every seed is on record and every book can be recomposed from it.
+
+## The Margin
+
+A square book made to exercise the difficult things at once: pull quotes occupying grid fields, rotated marginal text, justified setting, dropped initials with derived wells (Case 1). Its proof is coexistence: each device is easy alone and the page holds all of them on one register.
+
+## The Numeral
+
+The first book set with the full title apparatus: chapter numerals on three lines, titles over hairlines, italic subtitles, bold heads, in a face with old-style figures (Case 2). Its proof is the register across sizes: five roles, one module, no baseline broken.
+
+## The Centering
+
+An all-DIN book with a marginal caption column, signal numerals, duotone plates, and bleeds (Case 3). Its proof is the caption canon: captions beside their pictures, top edges level, never printing over one another.
+
+## Against Tables
+
+An essay on statistical drawing whose charts are drawn by the library, bars a whole number of text lines tall, charting the book's own body (Case 4). Its proof is the chart item as a grid citizen, demonstrated at book length rather than panel length.
+
+## Stilleven
+
+Twenty plates of Dutch flower pieces on a dark ground, drop caps, marginal captions, widow control (Case 5). Its proof is the beam under pressure: many pictures, few sizes, pages that hold together for forty leaves.
+
+## Stilleven, edition B
+
+The same manuscript and the same pictures on a landscape grid in another face (Case 6). Its proof is the thesis of the whole library: one argument, two typographies, no hand-work between them. The words did not change; the programme did.
+
+## The Field
+
+An essay on where the grid came from, illustrated by grids the library drew about itself (Case 7). Its proof is self-reference done soberly: the plates are outputs of the machinery the prose describes, which is the method this manual's Part Two adopted.
+
+## The Dot and the Grid
+
+The Arabic essay: right-to-left composition, measured shaped in a real browser, folios in Arabic-Indic numerals, plates from the manuscript tradition (Case 8). Its proof is direction as a first-class option, and it found and fixed the caption's bidi conduct on the way, which is what proofs are for.
+
+## Bauhaus
+
+The bilingual book: German on the left half of every sheet, English on the right, one register for both, chapters resynchronising on fresh leaves (Case 9). Its proof is the construction of the book this library is built from, reproduced by composition rather than homage.
+
+# SIX COMMISSIONS, SOURCE AND ALL
+
+Documentation that shows results without programmes asks for trust, and documentation that shows programmes without results asks for imagination. This part declines both requests. Each commission below is an ordinary function. The manual prints its source by reading the function object, then calls it and prints the return value beside the listing, so the code and the page cannot disagree: they are one object, read twice. The reader may retype any of them against the interface printed at the back of this volume.
+
+##! A concert bill
+
+Five items, one grid, no composer (Commission 1). The smallest useful programme: fields taken by coordinates, a display line, a rule, a text block, a red field two rows deep. Everything a poster needs is already in the grid; the composer exists for the pages a poster does not have.
+
+##! An essay page
+
+The composer at page one (Commission 2). Two columns, a figure anchored to a phrase of its own manuscript, the caption on the picture, justification within the elastic limits, indents for the seams. The manuscript of this page is the paragraph printed on it, which the reader is invited to verify.
+
+##! A chapter opening
+
+The title apparatus, ordered rather than drawn (Commission 3). A numeral role, a chapter role over its hairline, a rest zone of whole lines, and a type system of module nine holding all of it to one register. Six lines of programme; the rest is Chapter 5.
+
+##! A statistic
+
+The chart as a grid citizen (Commission 4). Four values, quantised to whole text lines, drawn on the same lattice as the prose and printed with the baselines showing so the quantisation can be checked by eye.
+
+##! A page that reads right to left
+
+Direction as one option among the others (Commission 5). The same composer, the same limits, the mirror exact; the Arabic is measured shaped in the browser this manual is composing in.
+
+##! A dominant picture
+
+The hero disposition, requested with certainty (Commission 6). Müller-Brockmann permits one picture to dominate the page, and the request is made once, page-level, before placement; the beam then serves it, and the small picture pays rent to the large one under the harmony weights.
+
+# THE CANON, PAGE BY PAGE
+
+What follows is the canon the library executes, each rule with its citation. The list is printed in the manual for the same reason the interface is: a library that claims to compile a book owes its reader the page numbers.
+
+No half lines in typography: every vertical distance is whole lines (MB pp.58-59). Field height is a whole number of text lines, and the gutters between fields are whole empty lines (MB pp.64, 134). The narrower the column, the smaller the typeface (MB p.57). Seven to ten words a line, 8 to 12 point for the text of books (MB pp.18, 30-31).
+
+Cross-size register: every style's line height meets one module (MB pp.59, 66). A picture's width matches the width of a column of text (MB p.63). The band under a captioned picture grows in whole body lines (MB p.64). Captions belong in the caption column, beside their picture (MB pp.63, 87, 120). The margin column sits at the outer edge, and mirrors (MB p.55).
+
+Few graded picture sizes, and one picture may dominate (MB pp.11, 70). The type area floats high: mass may not sink (MB p.51). Lines may be set flush right and left, but never the last (MB p.80). Statistics take the size of one to four grid fields, so a chart's bars are whole text lines (MB pp.14, 58-59).
+
+A title is set in its own face, on whole slots of the register, in one of eight canonical placements (MB pp.46-47, 87). Empty spaces around titles are whole lines; the rest zone gives a title its importance (MB pp.69-70). A paragraph announces itself by an empty line, an indented first line, or an initial (MB pp.34, 36). The centred axis is one of the six settings of text (MB p.79). A cut-out is tied down by a tint beneath, a field border, bracketing rules, or an overprint (MB p.98).
+
+The type area may stand in a 1:2 relation to the paper area, with wide spines for thick books (MB p.51). The mobile grid: one unit count, many simultaneous divisions (KG pp.58-61). The morphological box: the parameter space, enumerated (KG p.59). Instead of solutions for problems, programmes for solutions (KG, 1964, the sentence this library is a compilation of).
+
+# EVERY OPTION, ACCOUNTED FOR
+
+composeDocument takes one options object. Every key is listed here with its default and its reason, because an option that appears only in the type declarations is an option the reader will meet for the first time in a failure.
+
+## grid
+
+A geometry, or a function of the page number and side that returns one. Bound work alternates rectos and versos and the margins mirror at the spine, so a function is the honest form; a single geometry is accepted for unbound leaves.
+
+## styles
+
+The roles of the type system: body is required, and any role a paragraph names must exist. Roles arrive pre-checked by typeSystem, so an illegal line height cannot reach the composer.
+
+## story
+
+A string for one continuous flow, or an array of paragraphs with roles, rules, space before and after in whole lines, keep-with-next, page breaks, initials, and quotes. The array form is the book form.
+
+## figures
+
+Anchored pictures: each names the substring of the story it belongs beside, its graded sizes in whole fields, and optionally its aspect, caption, frame devices, bleed, chart data, or full-page claim. Placement is the beam's; citizenship is the anchor's.
+
+## seed
+
+The string from which every open decision is drawn. Same seed, same book, forever; the default is the word doc, and changing it is the first thing a reader should try.
+
+## folio
+
+Start number and placement, or false. Folios sit on the register like everything else.
+
+## textSpan and textSnap
+
+How many grid columns one text column occupies, and whether figures snap to whole text columns. The book's own page sets two text columns on a four-column grid (MB p.87), and a picture that leaves a sliver of prose beside itself is the reason snapping defaults on when spans exceed one.
+
+## harmony, anchorPull, dispositions, explore
+
+The published taste: the relational weights of Chapter 8, the pull toward the anchor, the per-page band and dominance choices, and the softmax temperature of the search. All overridable, all disclosed, all demonstrated in Part Two.
+
+## bodyAlign and justify
+
+Ragged left or justified, and the elastic limits for word spaces as multiples of the natural space, shrink 0.55 and stretch 4 by default. The last line is never justified and no option makes it so.
+
+## direction
+
+ltr or rtl: the reading order for columns, indents, and ragged edges. Demonstrated above; measured shaped when the writing system requires it.
+
+## paragraphDevice and indentWidth
+
+The empty line or the first-line indent (MB p.34), and the em of the indent when indenting, defaulting to the body size.
+
+## minSegmentLines
+
+The shallowest strip of text the composer will fill, three lines by default, because two lines alone read as a fragment wherever they stand.
+
+## marginCaptions
+
+Captions move to the margin column when the page has one, and back under their pictures when told to stay.
+
+## captionAir, titleRule, quoteFit
+
+The breathing room around an under-caption before the band grows a line (MB p.64); the offset and weight of the hairline under a titled line (MB p.47, placement eight); the ceiling and leading of a pull quote fitted to its field.
+
+## title, titleRows, maxPages, ink
+
+The optional opening title and its reserved rows; the runaway guard, fifty pages by default; and the ink, the default colour of everything not otherwise coloured.
+
+# CLOSING
+
+The reader now possesses the specification, the demonstrations, the canon with its page numbers, the accounting of every option, the interface in full, and the names of the tests that hold it all in place. Nothing about this volume is exempt from itself: it was composed by the machinery it documents, from the seed printed in its colophon, and every claim in it can be re-run. The manual considers that the only binding kind of documentation, and is composed accordingly.
 `;
 
 // chapter plates: a real page for every claim, source and seed on record
