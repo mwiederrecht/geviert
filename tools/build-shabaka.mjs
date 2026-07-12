@@ -8,7 +8,7 @@
 // measure() asks canvas about the very glyph run it will draw. The composed
 // pages render to SVG in-page, come back as strings, and print to PDF at A5.
 //
-// The register is deliberately small: body 9 on 7 (unit 16), two narrow
+// The register is deliberately small: body 8 on 6 (unit 14), two narrow
 // columns, after the manuscript hand rather than the schoolbook.
 
 import puppeteer from 'puppeteer-core';
@@ -50,12 +50,12 @@ const svgs = await page.evaluate(async (story, meta, figures) => {
 
   const PAPER = '#f5f2e9', INK = '#1f2023', GREEN = '#00744a';
   const A5 = { w: 419.53, h: 595.28 };
-  const T = G.typeSystem({ module: 8, roles: {
-    body: G.style(9, 7, { font: 'ar' }),                                       // 16 = 2 modules
-    chapter: G.style(18, 14, { font: 'arb', weight: 'bold', color: GREEN }),   // 32 = 2 body lines
-    numeral: G.style(24, 8, { font: 'arb', weight: 'bold', color: GREEN }),    // 32
-    head: G.style(9, 7, { font: 'arb', weight: 'bold' }),                      // 16
-    caption: G.style(7, 9, { font: 'ar' }),                                    // 16
+  const T = G.typeSystem({ module: 7, roles: {
+    body: G.style(8, 6, { font: 'ar' }),                                       // 14 = 2 modules
+    chapter: G.style(16, 12, { font: 'arb', weight: 'bold', color: GREEN }),   // 28 = 2 body lines
+    numeral: G.style(22, 6, { font: 'arb', weight: 'bold', color: GREEN }),    // 28
+    head: G.style(8, 6, { font: 'arb', weight: 'bold' }),                      // 14
+    caption: G.style(6, 8, { font: 'ar' }),                                    // 14
   } }).roles;
 
   const makeGrid = ({ side }) => G.grid({
