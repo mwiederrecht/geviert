@@ -42,7 +42,7 @@ const half = (which) => grid({
   margins: which === 'de'
     ? { inner: EDGE, head: 50, outer: EDGE + GAP + HALF, tail: 84 }
     : { inner: EDGE + GAP + HALF, head: 50, outer: EDGE, tail: 84 },
-  columns: 2, columnGutter: 12, line: T.body.lineHeight, rows: 8, rowGutterLines: 1, side: 'right',
+  columns: 1, columnGutter: 12, line: T.body.lineHeight, rows: 8, rowGutterLines: 1, side: 'right',
 });
 const G_DE = half('de'), G_EN = half('en');
 
@@ -51,15 +51,15 @@ const G_DE = half('de'), G_EN = half('en');
 const FIGS = {
   de: {
     0: [{ id: 'signet', anchor: '(Tafel 1)', href: plate('signet.png'), aspect: 1280 / 1209,
-      sizes: [{ cols: 2, rows: 3 }, { cols: 1, rows: 2 }],
+      sizes: [{ cols: 1, rows: 3 }, { cols: 1, rows: 2 }],
       caption: 'tafel 1. oskar schlemmer, signet des bauhauses, 1922. ein profil aus rechtecken, in den kreis gestellt.' }],
     3: [{ id: 'moholy', anchor: '(Tafel 3)', href: plate('moholy-fotogramm.jpg'), aspect: 1600 / 2098, border: true,
-      sizes: [{ cols: 2, rows: 4 }, { cols: 1, rows: 2 }],
+      sizes: [{ cols: 1, rows: 4 }, { cols: 1, rows: 3 }],
       caption: 'tafel 3. lászló moholy-nagy, fotogramm, 1926. metropolitan museum. licht, unmittelbar auf der fläche organisiert.' }],
   },
   en: {
     1: [{ id: 'klee', anchor: '(Plate 2)', href: plate('klee-senecio.jpg'), aspect: 631 / 698, border: true,
-      sizes: [{ cols: 2, rows: 3 }, { cols: 1, rows: 2 }],
+      sizes: [{ cols: 1, rows: 3 }, { cols: 1, rows: 2 }],
       caption: 'plate 2. paul klee, senecio, 1922. kunstmuseum basel. a head resolved into fields.' }],
   },
 };

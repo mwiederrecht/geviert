@@ -8,8 +8,8 @@
 // measure() asks canvas about the very glyph run it will draw. The composed
 // pages render to SVG in-page, come back as strings, and print to PDF at A5.
 //
-// The register is deliberately small: body 10 on 8 (unit 18), two columns of
-// about five words, after the manuscript hand rather than the schoolbook.
+// The register is deliberately small: body 9 on 7 (unit 16), two narrow
+// columns, after the manuscript hand rather than the schoolbook.
 
 import puppeteer from 'puppeteer-core';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -50,17 +50,17 @@ const svgs = await page.evaluate(async (story, meta, figures) => {
 
   const PAPER = '#f5f2e9', INK = '#1f2023', GREEN = '#00744a';
   const A5 = { w: 419.53, h: 595.28 };
-  const T = G.typeSystem({ module: 9, roles: {
-    body: G.style(10, 8, { font: 'ar' }),                                      // 18 = 2 modules
-    chapter: G.style(20, 16, { font: 'arb', weight: 'bold', color: GREEN }),   // 36 = 2 body lines
-    numeral: G.style(26, 10, { font: 'arb', weight: 'bold', color: GREEN }),   // 36
-    head: G.style(10, 8, { font: 'arb', weight: 'bold' }),                     // 18
-    caption: G.style(8, 10, { font: 'ar' }),                                   // 18
+  const T = G.typeSystem({ module: 8, roles: {
+    body: G.style(9, 7, { font: 'ar' }),                                       // 16 = 2 modules
+    chapter: G.style(18, 14, { font: 'arb', weight: 'bold', color: GREEN }),   // 32 = 2 body lines
+    numeral: G.style(24, 8, { font: 'arb', weight: 'bold', color: GREEN }),    // 32
+    head: G.style(9, 7, { font: 'arb', weight: 'bold' }),                      // 16
+    caption: G.style(7, 9, { font: 'ar' }),                                    // 16
   } }).roles;
 
   const makeGrid = ({ side }) => G.grid({
-    page: A5, margins: { inner: 38, head: 44, outer: 44, tail: 60 },
-    columns: 2, columnGutter: 14, line: T.body.lineHeight, rows: 6, rowGutterLines: 1, side,
+    page: A5, margins: { inner: 44, head: 46, outer: 54, tail: 62 },
+    columns: 2, columnGutter: 16, line: T.body.lineHeight, rows: 6, rowGutterLines: 1, side,
   });
 
   const { pages } = G.composeDocument({
