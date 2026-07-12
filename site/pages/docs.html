@@ -322,7 +322,7 @@ export const programmes: {
 };
 export interface ProgrammePreset {
   grid: (ctx: { side: 'left' | 'right' }) =&gt; GridGeometry;
-  styles: Record&lt;string, Style&gt;;
+  styles: Record&lt;string, Style&gt; &amp; { body: Style };
   textSpan: number;
   bodyAlign: 'left' | 'justify';
   paragraphDevice: 'line' | 'indent';

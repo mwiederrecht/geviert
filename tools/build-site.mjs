@@ -120,6 +120,7 @@ const shell = (title, current, body) => `<!doctype html>
 <title>${title} · Geviert</title>
 <meta name="description" content="Parameterized graphic design on Swiss grids: Gerstner's programmes and Müller-Brockmann's modular grid as a constraint system.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='9' y='9' width='82' height='82' fill='none' stroke='%23c8102e' stroke-width='11'/></svg>">
+<!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "d43081c60240487c8d722ad2110480f3"}'></script>
 <style>${css}</style>
 <style>/* tokens computed by geviert itself: ${MEASURE}px measure ≈ 11 words of Georgia 17/${BODY.lineHeight} */
 ${TOKENS}</style>
