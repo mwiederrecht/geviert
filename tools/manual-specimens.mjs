@@ -16,7 +16,7 @@ mkdirSync(OUT, { recursive: true });
 const SEEDS = {
   book: 'stilleven-essay-1', centering: 'centering-modern', margin: 'margin-1',
   numeral: 'numeral-3', charts: 'tables-1', bloom: 'fodder-2',
-  field: 'seed-7', shabaka: 'shabaka-1',
+  field: 'seed-7', shabaka: 'shabaka-1', bauhaus: 'bauhaus-1',
 };
 
 const sources = [];

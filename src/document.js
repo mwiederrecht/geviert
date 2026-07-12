@@ -222,6 +222,7 @@ export function composeDocument({
         }
         plateItems.push({
           kind: 'text', role: 'caption', figure: plateFig.id,
+          dir: direction === 'rtl' ? 'rtl' : undefined,
           rect: { x: g.typeArea.x, y: g.typeArea.y + g.typeArea.h + cs.lineHeight, w: g.typeArea.w, h: cs.lineHeight * 3 },
           text: plateFig.caption, style: cs, color: plateFig.captionColor,
         });
@@ -439,6 +440,7 @@ export function composeDocument({
         const fit = fitTextToRect(f.quote, rect, base, quoteFit);
         items.push({
           kind: 'text', role: 'quote', figure: f.id,
+          dir: direction === 'rtl' ? 'rtl' : undefined,
           rect: fit.rect, lines: fit.lines, text: '', style: fit.style,
           color: f.quoteColor,
         });
@@ -481,6 +483,7 @@ export function composeDocument({
         marginTaken.push([y, y + capH]);
         items.push({
           kind: 'text', role: 'caption', figure: f.id,
+          dir: direction === 'rtl' ? 'rtl' : undefined,
           rect: { x: marginRect.x, y, w: marginRect.w, h: capH },
           lines: capLines, text: '', style: capStyle, color: f.captionColor,
         });
@@ -493,6 +496,7 @@ export function composeDocument({
                             : fieldRect.y + fieldRect.h + (band - capH) / 2;
         items.push({
           kind: 'text', role: 'caption', figure: f.id,
+          dir: direction === 'rtl' ? 'rtl' : undefined,
           rect: { x: imgRect.x, y: capY, w: imgRect.w, h: capH },
           lines: capLines, text: '', style: capStyle,
           color: f.captionColor,
