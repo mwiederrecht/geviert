@@ -50,11 +50,20 @@ for (const block of MANUAL.split(/\n\n+/)) {
 const href = (file) => (print
   ? 'file:///' + process.cwd().replace(/\\/g, '/') + '/site/public/manual-plates/' + file
   : '/manual-plates/' + file);
+// On the manual's sqrt2 lattice a 4x4 span IS an A-series portrait page, so
+// every plate that is a page gets exactly the fields of its own proportion.
+const ISO = Math.SQRT1_2;
+const sizesFor = (aspect) => {
+  if (Math.abs(aspect - ISO) < 0.02) return [{ cols: 4, rows: 4 }];
+  if (aspect > 1.3) return [{ cols: 8, rows: 4 }, { cols: 4, rows: 2 }];
+  if (Math.abs(aspect - 1) < 0.06) return [{ cols: 4, rows: 3 }];
+  return [{ cols: 4, rows: 3 }];
+};
 const plates = PLATE_PICKS.map((p) => {
   const m = manifest.find((x) => x.source.includes(p.match));
   if (!m) throw new Error('no specimen matches ' + p.match);
   return { id: 'plate-' + p.cue, anchor: `(Plate ${p.cue})`,
-    sizes: [{ cols: 2, rows: 3 }, { cols: 2, rows: 2 }], aspect: m.aspect,
+    sizes: sizesFor(m.aspect), aspect: m.aspect,
     href: href(m.file), caption: `Plate ${p.cue}. ${p.caption}`, border: true, file: m.file };
 });
 const usedFiles = new Set(plates.map((p) => p.file));
@@ -66,12 +75,12 @@ const CASE_PICKS = [
 for (const [n, match] of CASE_PICKS) {
   const m = manifest.find((x) => x.source.includes(match));
   if (!m) throw new Error('no case page matches ' + match);
-  plates.push({ id: 'case-' + n, anchor: `(Case ${n})`, sizes: [{ cols: 2, rows: 3 }, { cols: 2, rows: 2 }],
+  plates.push({ id: 'case-' + n, anchor: `(Case ${n})`, sizes: sizesFor(m.aspect),
     aspect: m.aspect, href: href(m.file), border: true, file: m.file,
     caption: `Case ${n}. ` + m.source.replace('examples/out/', '') + ' · seed ' + m.seed });
 }
 // THE FIELD ships as a PDF only; its case page is the title leaf.
-plates.push({ id: 'case-7', anchor: '(Case 7)', sizes: [{ cols: 2, rows: 3 }, { cols: 2, rows: 2 }],
+plates.push({ id: 'case-7', anchor: '(Case 7)', sizes: sizesFor(794 / 1123),
   aspect: 794 / 1123, border: true, file: null,
   href: print ? 'file:///' + process.cwd().replace(/\\/g, '/') + '/site/public/plates/field.jpg' : '/plates/field.jpg',
   caption: 'Case 7. THE FIELD, the title leaf, with its strip of field plates · seed seed-7' });
@@ -127,10 +136,21 @@ const T = G.typeSystem({ module: 12, roles: {
 } });
 const R = T.roles;
 
+// ── the √2 lattice ──
+// The register fixes the vertical: fields of 6 lines, row gutter one line,
+// so the row pitch is 84pt and any span of r rows is 84r-12 deep. The
+// horizontal is continuous, so it takes the irrational part: column pitch =
+// row pitch / √2, column gutter = row gutter / √2. Then EVERY SQUARE SPAN
+// (c = c) has the proportion of the paper itself, 1:√2, exactly - gutters
+// included - at every scale, the way the A-series halves into itself. Every
+// plate in this volume that IS a page therefore stands in fields of its own
+// proportion, and the generated plates are drawn at their span's exact ratio.
+const LATTICE_W = 660 / Math.SQRT2;   // 8 columns: (8*84 - 12) / sqrt2
 const makeGrid = ({ side }) => G.grid({
-  page: A4, margins: { inner: 42, head: 46, outer: 50, tail: 80 },
-  columns: 4, columnGutter: 12, line: R.body.lineHeight, rows: 8, rowGutterLines: 1, side,
+  page: A4, margins: { inner: 50, head: 46, outer: A4.w - 50 - LATTICE_W, tail: 80 },
+  columns: 8, columnGutter: 12 / Math.SQRT2, line: R.body.lineHeight, rows: 8, rowGutterLines: 1, side,
 });
+const spanAspect = (c, r) => ((84 * c - 12) / Math.SQRT2) / (84 * r - 12);
 
 // ── the demonstrations: plates the manual composes about itself, live ──
 // Each is generated here, at composition time, by the machinery under
@@ -566,12 +586,39 @@ addCommission(6, function () {
     }).pages[0].items });
 }, 328 / 448, 'heroChance set to certainty: one picture dominates (MB p.70), and the small one relates to it or pays for not.');
 
+// ── fit the generated plates to the lattice, exactly ──
+// Each demonstration was drawn at whatever size its panels wanted. Here it is
+// padded (never cropped, never scaled unevenly) to the exact aspect of a grid
+// span, and assigned that span - so the plate fits its fields to the point.
+// Spans use whole text columns (4 or 8 grid columns), so no sliver of prose
+// is ever stranded beside a plate.
+{
+  const SPANS = [[4, 2], [4, 3], [4, 4], [4, 5], [8, 2], [8, 3], [8, 4], [8, 5], [8, 6]];
+  for (const d of DEMOS) {
+    const svg = decodeURIComponent(d.href.slice('data:image/svg+xml;utf8,'.length));
+    const vb = svg.match(/viewBox="0 0 ([0-9.]+) ([0-9.]+)"/);
+    const W = +vb[1], H = +vb[2];
+    let best = null;
+    for (const [c, r] of SPANS) {
+      const a = spanAspect(c, r);
+      const W2 = Math.max(W, H * a), H2 = Math.max(H, W / a);
+      const grow = (W2 * H2) / (W * H);
+      if (!best || grow < best.grow) best = { c, r, a, W2, H2, grow };
+    }
+    const inner = stripWH(svg).replace('<svg ', '<svg x="' + ((best.W2 - W) / 2).toFixed(2) + '" y="' + ((best.H2 - H) / 2).toFixed(2) + '" width="' + W + '" height="' + H + '" ');
+    d.href = duri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + best.W2.toFixed(2) + ' ' + best.H2.toFixed(2) + '">' +
+      '<rect width="' + best.W2.toFixed(2) + '" height="' + best.H2.toFixed(2) + '" fill="' + DPAPER + '"/>' + inner + '</svg>');
+    d.aspect = best.a;
+    d.sizes = [{ cols: best.c, rows: best.r }];
+  }
+}
+
 // ── compose the chapters ──
 const t0 = performance.now();
 const res = G.composeDocument({
   grid: makeGrid, styles: R, story: STORY, figures: PLATES.concat(DEMOS),
   seed: 'manual-1', folio: { start: 4, placement: 'outer' }, ink: INK, runningHead: true,
-  bodyAlign: 'justify', textSpan: 2, aspectWeight: 0.4,
+  bodyAlign: 'justify', textSpan: 4, aspectWeight: 0.4,
   paragraphDevice: 'indent', maxPages: 120,
 });
 const pages = res.pages;
@@ -615,15 +662,15 @@ function leaf(side, items, numbered = true) {
   // rules the page; the title is one object standing on it.
   const TITLE = G.style(30, 6, { font: 'sans', weight: 'bold' });
   const T2 = G.style(30, 6, { font: 'sans' });
-  const top = g.field(0, 0, 4, 4);
+  const top = g.field(0, 0, 8, 4);
   ['Grid Programmes', 'in Generative Design'].forEach((t, i) => items.push(
     { kind: 'text', rect: { x: top.x, y: top.y + 10 + i * 36, w: top.w, h: 40 }, text: t, style: TITLE, color: '#fff' }));
   ['Geviert Programme', 'in der visuellen Gestaltung'].forEach((t, i) => items.push(
     { kind: 'text', rect: { x: top.x, y: top.y + 10 + 90 + i * 36, w: top.w, h: 40 }, text: t, style: T2, color: '#fff' }));
   items.push(
-    { kind: 'text', rect: hang(0, 5, 3, 2), style: R.body, color: '#fff',
+    { kind: 'text', rect: hang(0, 5, 6, 2), style: R.body, color: '#fff',
       text: 'A composition manual for programmers, typographers and seeded machines' },
-    { kind: 'text', rect: hang(0, 7, 3, 1), style: R.body, color: '#fff', text: 'GEVIERT' },
+    { kind: 'text', rect: hang(0, 7, 5, 1), style: R.body, color: '#fff', text: 'GEVIERT' },
   );
   pages.unshift({ number: 0, grid: g, side: 'right', items, cover: true });
 }
@@ -633,11 +680,11 @@ pages.splice(1, 0, leaf('left', (() => {
   const g = foGrid('left');
   return [
     { kind: 'rule', rect: { x: g.typeArea.x, y: g.field(0, 1, 1, 1).y, w: g.typeArea.w, h: 0 }, width: 2, color: RED },
-    { kind: 'text', rect: { ...g.field(0, 1, 4, 2), y: g.field(0, 1, 1, 1).y + 12 }, text: 'THE GEVIERT MANUAL',
+    { kind: 'text', rect: { ...g.field(0, 1, 8, 2), y: g.field(0, 1, 1, 1).y + 12 }, text: 'THE GEVIERT MANUAL',
       style: G.style(34, 14, { font: 'sans', weight: 'bold' }), color: INK },
-    { kind: 'text', rect: g.field(0, 3, 3, 1), style: R.body, color: INK,
+    { kind: 'text', rect: g.field(0, 3, 6, 1), style: R.body, color: INK,
       text: 'The complete specification of the geviert composition library. Part One states the rules, with plates from the books the library has set; Part Two demonstrates them, with plates the manual composes about itself as it is composed; then the canon with its page numbers, every option accounted for, the public interface in full, and the test suite by name.' },
-    { kind: 'text', rect: g.field(0, 7, 3, 1), style: R.caption, color: QUIET,
+    { kind: 'text', rect: g.field(0, 7, 6, 1), style: R.caption, color: QUIET,
       text: 'MIT · ZERO RUNTIME DEPENDENCIES · SEED MANUAL-1' },
   ];
 })(), false));
@@ -648,9 +695,75 @@ pages.splice(2, 0, leaf('right', (() => {
   const items = G.contentsLeaf(g, res.report.contents, {
     styles: R, roles: ['chapter'], ink: INK, accent: RED, leading: 2,
   });
-  items.push({ kind: 'text', rect: g.field(2, 7, 2, 1), style: R.caption, color: QUIET,
+  items.push({ kind: 'text', rect: g.field(4, 7, 4, 1), style: R.caption, color: QUIET,
     text: 'Set by contentsLeaf() from report.contents, which is how the reader should set theirs. Followed by: the interface; the suite, by name; the colophon.' });
   return items;
+})(), false));
+
+// ── the interface, verbatim ──
+pages.push(leaf((pageNo + 1) % 2 ? 'right' : 'left', (() => {
+  const g = foGrid('right');
+  return [
+    { kind: 'text', rect: g.field(0, 2, 8, 1), text: 'THE INTERFACE', style: G.style(28, 20, { font: 'sans', weight: 'bold' }), color: RED },
+    { kind: 'text', rect: g.field(0, 3, 6, 2), style: R.body, color: INK,
+      text: 'The public interface follows, in full, as the TypeScript declarations ship it: ' + API_LINES.length + ' lines. The manual prints the interface because an interface a reader cannot see is an interface the reader must guess, and this volume was written against guessing.' },
+  ];
+})()));
+{
+  const mlh = R.mono.lineHeight;
+  let i = 0;
+  while (i < API_LINES.length) {
+    const side = (pageNo + 1) % 2 ? 'right' : 'left';
+    const g = foGrid(side);
+    const ta = g.typeArea;
+    const perPage = Math.floor(ta.h / mlh) - 1;
+    const chunk = API_LINES.slice(i, i + perPage);
+    i += perPage;
+    pages.push(leaf(side, [{
+      kind: 'text', rect: { x: ta.x, y: ta.y, w: ta.w, h: chunk.length * mlh },
+      lines: chunk.map((l) => l === '' ? ' ' : l), text: '', style: R.mono, color: INK,
+    }]));
+  }
+}
+
+// ── the suite, by name ──
+pages.push(leaf((pageNo + 1) % 2 ? 'right' : 'left', (() => {
+  const g = foGrid('right');
+  return [
+    { kind: 'text', rect: g.field(0, 2, 8, 1), text: 'THE SUITE, BY NAME', style: G.style(28, 20, { font: 'sans', weight: 'bold' }), color: RED },
+    { kind: 'text', rect: g.field(0, 3, 6, 2), style: R.body, color: INK,
+      text: 'The library carries ' + TESTS.length + ' tests, and their names are assertions of the canon. They are printed here in full because a claim of coverage without a list of claims is weather. Each runs on every change, with no network and no browser.' },
+  ];
+})()));
+{
+  const clh = R.caption.lineHeight;
+  let i = 0;
+  while (i < TESTS.length) {
+    const side = (pageNo + 1) % 2 ? 'right' : 'left';
+    const g = foGrid(side);
+    const items = [];
+    for (let col = 0; col < 2 && i < TESTS.length; col++) {
+      const cell = g.field(col * 4, 0, 4, 8);
+      const per = Math.floor(cell.h / clh);
+      const chunk = TESTS.slice(i, i + per).map((t, k) => (i + k + 1) + '. ' + t);
+      i += per;
+      items.push({ kind: 'text', rect: cell, lines: chunk.flatMap((t) => G.breakLines(t, cell.w, R.caption)).slice(0, per), text: '', style: R.caption, color: INK });
+    }
+    pages.push(leaf(side, items));
+  }
+}
+
+// ── colophon ──
+pages.push(leaf((pageNo + 1) % 2 ? 'right' : 'left', (() => {
+  const g = foGrid('left');
+  return [{ kind: 'text', rect: g.field(0, 4, 6, 3), style: R.caption, color: QUIET, text:
+    'THE GEVIERT MANUAL. Set by the library it specifies: grotesque 9 on 12 on an eight-column lattice of sixty-four fields ' +
+    'in the proportion of the paper (the column pitch is the row pitch divided by the square root of two, so every square span ' +
+    'of fields is a leaf of the A-series, exactly, gutters included). Four-column text, first lines indented one em, ' +
+    'justified with elastic spaces between 0.55 and 4 of the natural space, ' +
+    'plates placed by the beam under the published weights, composed from seed “manual-1” in ' + Math.round(performance.now() - t0) + ' milliseconds. ' +
+    'The cover reproduces the construction of the cover of Grid Systems in Graphic Design (Niggli, 1981), to which this volume owes its rules and its manners. ' +
+    'The demonstrations of Part Two were composed together with this copy, by the machinery they demonstrate. The interface and the test names are printed from the working tree. GEVIERT, das Geviert, the em quad.' }];
 })(), false));
 
 // ── UI (identical instrument to the other live books) ──
