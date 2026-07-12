@@ -7,7 +7,7 @@
 // their anchor as the page allows; drift is reported, never hidden.
 
 import { flowText, flowParagraphs } from './flow.js';
-import { breakLines, style as makeStyle } from './type.js';
+import { breakLines, measure, style as makeStyle } from './type.js';
 import { folio as folioItem } from './helpers.js';
 import { Rand } from './random.js';
 
@@ -24,7 +24,8 @@ import { Rand } from './random.js';
 //   maxPages: 50 (runaway guard)
 // })
 // → { pages: [{ number, grid, items }], report: { figures: [...], fits: bool, leftoverWords } }
-export function composeDocument({
+export function composeDocument(opts = {}) {
+  const {
   grid, styles, story, title = null, titleRows = 2, figures = [],
   seed = 'doc', folio = { start: 1 }, maxPages = 50, ink = null,
   // Text may run in columns WIDER than one grid column — the book's own page
@@ -86,7 +87,12 @@ export function composeDocument({
   // is a tunnel: the same corner of the space wins for every seed. Higher lets
   // a seed reach further out, at some cost in average page quality.
   explore = 0.35,
-} = {}) {
+  // A running head on every page except chapter openings and the first:
+  // true (the current chapter's title), a fixed string, or a function of
+  // ({ pageNo, side, chapter }). Set at the outer edge of the head margin,
+  // in styles.runningHead, else the caption role.
+  runningHead = null,
+} = opts;
   // `story` may be a string (one continuous flow) or an array of paragraphs
   // ({ text, keepWithNext } | string) — the latter gets paragraph spacing,
   // widow/orphan control, and headings kept with their text.
@@ -94,6 +100,36 @@ export function composeDocument({
   if (!grid || !styles?.body || (!paraMode && typeof story !== 'string')) {
     throw new Error('composeDocument needs grid, styles.body, and a story (string or paragraph array)');
   }
+  // Cross-references: "{page:figureId}" tokens in the story resolve to the
+  // page their figure lands on. Pages depend on the text and the text depends
+  // on the pages, so: compose, substitute, recompose until the map is stable.
+  // Three passes bound it; page numbers are one or two glyphs and move rarely.
+  if (!opts._refsPass) {
+    const REF = /\{page:([A-Za-z0-9_-]+)\}/;
+    const texts = paraMode ? story.map((p) => (typeof p === 'string' ? p : p.text ?? '')) : [story];
+    if (texts.some((t) => REF.test(t))) {
+      const rep = (t, map) => t.replace(/\{page:([A-Za-z0-9_-]+)\}/g, (_, id) => (map[id] != null ? String(map[id]) : '00'));
+      const sub = (map) => (paraMode
+        ? story.map((p) => (typeof p === 'string' ? rep(p, map) : { ...p, text: rep(p.text ?? '', map) }))
+        : rep(story, map));
+      const mapOf = (res) => Object.fromEntries(res.report.figures.filter((f) => f.placed).map((f) => [f.id, f.page]));
+      let map = {}, res = null;
+      for (let pass = 0; pass < 3; pass++) {
+        res = composeDocument({ ...opts, story: sub(map), _refsPass: true });
+        const next = mapOf(res);
+        const stable = pass > 0 && Object.keys(next).length === Object.keys(map).length
+          && Object.entries(next).every(([k, v]) => map[k] === v);
+        map = next;
+        if (stable) break;
+      }
+      const known = new Set(Object.keys(map));
+      const unresolved = new Set();
+      for (const t of texts) for (const m of t.matchAll(/\{page:([A-Za-z0-9_-]+)\}/g)) if (!known.has(m[1])) unresolved.add(m[1]);
+      res.report.unresolvedRefs = [...unresolved];
+      return res;
+    }
+  }
+
   // Bound work alternates: odd page numbers are rectos (right-hand), even are
   // versos — margins mirror so the narrow inner margin stays at the spine
   // (MB p.51). A grid function receives ({ pageNo, side }).
@@ -112,6 +148,22 @@ export function composeDocument({
     }
     return q;
   }) : null;
+  // Footnotes: numbered across the book, their superscript markers appended to
+  // the paragraph text BEFORE anything is measured, so the marks break and
+  // justify like any other glyphs. The notes themselves are set at the foot of
+  // the page's last text column (array-form stories only).
+  const SUPS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+  const toSup = (n) => String(n).split('').map((d) => SUPS[+d]).join('');
+  let noteCount = 0;
+  if (paraMode) for (const q of paras) {
+    if (q.note && !q.notes) q.notes = [q.note];
+    if (q.notes?.length) {
+      q._noteStart = noteCount + 1;
+      q.text = (q.text ?? '') + q.notes.map((_, i) => toSup(noteCount + 1 + i)).join('');
+      noteCount += q.notes.length;
+    }
+  }
+  const hasNotes = noteCount > 0;
   const plainStory = paraMode ? paras.map((p) => p.text ?? '').join(' ') : story;
   const words = plainStory.split(/\s+/).filter(Boolean);
 
@@ -147,6 +199,8 @@ export function composeDocument({
   }).sort((a, b) => a.wordIdx - b.wordIdx);
 
   const pages = [];
+  const contentsAcc = [];  // chapters and heads, with the page each landed on
+  let chapterCur = null;   // the current chapter, for running heads
   let cursor = 0;         // words consumed
   let pending = [];       // figures waiting for a slot
   let figPtr = 0;
@@ -541,11 +595,58 @@ export function composeDocument({
     }
 
     // Flow the story through this page's segments.
+    let consumedParas = [];
     if (paraMode) {
       if (paraQueue.length) {
+        const flowOpts = { mode: bodyAlign === 'justify' ? 'justify' : 'left', minLines: 2, styles, device: paragraphDevice, indentWidth };
+        // FOOTNOTES: the notes of every paragraph that ENDS on this page are
+        // set at the foot of the page's last text column, above a short
+        // hairline, in styles.note (else the caption role). The column is
+        // shortened by whole body lines to make room, which can push a noted
+        // paragraph to the next page and change which notes belong here, so:
+        // probe-flow, gather notes, reserve, and repeat until stable.
+        let flowSegments = segments;
+        let noteItems = [];
+        if (hasNotes && segments.length) {
+          const noteStyle = styles.note ?? styles.caption ?? styles.body;
+          const bodyLH = styles.body.lineHeight;
+          const last = segments[segments.length - 1];
+          const reserveFrom = (lines) => {
+            if (!lines) return segments;
+            const s2 = segments.map((r) => ({ ...r }));
+            s2[s2.length - 1].h -= lines * bodyLH;
+            return s2.filter((r) => Math.floor(r.h / bodyLH + 1e-6) >= minSegmentLines);
+          };
+          let reserved = 0;
+          for (let pass = 0; pass < 4; pass++) {
+            const probe = flowParagraphs(paraQueue.map((q) => ({ ...q })), reserveFrom(reserved), styles.body, flowOpts);
+            const done = paraQueue.slice(0, paraQueue.length - probe.overflowParagraphs.length);
+            const pageNotes = [];
+            for (const q of done) (q.notes ?? []).forEach((t, k) => pageNotes.push({ n: q._noteStart + k, text: t }));
+            if (!pageNotes.length) { reserved = 0; noteItems = []; break; }
+            const noteLines = pageNotes.flatMap((nn) => breakLines(toSup(nn.n) + ' ' + nn.text, last.w, noteStyle));
+            const need = 1 + Math.ceil((noteLines.length * noteStyle.lineHeight) / bodyLH);
+            const roomLines = Math.floor(last.h / bodyLH + 1e-6);
+            if (need > roomLines - minSegmentLines) {
+              throw new Error('Footnotes on page ' + pageNo + ' need ' + need + ' body lines and the last column holds ' +
+                roomLines + '. Shorten the notes or deepen the column: the library sets a note at the foot of the column its reference stands in, whole, and does not split notes across pages.');
+            }
+            const top = last.y + last.h - need * bodyLH;
+            noteItems = [
+              { kind: 'rule', rect: { x: direction === 'rtl' ? last.x + last.w * 0.75 : last.x, y: top + bodyLH * 0.5, w: last.w * 0.25, h: 0 }, width: 0.5, color: ink ?? '#111' },
+              { kind: 'text', role: 'note', rect: { x: last.x, y: top + bodyLH, w: last.w, h: noteLines.length * noteStyle.lineHeight },
+                lines: noteLines, text: '', style: noteStyle, dir: direction === 'rtl' ? 'rtl' : undefined },
+            ];
+            if (need === reserved) break;
+            reserved = need;
+          }
+          flowSegments = reserveFrom(reserved);
+        }
         // An initial letter belongs to the paragraph that starts a segment; if
         // pagination pushes that paragraph, the initial travels with it.
-        const flow = flowParagraphs(paraQueue, segments, styles.body, { mode: bodyAlign === 'justify' ? 'justify' : 'left', minLines: 2, styles, device: paragraphDevice, indentWidth });
+        const flow = flowParagraphs(paraQueue, flowSegments, styles.body, flowOpts);
+        items.push(...noteItems);
+        consumedParas = paraQueue.slice(0, paraQueue.length - flow.overflowParagraphs.length);
         flow.boxes.forEach((b, bi) => {
           if (!b.lines.length) return;
           // A box may hold lines in several styles (titled paragraphs, MB
@@ -592,6 +693,30 @@ export function composeDocument({
       }
     }
 
+    // Contents and running heads live off the same fact: which chapters and
+    // heads were set on this page. A page that opens a chapter carries no
+    // running head (the chapter IS the head there), and neither does page one.
+    for (const q of consumedParas) {
+      if (q.role === 'chapter' || q.role === 'head') contentsAcc.push({ title: q.text, role: q.role, page: pageNo });
+    }
+    const chapterOpened = consumedParas.some((q) => q.role === 'chapter');
+    if (runningHead && !chapterOpened && pages.length > 0) {
+      const rhStyle = styles.runningHead ?? styles.caption ?? styles.body;
+      const txt = typeof runningHead === 'function' ? runningHead({ pageNo, side, chapter: chapterCur })
+        : runningHead === true ? (chapterCur ?? '') : String(runningHead);
+      if (txt) {
+        const ta = g.typeArea;
+        const wRH = measure(txt, rhStyle);
+        const xRH = direction === 'rtl'
+          ? (side === 'left' ? ta.x + Math.min(wRH, ta.w) : ta.x + ta.w)
+          : (side === 'left' ? ta.x : ta.x + ta.w - wRH);
+        items.push({ kind: 'text', role: 'runningHead', lines: [txt], text: '', style: rhStyle,
+          rect: { x: xRH, y: Math.max(6, ta.y - 2 * g.line), w: Math.min(wRH + 2, ta.w), h: g.line },
+          dir: direction === 'rtl' ? 'rtl' : undefined });
+      }
+    }
+    for (const q of consumedParas) if (q.role === 'chapter') chapterCur = q.text;
+
     if (folio) items.push(folioItem(g, pageNo, { placement: folio.placement ?? 'second-column', style: styles.body, side }));
     if (ink) for (const it of items) if (it.kind === 'text' && !it.color) it.color = ink;
     pages.push({ number: pageNo, grid: g, items, side });
@@ -603,6 +728,7 @@ export function composeDocument({
   const report = {
     fits: !textLeft() && figs.every((f) => f.placed),
     leftoverWords: words.length - cursor,
+    contents: contentsAcc,
     figures: figs.map((f) => {
       if (!f.placed) return { id: f.id, placed: false };
       // which page did the anchor actually land on?

@@ -1,7 +1,7 @@
 {
   "name": "geviert",
-  "version": "0.0.0",
-  "description": "Parameterized graphic design on Swiss grid systems: Gerstner's mobile grid, Müller-Brockmann's modular typographic grids, and seeded constraint-solved layouts (programmes).",
+  "version": "0.1.0",
+  "description": "Parameterized graphic design on Swiss grid systems: Gerstner's mobile grid, M\u0623\u00bcller-Brockmann's modular typographic grids, and seeded constraint-solved layouts (programmes).",
   "type": "module",
   "main": "src/index.js",
   "exports": {

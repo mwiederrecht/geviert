@@ -46,11 +46,33 @@ If you want: seeded editorial layouts for generative art, print-quality PDFs
 from data, browser-native paginated documents with live selectable text, or the
 Swiss canon as an executable specification — you're home.
 
+**And to be equally plain about what this is not:** it is a *page composition
+engine*, print-shaped, composing fixed-size leaves. It is not CSS Grid for your
+website, it does not lay out existing DOM, and it will not make your app
+responsive. If "grid" brought you here from web layout, this is the other,
+older meaning of the word.
+
 ## Quickstart
 
 ```
 npm install geviert
 ```
+
+The shortest path is a named programme — a complete commission (grid, registered
+type system, setting) you can override key by key:
+
+```js
+import { composeDocument, programmes, renderPage } from 'geviert';
+
+const { pages } = composeDocument({
+  ...programmes.book(),          // MB's own A4 page; also: essay, booklet
+  story: myParagraphs,
+  seed: 'first',
+});
+const svg = renderPage({ grid: pages[0].grid, items: pages[0].items });
+```
+
+The full commission, written by hand:
 
 ```js
 import { composeDocument, grid, style, typeSystem, renderPage } from 'geviert';
@@ -165,7 +187,7 @@ mg.field(4, 1, 0, 2, 3);                     // a field on the 4-column division
 ## Running
 
 ```
-npm test             # 103 canon tests — assertions cite book pages
+npm test             # canon tests — assertions cite book pages
 npm run examples     # examples/out/: grids, KG p.61 figure, contact sheet,
                      # plate reproductions, 6 typeset editions, mobile poster
 npm run build        # dist/geviert.js (+ .min) browser bundle
@@ -183,14 +205,27 @@ node tools/svg-to-pdf.mjs in.svg out.pdf   # print-ready PDF at true size
 - Optional peers, all opt-in, core stays zero-dependency: `opentype.js`
   (font files at runtime), `hyphen` (TeX hyphenation patterns),
   `@chenglou/pretext` (30× faster greedy breaking, eval script included).
-- Not here (yet): tables, running heads, generated TOCs, line/pie charts,
-  right-to-left or vertical setting, facing-page balance. The canon chapters on
-  exhibition systems and corporate identity are out of scope on purpose.
+- Book furniture ships: running heads (`runningHead`), footnotes
+  (`notes` on a paragraph — set at the foot of the column, never split across
+  pages, refused with arithmetic when they cannot stand), generated contents
+  (`report.contents` + `contentsLeaf()`), and cross-references (`{page:id}`
+  tokens, resolved by recomposition until stable).
+- Right-to-left setting ships (`direction: 'rtl'`), with one honest condition:
+  joining scripts (Arabic, Syriac) must be measured *shaped*, so composition
+  happens in a browser or headless Chrome after `useBrowserFonts()`. Measuring
+  Arabic from width tables is refused with a teaching error, not composed wrong.
+- Justification is by elastic word spaces. **Kashida justification is not here
+  yet**: proper elongation needs per-typeface knowledge of legal insertion
+  points. The Arabic essay on the site discloses this in print.
+- Not here (yet): tables, line/pie charts, vertical setting, facing-page
+  balance. The canon chapters on exhibition systems and corporate identity are
+  out of scope on purpose.
 
 ## Status
 
-Working foundations, research phase docs in `research/` (reading notes for all
-162 MB pages + the Gerstner excerpt, `foundations.md` spec, naming research).
-Not yet published to npm. Sibling project: Qurtuba (Islamic geometric patterns).
+0.1.0. The library is complete for what it claims and proven by the books on
+[the site's shelf](https://geviert.melissawiederrecht.com/books), including a
+manual it composes about itself. APIs may still move while the version starts
+with a zero. Maintained as time allows, by one person, with care.
 
 License: MIT.

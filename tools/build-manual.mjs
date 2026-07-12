@@ -38,6 +38,9 @@ for (const block of MANUAL.split(/\n\n+/)) {
     story.push({ text: t.slice(4), role: 'head', spaceBefore: 2, keepWithNext: true, pageBreak: true });
   } else if (t.startsWith('>>> ')) {
     story.push({ text: t.slice(4).replace(/\n/g, ' '), role: 'mono', spaceBefore: 1, spaceAfter: 1 });
+  } else if (t.includes('\n^ ')) {
+    const parts = t.split('\n^ ');
+    story.push({ text: parts[0].replace(/\n/g, ' '), notes: parts.slice(1).map((n) => n.replace(/\n/g, ' ')) });
   } else {
     story.push(t.replace(/\n/g, ' '));
   }
@@ -567,17 +570,14 @@ addCommission(6, function () {
 const t0 = performance.now();
 const res = G.composeDocument({
   grid: makeGrid, styles: R, story: STORY, figures: PLATES.concat(DEMOS),
-  seed: 'manual-1', folio: { start: 4, placement: 'outer' }, ink: INK,
+  seed: 'manual-1', folio: { start: 4, placement: 'outer' }, ink: INK, runningHead: true,
   bodyAlign: 'justify', textSpan: 2, aspectWeight: 0.4,
   paragraphDevice: 'indent', maxPages: 120,
 });
 const pages = res.pages;
+console.log('manual report: fits', res.report.fits, '| unplaced:', res.report.figures.filter((f) => !f.placed).map((f) => f.id).join(',') || 'none', '| unresolved:', (res.report.unresolvedRefs ?? []).join(',') || 'none');
 
-// chapters and the pages they landed on, for the contents leaf
-const contents = [];
-for (const p of pages) for (const it of p.items) {
-  if (it.role === 'chapter' && it.lines) contents.push({ title: it.lines.join(' '), page: p.number });
-}
+
 
 // ── helpers for hand-built leaves ──
 const HAIR = 0.6;
@@ -642,86 +642,15 @@ pages.splice(1, 0, leaf('left', (() => {
   ];
 })(), false));
 
-// ── contents leaf ──
+// ── contents leaf: the library's own furniture, from its own report ──
 pages.splice(2, 0, leaf('right', (() => {
   const g = foGrid('right');
-  const items = [
-    { kind: 'text', rect: g.field(0, 0, 4, 1), text: 'CONTENTS', style: R.display, color: INK },
-  ];
-  const lh = R.body.lineHeight;
-  const ta = g.typeArea;
-  contents.forEach((c, i) => {
-    const y = g.field(0, 1, 1, 1).y + i * lh * 2;
-    items.push({ kind: 'text', rect: { x: ta.x, y, w: ta.w * 0.8, h: lh }, lines: [c.title], text: '', style: R.body, color: INK });
-    items.push({ kind: 'text', rect: { x: ta.x + ta.w - 40, y, w: 40, h: lh }, lines: [String(c.page)], text: '', style: R.body, color: RED });
+  const items = G.contentsLeaf(g, res.report.contents, {
+    styles: R, roles: ['chapter'], ink: INK, accent: RED, leading: 2,
   });
-  items.push({ kind: 'text', rect: { x: ta.x, y: g.field(0, 1, 1, 1).y + contents.length * lh * 2 + lh, w: ta.w * 0.8, h: lh * 3 },
-    text: 'Followed by: the interface; the suite, by name; the colophon.', style: R.caption, color: QUIET });
+  items.push({ kind: 'text', rect: g.field(2, 7, 2, 1), style: R.caption, color: QUIET,
+    text: 'Set by contentsLeaf() from report.contents, which is how the reader should set theirs. Followed by: the interface; the suite, by name; the colophon.' });
   return items;
-})(), false));
-
-// ── the interface, verbatim ──
-pages.push(leaf((pageNo + 1) % 2 ? 'right' : 'left', (() => {
-  const g = foGrid('right');
-  return [
-    { kind: 'text', rect: g.field(0, 2, 4, 1), text: 'THE INTERFACE', style: G.style(28, 20, { font: 'sans', weight: 'bold' }), color: RED },
-    { kind: 'text', rect: g.field(0, 3, 3, 2), style: R.body, color: INK,
-      text: 'The public interface follows, in full, as the TypeScript declarations ship it: ' + API_LINES.length + ' lines. The manual prints the interface because an interface a reader cannot see is an interface the reader must guess, and this volume was written against guessing.' },
-  ];
-})()));
-{
-  const mlh = R.mono.lineHeight;
-  let i = 0;
-  while (i < API_LINES.length) {
-    const side = (pageNo + 1) % 2 ? 'right' : 'left';
-    const g = foGrid(side);
-    const ta = g.typeArea;
-    const perPage = Math.floor(ta.h / mlh) - 1;
-    const chunk = API_LINES.slice(i, i + perPage);
-    i += perPage;
-    pages.push(leaf(side, [{
-      kind: 'text', rect: { x: ta.x, y: ta.y, w: ta.w, h: chunk.length * mlh },
-      lines: chunk.map((l) => l === '' ? ' ' : l), text: '', style: R.mono, color: INK,
-    }]));
-  }
-}
-
-// ── the suite, by name ──
-pages.push(leaf((pageNo + 1) % 2 ? 'right' : 'left', (() => {
-  const g = foGrid('right');
-  return [
-    { kind: 'text', rect: g.field(0, 2, 4, 1), text: 'THE SUITE, BY NAME', style: G.style(28, 20, { font: 'sans', weight: 'bold' }), color: RED },
-    { kind: 'text', rect: g.field(0, 3, 3, 2), style: R.body, color: INK,
-      text: 'The library carries ' + TESTS.length + ' tests, and their names are assertions of the canon. They are printed here in full because a claim of coverage without a list of claims is weather. Each runs on every change, with no network and no browser.' },
-  ];
-})()));
-{
-  const clh = R.caption.lineHeight;
-  let i = 0;
-  while (i < TESTS.length) {
-    const side = (pageNo + 1) % 2 ? 'right' : 'left';
-    const g = foGrid(side);
-    const items = [];
-    for (let col = 0; col < 2 && i < TESTS.length; col++) {
-      const cell = g.field(col * 2, 0, 2, 8);
-      const per = Math.floor(cell.h / clh);
-      const chunk = TESTS.slice(i, i + per).map((t, k) => (i + k + 1) + '. ' + t);
-      i += per;
-      items.push({ kind: 'text', rect: cell, lines: chunk.flatMap((t) => G.breakLines(t, cell.w, R.caption)).slice(0, per), text: '', style: R.caption, color: INK });
-    }
-    pages.push(leaf(side, items));
-  }
-}
-
-// ── colophon ──
-pages.push(leaf((pageNo + 1) % 2 ? 'right' : 'left', (() => {
-  const g = foGrid('left');
-  return [{ kind: 'text', rect: g.field(0, 4, 3, 3), style: R.caption, color: QUIET, text:
-    'THE GEVIERT MANUAL. Set by the library it specifies: grotesque 9 on 12 on a four-column grid of thirty-two fields, ' +
-    'two text columns, first lines indented one em, justified with elastic spaces between 0.55 and 4 of the natural space, ' +
-    'plates placed by the beam under the published weights, composed from seed “manual-1” in ' + Math.round(performance.now() - t0) + ' milliseconds. ' +
-    'The cover reproduces the construction of the cover of Grid Systems in Graphic Design (Niggli, 1981), to which this volume owes its rules and its manners. ' +
-    'The demonstrations of Part Two were composed together with this copy, by the machinery they demonstrate. The interface and the test names are printed from the working tree. GEVIERT, das Geviert, the em quad.' }];
 })(), false));
 
 // ── UI (identical instrument to the other live books) ──

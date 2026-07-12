@@ -115,3 +115,46 @@ export function subtitleSlot(g, column, lineIndex, { lines = 1 } = {}) {
   const col = g.columns[column];
   return { x: col.x, y: g.typeArea.y + lineIndex * lh, w: col.w, h: lines * lh };
 }
+
+// A contents leaf from report.contents: titles on the left of a column, page
+// numbers flush at its right edge, chapters at full strength and heads
+// indented one em beneath their chapter. Fills the first text column and
+// continues into further columns as the list demands. Returns renderPage
+// items for a hand-built leaf:
+//
+//   const { report } = composeDocument({ ... });
+//   pages.unshift({ grid: g, items: contentsLeaf(g, report.contents, { styles }) });
+export function contentsLeaf(g, entries, {
+  styles, title = 'CONTENTS', roles = ['chapter', 'head'], ink = '#111', accent = '#c8102e',
+  leading = 2, span = null,
+} = {}) {
+  if (!styles?.body) throw new Error('contentsLeaf needs styles (body, and display/chapter for the title)');
+  const st = styles.body, lh = g.line ?? st.lineHeight;
+  const titleStyle = styles.display ?? styles.chapter ?? st;
+  const ta = g.typeArea;
+  const cols = span ?? Math.max(1, Math.round(g.columns.length / 2));
+  const colW = g.field(0, 0, cols, 1).w;
+  const items = [
+    { kind: 'text', rect: { x: ta.x, y: ta.y, w: ta.w, h: titleStyle.lineHeight }, text: title, style: titleStyle, color: ink },
+  ];
+  const listTop = g.rows[1]?.y ?? ta.y + 2 * lh;
+  const capacity = Math.floor((ta.y + ta.h - listTop) / (leading * lh));
+  const list = entries.filter((e) => roles.includes(e.role));
+  let col = 0;
+  list.forEach((e, i) => {
+    const k = i % capacity;
+    if (i > 0 && k === 0) col += cols;
+    const x0 = g.field(Math.min(col, g.columns.length - cols), 0, cols, 1).x;
+    const y = listTop + k * leading * lh;
+    const indent = e.role === 'head' ? st.size : 0;
+    const num = String(e.page);
+    const numW = measure(num, st);
+    items.push(
+      { kind: 'text', rect: { x: x0 + indent, y, w: colW - indent - numW - 8, h: lh },
+        lines: [e.title], text: '', style: st, color: ink },
+      { kind: 'text', rect: { x: x0 + colW - numW, y, w: numW, h: lh },
+        lines: [num], text: '', style: st, color: accent },
+    );
+  });
+  return items;
+}

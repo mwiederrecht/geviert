@@ -149,6 +149,16 @@ export interface Paragraph {
   initial?: ReturnType<typeof dropCap>;
   /** open a new page before this paragraph (a chapter, a concert) */
   pageBreak?: boolean;
+  /**
+   * Footnotes. Numbered across the book; a superscript marker is appended to
+   * this paragraph's text before measurement, and the notes are set at the
+   * foot of the last text column of the page where the paragraph ENDS, above
+   * a short hairline, in styles.note (else the caption role). Array-form
+   * stories only.
+   */
+  notes?: string[];
+  /** shorthand for notes: [note] */
+  note?: string;
 }
 
 export interface FlowBox {
@@ -238,6 +248,11 @@ export interface ComposedPage {
 export function composeDocument(spec: {
   grid: GridGeometry | ((ctx: { pageNo: number; side: 'left' | 'right' }) => GridGeometry);
   styles: Record<string, Style> & { body: Style };
+  /**
+   * The manuscript. Text may contain "{page:figureId}" tokens: each resolves
+   * to the page its figure lands on (compose, substitute, recompose until
+   * stable); unknown ids are set as 00 and listed in report.unresolvedRefs.
+   */
   story: string | (Paragraph | string)[];
   title?: string | null; titleRows?: number;
   figures?: Figure[];
@@ -266,13 +281,46 @@ export function composeDocument(spec: {
   quoteFit?: { ceiling?: number; leading?: number };
   /** softmax temperature of the page search; 0 = deterministic top-k */
   explore?: number;
+  /**
+   * A running head on every page except chapter openings and the first:
+   * true (the current chapter's title), a fixed string, or a function of
+   * ({ pageNo, side, chapter }). Set at the outer edge of the head margin,
+   * in styles.runningHead, else the caption role.
+   */
+  runningHead?: boolean | string | ((ctx: { pageNo: number; side: 'left' | 'right'; chapter: string | null }) => string);
 }): {
   pages: ComposedPage[];
   report: {
     fits: boolean; leftoverWords: number;
     figures: { id: string; placed: boolean; page?: number; anchorPage?: number; drift?: number }[];
+    /** every chapter and head, with the page it landed on : feed to contentsLeaf() */
+    contents: { title: string; role: string; page: number }[];
+    /** "{page:id}" tokens whose figure never placed (set as 00 in the text) */
+    unresolvedRefs?: string[];
   };
 };
+
+// ── programmes (named presets) ──────────────────────────────────────────────
+
+/**
+ * Complete, opinionated commissions ready to spread into composeDocument:
+ * a legal grid, a registered type system, and the setting options a book of
+ * that kind wants. One line to a good page; every key overridable after the
+ * spread. book: MB's own A4 page (p.87). essay: one generous measure with a
+ * deep margin. booklet: A5, two narrow columns, small face.
+ */
+export const programmes: {
+  book(opts?: { font?: string; accent?: string; page?: { w: number; h: number }; module?: number }): ProgrammePreset;
+  essay(opts?: { font?: string; page?: { w: number; h: number }; module?: number }): ProgrammePreset;
+  booklet(opts?: { font?: string; accent?: string; page?: { w: number; h: number }; module?: number }): ProgrammePreset;
+};
+export interface ProgrammePreset {
+  grid: (ctx: { side: 'left' | 'right' }) => GridGeometry;
+  styles: Record<string, Style>;
+  textSpan: number;
+  bodyAlign: 'left' | 'justify';
+  paragraphDevice: 'line' | 'indent';
+}
 
 // ── rendering ───────────────────────────────────────────────────────────────
 
@@ -298,6 +346,20 @@ export function useBrowserFonts(opts?: { families?: Record<string, string>; scal
 export function pageFromElement(el: HTMLElement): { w: number; h: number };
 
 // ── helpers ─────────────────────────────────────────────────────────────────
+
+/**
+ * A contents leaf from report.contents: titles on the left of a column, page
+ * numbers flush at its right edge, heads indented one em. Fills columns as the
+ * list demands. Returns items for a hand-built leaf.
+ */
+export function contentsLeaf(g: GridGeometry, entries: { title: string; role: string; page: number }[], opts: {
+  styles: Record<string, Style> & { body: Style };
+  title?: string; roles?: string[]; ink?: string; accent?: string;
+  /** list rhythm, in body lines per entry */
+  leading?: number;
+  /** grid columns per list column (default: half the grid) */
+  span?: number | null;
+}): PageItem[];
 
 export function folio(g: GridGeometry, pageNumber: number, opts?: {
   placement?: 'second-column' | 'left' | 'outer' | 'center';

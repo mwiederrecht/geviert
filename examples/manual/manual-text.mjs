@@ -306,7 +306,7 @@ The beam finds good pages. It does not claim the best page. The space of placeme
 
 # THE UNIT, DEMONSTRATED
 
-The chapters above state the law; the chapters that follow enter the evidence. Every plate in this part was composed by the library at the moment this copy of the manual was composed, from the seed on the colophon. None is an illustration in the decorative sense. Each is the output of the rule it stands beside, and if the rule were removed from the library the plate would change or refuse to exist. The reader who distrusts a claim is invited to distrust the plate, recompose, and watch the plate come back.
+The chapters above state the law; the chapters that follow enter the evidence. Every plate in this part was composed by the library at the moment this copy of the manual was composed, from the seed on the colophon. None is an illustration in the decorative sense. Each is the output of the rule it stands beside, and if the rule were removed from the library the plate would change or refuse to exist. The reader who distrusts a claim is invited to distrust the plate, recompose, and watch the plate come back. The demonstrations run from page {page:d1} to page {page:d10}; the commissions, with their programmes printed whole, begin on page {page:com1code}.
 
 ## One leading, one point, one page of drift
 
@@ -379,6 +379,7 @@ A picture that reaches the edge of the type area may be carried off the edge of 
 # THE ERRORS, QUOTED
 
 A library's error messages are its posture under stress, and this one was written to teach at the moment of refusal. The messages below are quoted verbatim; each is thrown before any page exists, because the cheapest place to catch a typographic error is prior to typography.
+^ Quoted from the very build of the library that composed this copy; if the wording changes, this page changes with it.
 
 ## The register refused
 
@@ -447,6 +448,7 @@ The bilingual book: German on the left half of every sheet, English on the right
 # SIX COMMISSIONS, SOURCE AND ALL
 
 Documentation that shows results without programmes asks for trust, and documentation that shows programmes without results asks for imagination. This part declines both requests. Each commission below is an ordinary function. The manual prints its source by reading the function object, then calls it and prints the return value beside the listing, so the code and the page cannot disagree: they are one object, read twice. The reader may retype any of them against the interface printed at the back of this volume.
+^ Function.prototype.toString is specified to return the source text of the function; the manual leans on the specification, which is what specifications are for.
 
 ##! A concert bill
 
@@ -545,6 +547,22 @@ Captions move to the margin column when the page has one, and back under their p
 ## captionAir, titleRule, quoteFit
 
 The breathing room around an under-caption before the band grows a line (MB p.64); the offset and weight of the hairline under a titled line (MB p.47, placement eight); the ceiling and leading of a pull quote fitted to its field.
+
+## runningHead
+
+True for the current chapter's title, a fixed string, or a function of the page number, side, and chapter. Set at the outer edge of the head margin, in the runningHead role if the type system has one and the caption role otherwise, on every page except chapter openings and the first. The head at the top of this page is this option at work.
+
+## notes, on the paragraph
+
+A paragraph may carry notes. The library numbers them across the book, appends the superscript marker to the paragraph's text before anything is measured, and sets the notes at the foot of the last text column of the page where the paragraph ends, above a short hairline, in the note role, else the caption. A note that cannot stand whole at the foot of its column is refused with the arithmetic stated; notes are never split across pages. The previous chapter carries two.
+
+## the page token
+
+Story text may carry the token page:figureId in curly braces, and it resolves to the page the figure lands on. Pages depend on the text and the text depends on the pages, so the library composes, substitutes, and recomposes until the numbers hold still. Unresolved ids are set as 00 and reported. The cross-references in the opening of Part Two are this token at work.
+
+## report.contents and contentsLeaf
+
+The report lists every chapter and head with the page it landed on, and contentsLeaf turns that list into a contents page: titles left, folios flush at the column edge. The contents leaf of this volume is set with it.
 
 ## title, titleRows, maxPages, ink
 

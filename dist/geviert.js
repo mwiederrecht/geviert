@@ -49,6 +49,7 @@ var Geviert = (() => {
     columnWidth: () => columnWidth,
     composeDocument: () => composeDocument,
     compoundProgramme: () => compoundProgramme,
+    contentsLeaf: () => contentsLeaf,
     cwhitespace: () => cwhitespace,
     distinctSizes: () => distinctSizes,
     dropCap: () => dropCap,
@@ -87,6 +88,7 @@ var Geviert = (() => {
     paper: () => paper,
     presets: () => presets,
     programme: () => programme,
+    programmes: () => programmes,
     pt: () => pt,
     registerFont: () => registerFont,
     renderDOM: () => renderDOM,
@@ -1476,7 +1478,13 @@ var Geviert = (() => {
     if (measurer) return measurer(text, st);
     return measureFromTables(text, st);
   }
+  var JOINING_SCRIPTS = /[؀-ۿݐ-ݿࢠ-ࣿ܀-ݏ߀-߿᠀-᢯ﭐ-﷿ﹰ-ﻼ]/;
   function measureFromTables(text, st) {
+    if (JOINING_SCRIPTS.test(text)) {
+      throw new Error(
+        "This text contains a joining script (Arabic, Syriac, ...), and joining scripts must be measured SHAPED: the width of a word is a property of its connected, contextual forms, which no per-codepoint width table can know. Compose in a browser (or headless Chrome) after useBrowserFonts(), where measure() asks canvas about the very glyph run it will draw \u2014 see the Arabic book\u2019s builder in the geviert repository for the working pattern."
+      );
+    }
     const m = fontMetrics(st.font);
     let units = 0;
     for (const ch of text) units += m.widths[ch] ?? m.fallbackWidth;
@@ -2627,82 +2635,161 @@ var Geviert = (() => {
     const col = g.columns[column];
     return { x: col.x, y: g.typeArea.y + lineIndex * lh, w: col.w, h: lines * lh };
   }
+  function contentsLeaf(g, entries, {
+    styles,
+    title = "CONTENTS",
+    roles = ["chapter", "head"],
+    ink = "#111",
+    accent = "#c8102e",
+    leading = 2,
+    span = null
+  } = {}) {
+    if (!styles?.body) throw new Error("contentsLeaf needs styles (body, and display/chapter for the title)");
+    const st = styles.body, lh = g.line ?? st.lineHeight;
+    const titleStyle = styles.display ?? styles.chapter ?? st;
+    const ta = g.typeArea;
+    const cols = span ?? Math.max(1, Math.round(g.columns.length / 2));
+    const colW = g.field(0, 0, cols, 1).w;
+    const items = [
+      { kind: "text", rect: { x: ta.x, y: ta.y, w: ta.w, h: titleStyle.lineHeight }, text: title, style: titleStyle, color: ink }
+    ];
+    const listTop = g.rows[1]?.y ?? ta.y + 2 * lh;
+    const capacity = Math.floor((ta.y + ta.h - listTop) / (leading * lh));
+    const list = entries.filter((e) => roles.includes(e.role));
+    let col = 0;
+    list.forEach((e, i) => {
+      const k = i % capacity;
+      if (i > 0 && k === 0) col += cols;
+      const x0 = g.field(Math.min(col, g.columns.length - cols), 0, cols, 1).x;
+      const y = listTop + k * leading * lh;
+      const indent = e.role === "head" ? st.size : 0;
+      const num = String(e.page);
+      const numW = measure(num, st);
+      items.push(
+        {
+          kind: "text",
+          rect: { x: x0 + indent, y, w: colW - indent - numW - 8, h: lh },
+          lines: [e.title],
+          text: "",
+          style: st,
+          color: ink
+        },
+        {
+          kind: "text",
+          rect: { x: x0 + colW - numW, y, w: numW, h: lh },
+          lines: [num],
+          text: "",
+          style: st,
+          color: accent
+        }
+      );
+    });
+    return items;
+  }
 
   // src/document.js
-  function composeDocument({
-    grid: grid2,
-    styles,
-    story: story2,
-    title = null,
-    titleRows = 2,
-    figures = [],
-    seed = "doc",
-    folio: folio2 = { start: 1 },
-    maxPages = 50,
-    ink = null,
-    // Text may run in columns WIDER than one grid column — the book's own page
-    // sets 2 text columns across a 4-column grid (MB p.87). textSpan is how
-    // many grid columns one text column occupies.
-    textSpan = 1,
-    // Figures snap to whole text columns (default when text spans >1 grid
-    // column) so a picture never leaves a sliver of prose beside it.
-    textSnap = null,
-    // The page's relational rules, in cost units. Raise `newSize` for quieter
-    // pages, raise `sameBand` for stronger rows-of-equals, lower everything for
-    // looser, more surprising pages. This object IS the taste dial.
-    harmony = { newSize: 1.2, sameBand: 1, sharedEdge: 0.35, stacked: 0.25, adrift: 0.8 },
-    // How hard a picture is pulled toward the column its reference falls in.
-    // A picture belongs near its reference, but the reference is on the PAGE —
-    // the column is a weak preference, not a law. Held too high, this one number
-    // pins every picture to one column (its anchor's), and with it the picture's
-    // SIZE: a wide plate can only start in column 0, so it is always further from
-    // the anchor than the narrow one, and never wins. Whole pages collapse into
-    // a left-hand ladder. Normalised to the type area, so a grid of six columns
-    // does not pull six times as hard as a grid of one.
-    anchorPull = 0.45,
-    // Where the variety lives: each page seededly chooses a band to sit its
-    // pictures on, and whether to let one picture dominate. Coherence comes from
-    // `harmony`; surprise comes from here.
-    dispositions = { bands: [0, 1, 2], bandPull: 1.5, heroChance: 0.3, heroPull: 1 },
-    // 'left' (ragged, the book's own demos) or 'justify' (flush both sides, MB p.80)
-    bodyAlign = "left",
-    // 'ltr' or 'rtl'. In RTL the reading order of text columns runs right to
-    // left across the page, ragged setting falls on the LEFT, first-line
-    // indents fall on the right, and justification stretches identically.
-    direction = "ltr",
-    // A text strip shallower than this many lines is left empty, never filled.
-    // Two lines alone in a column still read as a fragment; three is the least
-    // that reads as a column of prose.
-    minSegmentLines = 3,
-    // Set captions in the margin column when the page has one. Pass false to keep
-    // them under their pictures even then.
-    marginCaptions = true,
-    // How a new paragraph announces itself: 'line' (an empty line) or 'indent'
-    // (first line indented one em, paragraphs set solid) — MB p.34 names both.
-    paragraphDevice = "line",
-    // The em of the indent, when the device is 'indent'. Default: the body size.
-    indentWidth = null,
-    // Elastic limits for justified word spaces, in multiples of the natural
-    // space: a line needing spaces outside them is left ragged. These are taste,
-    // not canon — the canon only says lines may be set flush both sides (p.80).
-    justify = { shrink: 0.55, stretch: 4 },
-    // Breathing room around an under-caption, in points, before the band below
-    // a captioned picture grows by another whole line (MB p.64).
-    captionAir = 6,
-    // The hairline under a titled line (placement example 8, p.47): how far into
-    // the following empty line it sits (fraction of a body line), and its weight.
-    titleRule = { offset: 0.35, width: 0.75 },
-    // How a pull quote is sized to its field: the ceiling as a multiple of the
-    // display size, and its leading as a fraction of its face.
-    quoteFit = { ceiling: 2.2, leading: 0.28 },
-    // Softmax temperature for the page composer's search. 0 = strict top-k, which
-    // is a tunnel: the same corner of the space wins for every seed. Higher lets
-    // a seed reach further out, at some cost in average page quality.
-    explore = 0.35
-  } = {}) {
+  function composeDocument(opts = {}) {
+    const {
+      grid: grid2,
+      styles,
+      story: story2,
+      title = null,
+      titleRows = 2,
+      figures = [],
+      seed = "doc",
+      folio: folio2 = { start: 1 },
+      maxPages = 50,
+      ink = null,
+      // Text may run in columns WIDER than one grid column — the book's own page
+      // sets 2 text columns across a 4-column grid (MB p.87). textSpan is how
+      // many grid columns one text column occupies.
+      textSpan = 1,
+      // Figures snap to whole text columns (default when text spans >1 grid
+      // column) so a picture never leaves a sliver of prose beside it.
+      textSnap = null,
+      // The page's relational rules, in cost units. Raise `newSize` for quieter
+      // pages, raise `sameBand` for stronger rows-of-equals, lower everything for
+      // looser, more surprising pages. This object IS the taste dial.
+      harmony = { newSize: 1.2, sameBand: 1, sharedEdge: 0.35, stacked: 0.25, adrift: 0.8 },
+      // How hard a picture is pulled toward the column its reference falls in.
+      // A picture belongs near its reference, but the reference is on the PAGE —
+      // the column is a weak preference, not a law. Held too high, this one number
+      // pins every picture to one column (its anchor's), and with it the picture's
+      // SIZE: a wide plate can only start in column 0, so it is always further from
+      // the anchor than the narrow one, and never wins. Whole pages collapse into
+      // a left-hand ladder. Normalised to the type area, so a grid of six columns
+      // does not pull six times as hard as a grid of one.
+      anchorPull = 0.45,
+      // Where the variety lives: each page seededly chooses a band to sit its
+      // pictures on, and whether to let one picture dominate. Coherence comes from
+      // `harmony`; surprise comes from here.
+      dispositions = { bands: [0, 1, 2], bandPull: 1.5, heroChance: 0.3, heroPull: 1 },
+      // 'left' (ragged, the book's own demos) or 'justify' (flush both sides, MB p.80)
+      bodyAlign = "left",
+      // 'ltr' or 'rtl'. In RTL the reading order of text columns runs right to
+      // left across the page, ragged setting falls on the LEFT, first-line
+      // indents fall on the right, and justification stretches identically.
+      direction = "ltr",
+      // A text strip shallower than this many lines is left empty, never filled.
+      // Two lines alone in a column still read as a fragment; three is the least
+      // that reads as a column of prose.
+      minSegmentLines = 3,
+      // Set captions in the margin column when the page has one. Pass false to keep
+      // them under their pictures even then.
+      marginCaptions = true,
+      // How a new paragraph announces itself: 'line' (an empty line) or 'indent'
+      // (first line indented one em, paragraphs set solid) — MB p.34 names both.
+      paragraphDevice = "line",
+      // The em of the indent, when the device is 'indent'. Default: the body size.
+      indentWidth = null,
+      // Elastic limits for justified word spaces, in multiples of the natural
+      // space: a line needing spaces outside them is left ragged. These are taste,
+      // not canon — the canon only says lines may be set flush both sides (p.80).
+      justify = { shrink: 0.55, stretch: 4 },
+      // Breathing room around an under-caption, in points, before the band below
+      // a captioned picture grows by another whole line (MB p.64).
+      captionAir = 6,
+      // The hairline under a titled line (placement example 8, p.47): how far into
+      // the following empty line it sits (fraction of a body line), and its weight.
+      titleRule = { offset: 0.35, width: 0.75 },
+      // How a pull quote is sized to its field: the ceiling as a multiple of the
+      // display size, and its leading as a fraction of its face.
+      quoteFit = { ceiling: 2.2, leading: 0.28 },
+      // Softmax temperature for the page composer's search. 0 = strict top-k, which
+      // is a tunnel: the same corner of the space wins for every seed. Higher lets
+      // a seed reach further out, at some cost in average page quality.
+      explore = 0.35,
+      // A running head on every page except chapter openings and the first:
+      // true (the current chapter's title), a fixed string, or a function of
+      // ({ pageNo, side, chapter }). Set at the outer edge of the head margin,
+      // in styles.runningHead, else the caption role.
+      runningHead = null
+    } = opts;
     const paraMode = Array.isArray(story2);
     if (!grid2 || !styles?.body || !paraMode && typeof story2 !== "string") {
       throw new Error("composeDocument needs grid, styles.body, and a story (string or paragraph array)");
+    }
+    if (!opts._refsPass) {
+      const REF = /\{page:([A-Za-z0-9_-]+)\}/;
+      const texts = paraMode ? story2.map((p) => typeof p === "string" ? p : p.text ?? "") : [story2];
+      if (texts.some((t) => REF.test(t))) {
+        const rep = (t, map2) => t.replace(/\{page:([A-Za-z0-9_-]+)\}/g, (_, id2) => map2[id2] != null ? String(map2[id2]) : "00");
+        const sub = (map2) => paraMode ? story2.map((p) => typeof p === "string" ? rep(p, map2) : { ...p, text: rep(p.text ?? "", map2) }) : rep(story2, map2);
+        const mapOf = (res2) => Object.fromEntries(res2.report.figures.filter((f3) => f3.placed).map((f3) => [f3.id, f3.page]));
+        let map = {}, res = null;
+        for (let pass = 0; pass < 3; pass++) {
+          res = composeDocument({ ...opts, story: sub(map), _refsPass: true });
+          const next = mapOf(res);
+          const stable = pass > 0 && Object.keys(next).length === Object.keys(map).length && Object.entries(next).every(([k, v]) => map[k] === v);
+          map = next;
+          if (stable) break;
+        }
+        const known = new Set(Object.keys(map));
+        const unresolved = /* @__PURE__ */ new Set();
+        for (const t of texts) for (const m of t.matchAll(/\{page:([A-Za-z0-9_-]+)\}/g)) if (!known.has(m[1])) unresolved.add(m[1]);
+        res.report.unresolvedRefs = [...unresolved];
+        return res;
+      }
     }
     const makeGrid = typeof grid2 === "function" ? (pageNo, side) => grid2({ pageNo, side }) : () => grid2;
     const paras = paraMode ? story2.map((p) => {
@@ -2714,6 +2801,18 @@ var Geviert = (() => {
       }
       return q;
     }) : null;
+    const SUPS = "\u2070\xB9\xB2\xB3\u2074\u2075\u2076\u2077\u2078\u2079";
+    const toSup = (n) => String(n).split("").map((d) => SUPS[+d]).join("");
+    let noteCount = 0;
+    if (paraMode) for (const q of paras) {
+      if (q.note && !q.notes) q.notes = [q.note];
+      if (q.notes?.length) {
+        q._noteStart = noteCount + 1;
+        q.text = (q.text ?? "") + q.notes.map((_, i) => toSup(noteCount + 1 + i)).join("");
+        noteCount += q.notes.length;
+      }
+    }
+    const hasNotes = noteCount > 0;
     const plainStory = paraMode ? paras.map((p) => p.text ?? "").join(" ") : story2;
     const words = plainStory.split(/\s+/).filter(Boolean);
     const sections = [];
@@ -2747,6 +2846,8 @@ var Geviert = (() => {
       return { ...f3, id: f3.id ?? `fig-${i + 1}`, wordIdx, placed: null };
     }).sort((a, b) => a.wordIdx - b.wordIdx);
     const pages = [];
+    const contentsAcc = [];
+    let chapterCur = null;
     let cursor = 0;
     let pending = [];
     let figPtr = 0;
@@ -3068,9 +3169,60 @@ var Geviert = (() => {
           }
         }
       }
+      let consumedParas = [];
       if (paraMode) {
         if (paraQueue.length) {
-          const flow = flowParagraphs(paraQueue, segments, styles.body, { mode: bodyAlign === "justify" ? "justify" : "left", minLines: 2, styles, device: paragraphDevice, indentWidth });
+          const flowOpts = { mode: bodyAlign === "justify" ? "justify" : "left", minLines: 2, styles, device: paragraphDevice, indentWidth };
+          let flowSegments = segments;
+          let noteItems = [];
+          if (hasNotes && segments.length) {
+            const noteStyle = styles.note ?? styles.caption ?? styles.body;
+            const bodyLH = styles.body.lineHeight;
+            const last = segments[segments.length - 1];
+            const reserveFrom = (lines) => {
+              if (!lines) return segments;
+              const s2 = segments.map((r) => ({ ...r }));
+              s2[s2.length - 1].h -= lines * bodyLH;
+              return s2.filter((r) => Math.floor(r.h / bodyLH + 1e-6) >= minSegmentLines);
+            };
+            let reserved = 0;
+            for (let pass = 0; pass < 4; pass++) {
+              const probe = flowParagraphs(paraQueue.map((q) => ({ ...q })), reserveFrom(reserved), styles.body, flowOpts);
+              const done = paraQueue.slice(0, paraQueue.length - probe.overflowParagraphs.length);
+              const pageNotes = [];
+              for (const q of done) (q.notes ?? []).forEach((t, k) => pageNotes.push({ n: q._noteStart + k, text: t }));
+              if (!pageNotes.length) {
+                reserved = 0;
+                noteItems = [];
+                break;
+              }
+              const noteLines = pageNotes.flatMap((nn) => breakLines(toSup(nn.n) + " " + nn.text, last.w, noteStyle));
+              const need = 1 + Math.ceil(noteLines.length * noteStyle.lineHeight / bodyLH);
+              const roomLines = Math.floor(last.h / bodyLH + 1e-6);
+              if (need > roomLines - minSegmentLines) {
+                throw new Error("Footnotes on page " + pageNo + " need " + need + " body lines and the last column holds " + roomLines + ". Shorten the notes or deepen the column: the library sets a note at the foot of the column its reference stands in, whole, and does not split notes across pages.");
+              }
+              const top = last.y + last.h - need * bodyLH;
+              noteItems = [
+                { kind: "rule", rect: { x: direction === "rtl" ? last.x + last.w * 0.75 : last.x, y: top + bodyLH * 0.5, w: last.w * 0.25, h: 0 }, width: 0.5, color: ink ?? "#111" },
+                {
+                  kind: "text",
+                  role: "note",
+                  rect: { x: last.x, y: top + bodyLH, w: last.w, h: noteLines.length * noteStyle.lineHeight },
+                  lines: noteLines,
+                  text: "",
+                  style: noteStyle,
+                  dir: direction === "rtl" ? "rtl" : void 0
+                }
+              ];
+              if (need === reserved) break;
+              reserved = need;
+            }
+            flowSegments = reserveFrom(reserved);
+          }
+          const flow = flowParagraphs(paraQueue, flowSegments, styles.body, flowOpts);
+          items.push(...noteItems);
+          consumedParas = paraQueue.slice(0, paraQueue.length - flow.overflowParagraphs.length);
           flow.boxes.forEach((b, bi) => {
             if (!b.lines.length) return;
             items.push(...boxRuns(b, styles, bodyAlign, ink, { justify, titleRule, direction }));
@@ -3112,6 +3264,29 @@ var Geviert = (() => {
           cursor = words.length - flow.overflowWords;
         }
       }
+      for (const q of consumedParas) {
+        if (q.role === "chapter" || q.role === "head") contentsAcc.push({ title: q.text, role: q.role, page: pageNo });
+      }
+      const chapterOpened = consumedParas.some((q) => q.role === "chapter");
+      if (runningHead && !chapterOpened && pages.length > 0) {
+        const rhStyle = styles.runningHead ?? styles.caption ?? styles.body;
+        const txt = typeof runningHead === "function" ? runningHead({ pageNo, side, chapter: chapterCur }) : runningHead === true ? chapterCur ?? "" : String(runningHead);
+        if (txt) {
+          const ta = g.typeArea;
+          const wRH = measure(txt, rhStyle);
+          const xRH = direction === "rtl" ? side === "left" ? ta.x + Math.min(wRH, ta.w) : ta.x + ta.w : side === "left" ? ta.x : ta.x + ta.w - wRH;
+          items.push({
+            kind: "text",
+            role: "runningHead",
+            lines: [txt],
+            text: "",
+            style: rhStyle,
+            rect: { x: xRH, y: Math.max(6, ta.y - 2 * g.line), w: Math.min(wRH + 2, ta.w), h: g.line },
+            dir: direction === "rtl" ? "rtl" : void 0
+          });
+        }
+      }
+      for (const q of consumedParas) if (q.role === "chapter") chapterCur = q.text;
       if (folio2) items.push(folio(g, pageNo, { placement: folio2.placement ?? "second-column", style: styles.body, side }));
       if (ink) {
         for (const it of items) if (it.kind === "text" && !it.color) it.color = ink;
@@ -3122,6 +3297,7 @@ var Geviert = (() => {
     const report = {
       fits: !textLeft() && figs.every((f3) => f3.placed),
       leftoverWords: words.length - cursor,
+      contents: contentsAcc,
       figures: figs.map((f3) => {
         if (!f3.placed) return { id: f3.id, placed: false };
         const anchorPage = pageOfWord(f3.wordIdx, pages, words, styles);
@@ -3242,6 +3418,96 @@ var Geviert = (() => {
     }
     return pages.length ? pages[pages.length - 1].number : null;
   }
+
+  // src/programmes.js
+  var A4 = { w: 595.28, h: 841.89 };
+  var A5 = { w: 419.53, h: 595.28 };
+  var programmes = {
+    // The book's own page: MB p.87 — A4, four grid columns, eight field rows,
+    // grotesque 9/12, TWO text columns, justified, indents for the seams.
+    // The page this library's manual is set on.
+    book({ font = "helvetica", accent = "#c8102e", page = A4, module = 12 } = {}) {
+      const T = typeSystem({ module, roles: {
+        body: style(9, 3, { font }),
+        chapter: style(16, 8, { font, weight: "bold" }),
+        head: style(9, 3, { font, weight: "bold" }),
+        caption: style(7, 5, { font }),
+        display: style(16, 8, { font, weight: "bold" }),
+        numeral: style(28, 8, { font, weight: "bold", color: accent })
+      } });
+      return {
+        grid: ({ side }) => grid({
+          page,
+          margins: { inner: 42, head: 46, outer: 50, tail: 80 },
+          columns: 4,
+          columnGutter: 12,
+          line: T.roles.body.lineHeight,
+          rows: 8,
+          rowGutterLines: 1,
+          side
+        }),
+        styles: T.roles,
+        textSpan: 2,
+        bodyAlign: "justify",
+        paragraphDevice: "indent"
+      };
+    },
+    // A single generous measure on A4: the essay, the report, the paper.
+    // One text column two grid columns wide, a caption column's worth of air.
+    essay({ font = "helvetica", page = A4, module = 14 } = {}) {
+      const T = typeSystem({ module, roles: {
+        body: style(10.5, 3.5, { font }),
+        chapter: style(21, 7, { font, weight: "bold" }),
+        head: style(10.5, 3.5, { font, weight: "bold" }),
+        caption: style(8, 6, { font }),
+        display: style(21, 7, { font, weight: "bold" })
+      } });
+      return {
+        grid: ({ side }) => grid({
+          page,
+          margins: { inner: 64, head: 58, outer: 236, tail: 96 },
+          columns: 2,
+          columnGutter: 14,
+          line: T.roles.body.lineHeight,
+          rows: 6,
+          rowGutterLines: 1,
+          side
+        }),
+        styles: T.roles,
+        textSpan: 2,
+        bodyAlign: "left",
+        paragraphDevice: "line"
+      };
+    },
+    // A5, two narrow columns, small face: the exhibition booklet, the programme
+    // note, the zine. The page the library's Arabic essay is set on (in Latin
+    // dress here; pass direction: 'rtl' and a shaped face for Arabic).
+    booklet({ font = "helvetica", accent = "#c8102e", page = A5, module = 7 } = {}) {
+      const T = typeSystem({ module, roles: {
+        body: style(8, 6, { font }),
+        chapter: style(16, 12, { font, weight: "bold", color: accent }),
+        head: style(8, 6, { font, weight: "bold" }),
+        caption: style(6, 8, { font }),
+        numeral: style(22, 6, { font, weight: "bold", color: accent })
+      } });
+      return {
+        grid: ({ side }) => grid({
+          page,
+          margins: { inner: 40, head: 44, outer: 50, tail: 60 },
+          columns: 2,
+          columnGutter: 14,
+          line: T.roles.body.lineHeight,
+          rows: 6,
+          rowGutterLines: 1,
+          side
+        }),
+        styles: T.roles,
+        textSpan: 1,
+        bodyAlign: "justify",
+        paragraphDevice: "indent"
+      };
+    }
+  };
 
   // src/mobileProgramme.js
   var MField = class {

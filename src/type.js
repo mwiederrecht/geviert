@@ -110,7 +110,20 @@ export function measure(text, st) {
   return measureFromTables(text, st);
 }
 
+// Scripts whose letters JOIN cannot be measured from per-codepoint tables:
+// the width of a word is the width of its contextual forms, which only a
+// shaping engine knows. Arabic, Syriac, N'Ko, Mongolian. Refuse loudly at the
+// first measurement rather than compose a page of quietly wrong widths.
+const JOINING_SCRIPTS = /[؀-ۿݐ-ݿࢠ-ࣿ܀-ݏ߀-߿᠀-᢯ﭐ-﷿ﹰ-ﻼ]/;
+
 export function measureFromTables(text, st) {
+  if (JOINING_SCRIPTS.test(text)) {
+    throw new Error(
+      'This text contains a joining script (Arabic, Syriac, ...), and joining scripts must be measured SHAPED: ' +
+      'the width of a word is a property of its connected, contextual forms, which no per-codepoint width table can know. ' +
+      'Compose in a browser (or headless Chrome) after useBrowserFonts(), where measure() asks canvas about the very ' +
+      'glyph run it will draw — see the Arabic book’s builder in the geviert repository for the working pattern.');
+  }
   const m = fontMetrics(st.font);
   let units = 0;
   for (const ch of text) units += m.widths[ch] ?? m.fallbackWidth;
