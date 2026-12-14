@@ -10,6 +10,7 @@ import { flowText, flowParagraphs } from './flow.js';
 import { breakLines, measure, style as makeStyle } from './type.js';
 import { folio as folioItem } from './helpers.js';
 import { Rand } from './random.js';
+import { justifiedRows } from './gallery.js';
 
 // composeDocument({
 //   grid: () => geometry            — a fresh grid per page (or a single geometry, reused)
@@ -92,6 +93,28 @@ export function composeDocument(opts = {}) {
   // ({ pageNo, side, chapter }). Set at the outer edge of the head margin,
   // in styles.runningHead, else the caption role.
   runningHead = null,
+  // How a picture meets its fields. 'field' (the default): the fields are
+  // chosen first and the picture keeps its proportions inside them, so it may
+  // stand narrower than its columns. 'width': a picture is always as wide as
+  // the columns it spans, its height follows from its proportions, it takes
+  // the fewest whole field rows that hold it (caption included), and the text
+  // flows up into the whole lines left free under it. A figure with
+  // `gallery: [{ aspect, href, caption?, alt? }, ...]` is set as justified
+  // rows across that width (see gallery.js). A picture too tall to stand at
+  // any legal width falls back to 'field' and is reported (`exception: 'tall'`).
+  figureFit = 'field',
+  // The least number of lines a run of text may have between two
+  // interruptions (a picture, the head or foot of the type area, the title
+  // band). Placements leaving a shorter run cost `runPenalty` each in the page
+  // search, and a run still shorter is left empty, never filled with a scrap.
+  // 0 = off (only minSegmentLines applies).
+  minTextRun = 0,
+  runPenalty = 3,
+  // The space between the pictures of a gallery; default the column gutter.
+  galleryGutter = null,
+  // The most lines a caption under a picture may take in the 'width' model
+  // (the field model keeps its own limit of 3).
+  captionLines = 3,
 } = opts;
   // `story` may be a string (one continuous flow) or an array of paragraphs
   // ({ text, keepWithNext } | string) — the latter gets paragraph spacing,
@@ -328,7 +351,7 @@ export function composeDocument(opts = {}) {
     // on the same band must not print its caption over the first one's
     const marginTaken = [];
 
-    const candidatesFor = (f, occ, trims) => {
+    const fieldCandidates = (f, occ, trims) => {
       const anchorCol = Math.min(C - 1, Math.floor(((f.wordIdx - cursor) / capacity) * C));
       const sizeList = (f.sizes ?? [{ cols: f.cols ?? 1, rows: f.rows ?? 1 }])
         .map((s) => ({ w: Math.min(s.cols, C), h: Math.min(s.rows, R) }));
@@ -371,10 +394,122 @@ export function composeDocument(opts = {}) {
       return out;
     };
 
+    // ————— figureFit 'width': a picture fills the width of its columns —————
+    const lattice = (y) => g.typeArea.y + Math.ceil((y - g.typeArea.y) / g.line - 1e-6) * g.line;
+    const colGutterPt = C > 1 ? g.columns[1].x - (g.columns[0].x + g.columns[0].w) : g.line;
+    const gGut = galleryGutter ?? colGutterPt;
+    const capBand = (text, w) => {
+      if (!text) return { lines: null, h: 0 };
+      const lines = breakLines(text, w, capStyle).slice(0, captionLines);
+      return { lines, h: CAP_AIR + lines.length * capStyle.lineHeight };
+    };
+    // every way the figure can stand at measure fw: [{ h, imgH?, cap?, layout? }]
+    const fillsFor = (f, fw) => {
+      if (f.gallery?.length) {
+        const as = f.gallery.map((x) => x.aspect);
+        const med = [...as].sort((a, b) => a - b)[Math.floor(as.length / 2)];
+        const seen = new Set(), out = [];
+        for (let k = 1; k <= Math.min(4, as.length); k++) {
+          const target = (fw - gGut * (k - 1)) / (k * med);
+          const layout = justifiedRows(as, fw, { gutter: gGut, target, captions: (i, w) => capBand(f.gallery[i].caption, w).h });
+          const key = layout.rows.map((r) => r.items.length).join('-');
+          if (seen.has(key)) continue;
+          seen.add(key);
+          out.push({ h: layout.height, layout });
+        }
+        return out;
+      }
+      // a picture whose pixels cannot fill the measure (f.maxWidth, pt) stands
+      // at that width, centred in its measure: never blown up past its grain
+      const imgW = f.maxWidth ? Math.min(fw, f.maxWidth) : fw;
+      const imgH = imgW / f.aspect;
+      const cap = inMargin ? { lines: null, h: 0 } : capBand(f.caption, fw);
+      return [{ h: imgH + cap.h, imgW, imgH, cap, small: imgW < fw - 0.5 }];
+    };
+    const widthCandidates = (f, occ) => {
+      const anchorCol = Math.min(C - 1, Math.floor(((f.wordIdx - cursor) / capacity) * C));
+      let widths = [...new Set((f.sizes ?? [{ cols: f.cols ?? 1 }]).map((s) => Math.min(s.cols, C)))];
+      // a small picture takes the narrowest measure: a wider one is only more air
+      if (f.maxWidth && !f.gallery?.length) {
+        const fitting = widths.filter((w) => g.field(0, 0, w, 1).w <= f.maxWidth + 0.5);
+        widths = fitting.length ? fitting : [Math.min(...widths)];
+      }
+      const out = [];
+      for (const w of widths) {
+        if (snap && (w % colStep !== 0)) continue;
+        const fw = g.field(0, 0, w, 1).w;
+        for (const fill of fillsFor(f, fw)) {
+          let h = 1;
+          while (h <= R && g.field(0, 0, w, h).h < fill.h - 0.25) h++;
+          if (h > R) continue;
+          const cFrom = snap ? colOffset : 0;
+          const cTo = snap ? colLimit : C;
+          for (let c = cFrom; c + w <= cTo; c += (snap ? colStep : 1)) for (let r = 0; r + h <= R; r++) {
+            let free = true;
+            for (let ci = c; ci < c + w && free; ci++) for (let ri = r; ri < r + h && free; ri++) if (occ.has(ci + ':' + ri)) free = false;
+            if (free) out.push({ f, c, r, w, h, fill, capLines: fill.cap?.lines ?? null, capH: fill.cap?.h ?? 0, trim: 0, aspectErr: 0,
+              d: Math.abs((c + (w - 1) / 2) - anchorCol) / Math.max(1, C - 1) });
+          }
+        }
+      }
+      return out;
+    };
+    const candidatesFor = (f, occ, trims) => {
+      if (figureFit !== 'width' || f.quote || f.chart || !(f.aspect || f.gallery?.length)) return fieldCandidates(f, occ, trims);
+      const out = widthCandidates(f, occ);
+      if (out.length) return out;
+      // too tall to stand at any legal width: the field model, reported
+      return fieldCandidates(f, occ, trims).map((x) => ({ ...x, exception: 'tall' }));
+    };
+
+    // The vertical extent a placement takes from the text of its columns:
+    // from the row gutter above it to the whole line under its content, plus
+    // the row gutter (the air between a picture and the text below).
+    const blockOf = (x) => {
+      const fr = g.field(x.c, x.r, x.w, x.h);
+      const bottom = x.fill ? fr.y + x.fill.h : fr.y + fr.h + (x.capH ? g.rowGutter + x.trim * g.line : 0);
+      return { c0: x.c, c1: x.c + x.w, top: fr.y - g.rowGutter, bottom: lattice(bottom) + g.rowGutter };
+    };
+    // the free runs of text, per text column, given the blocks taken
+    const startCols = [];
+    for (let c = colOffset; c + colStep <= colLimit; c += colStep) startCols.push(c);
+    const baseBlocks = [];
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (occupied.has(c + ':' + r)) {
+      baseBlocks.push({ c0: c, c1: c + 1, top: g.rows[r].y - g.rowGutter, bottom: g.rows[r].y + g.rows[r].h + g.rowGutter });
+    }
+    const runsOf = (blocks) => {
+      const ta = g.typeArea, out = [];
+      for (const c of startCols) {
+        const iv = blocks.filter((b) => b.c0 < c + colStep && b.c1 > c).map((b) => [Math.max(ta.y, b.top), Math.min(ta.y + ta.h, b.bottom)])
+          .filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]);
+        let y = ta.y;
+        for (const [a, b] of iv) {
+          if (a > y + 0.25) out.push({ c, y, h: a - y });
+          y = Math.max(y, b);
+        }
+        if (ta.y + ta.h > y + 0.25) out.push({ c, y, h: ta.y + ta.h - y });
+      }
+      return out;
+    };
+    const shortRuns = (blocks) => {
+      if (!minTextRun) return 0;
+      let n = 0;
+      for (const run of runsOf(blocks)) {
+        const lines = Math.floor(run.h / styles.body.lineHeight + 1e-6);
+        if (lines > 0 && lines < minTextRun) n++;
+      }
+      return n;
+    };
+
     // cost of adding `x` to a page that already holds `placed`
     const addCost = (x, placed) => {
       const aw = x.f.aspectWeight ?? 1;
       let cost = anchorPull * x.d + aw * x.aspectErr * 2 + 0.5 * balancePenalty(x, C, R);
+      if (minTextRun) {
+        const before = [...baseBlocks, ...placed.map(blockOf)];
+        cost += runPenalty * (shortRuns([...before, blockOf(x)]) - shortRuns(before));
+      }
+      if (x.exception) cost += 2;
       // this page's chosen disposition
       const isBig = x.w * x.h >= 0.28 * C * R;
       if (placed.length === 0) {
@@ -442,8 +577,54 @@ export function composeDocument(opts = {}) {
     const chosen = contenders[rand.int(0, contenders.length - 1)];
 
     for (const f of chosen.skipped ?? []) pending.push(f);
+    const figBlocks = [];
     for (const x of chosen.placed) {
       const { f, c: pc, r: pr, w, h, capLines, capH, trim } = x;
+      figBlocks.push(blockOf(x));
+      if (x.fill) {
+        const fr = g.field(pc, pr, w, h);
+        const dir = direction === 'rtl' ? 'rtl' : undefined;
+        if (x.fill.layout) {
+          for (const row of x.fill.layout.rows) for (const it of row.items) {
+            const gi = f.gallery[it.i];
+            const rect = { x: fr.x + it.x, y: fr.y + it.y, w: it.w, h: it.h };
+            items.push({ kind: 'image', rect, figure: f.id, part: it.i, href: gi.href, seed: gi.seed ?? `${f.id}:${it.i}`, alt: gi.alt, duotone: f.duotone });
+            if (f.border) items.push({ kind: 'frame', figure: f.id, part: it.i, rect, width: f.borderWidth ?? 0.75, color: f.borderColor ?? ink ?? '#111' });
+            const cap = capBand(gi.caption, it.w);
+            if (cap.lines) items.push({ kind: 'text', role: 'caption', figure: f.id, part: it.i, dir,
+              rect: { x: rect.x, y: rect.y + rect.h + CAP_AIR, w: rect.w, h: cap.h - CAP_AIR }, lines: cap.lines, text: '', style: capStyle, color: f.captionColor });
+          }
+        } else {
+          const iw = x.fill.imgW ?? fr.w;
+          const imgRect = { x: fr.x + (fr.w - iw) / 2, y: fr.y, w: iw, h: x.fill.imgH };
+          if (f.tint) items.push({ kind: 'block', figure: f.id, rect: imgRect, fill: f.tint });
+          items.push({ kind: 'image', rect: imgRect, figure: f.id, href: f.href, seed: f.seed ?? f.id, duotone: f.duotone, fit: f.fit });
+          if (f.overprint) items.push({ kind: 'block', figure: f.id, rect: imgRect, fill: f.overprint, blend: 'multiply' });
+          if (f.border || (x.fill.small && f.smallFrame !== false)) items.push({ kind: 'frame', figure: f.id, rect: imgRect, width: f.borderWidth ?? 0.5, color: f.borderColor ?? ink ?? '#111' });
+          if (f.bracket) {
+            const bw = f.bracketWidth ?? 0.75, bc = f.bracketColor ?? ink ?? '#111';
+            items.push({ kind: 'rule', figure: f.id, rect: { x: imgRect.x, y: imgRect.y, w: imgRect.w, h: 0 }, width: bw, color: bc });
+            items.push({ kind: 'rule', figure: f.id, rect: { x: imgRect.x, y: imgRect.y + imgRect.h, w: imgRect.w, h: 0 }, width: bw, color: bc });
+          }
+          if (f.caption && inMargin) {
+            const ml = breakLines(f.caption, marginRect.w, capStyle).slice(0, 8);
+            const mh = ml.length * capStyle.lineHeight;
+            let y = fr.y;
+            for (const [t, b] of marginTaken) if (y < b && t < y + mh) y = b + capStyle.lineHeight;
+            const foot = g.typeArea.y + g.typeArea.h;
+            if (y + mh > foot) y = Math.max(g.typeArea.y, foot - mh);
+            marginTaken.push([y, y + mh]);
+            items.push({ kind: 'text', role: 'caption', figure: f.id, dir, rect: { x: marginRect.x, y, w: marginRect.w, h: mh }, lines: ml, text: '', style: capStyle, color: f.captionColor });
+          } else if (x.fill.cap?.lines) {
+            items.push({ kind: 'text', role: 'caption', figure: f.id, dir,
+              rect: { x: fr.x, y: imgRect.y + imgRect.h + CAP_AIR, w: fr.w, h: x.fill.cap.h - CAP_AIR }, lines: x.fill.cap.lines, text: '', style: capStyle, color: f.captionColor });
+          }
+        }
+        for (let ci = pc; ci < pc + w; ci++) for (let ri = pr; ri < pr + h; ri++) occupied.add(ci + ':' + ri);
+        f.placed = { page: pageNo, c: pc, r: pr, w, h, aspectErr: 0, fit: 'width', rows: x.fill.layout ? x.fill.layout.rows.map((r) => r.items.length) : undefined };
+        if (x.fill.small) f.placed.exception = 'small';
+        continue;
+      }
       const fieldRect = g.field(pc, pr, w, h);   // the caption stays on the grid
       let rect = fieldRect;
       // Bleed: a picture that reaches the edge of the type area may be carried
@@ -562,13 +743,14 @@ export function composeDocument(opts = {}) {
       }
       for (let ci = pc; ci < pc + w; ci++) for (let ri = pr; ri < pr + h; ri++) occupied.add(ci + ':' + ri);
       f.placed = { page: pageNo, c: pc, r: pr, w, h, aspectErr: x.aspectErr };
+      if (x.exception) f.placed.exception = x.exception;
     }
 
     // Free field-rows per column → whole-line text segments, reading order
     // column by column (MB's own book flows its columns this way). A segment
     // whose first row carries a caption band starts below it, whole lines.
     const span = colStep;
-    const segments = [];
+    let segments = [];
     const starts = [];
     for (let c = colOffset; c + span <= colLimit; c += span) starts.push(c);
     if (direction === 'rtl') starts.reverse();   // the first column is the rightmost
@@ -591,6 +773,21 @@ export function composeDocument(opts = {}) {
           if (Math.floor(seg.h / styles.body.lineHeight + 1e-6) >= minSegmentLines) segments.push(seg);
           runStart = null;
         }
+      }
+    }
+
+    if (figureFit === 'width') {
+      // whole-line runs between the real extents of the pictures: text flows up
+      // into the lines a picture leaves free, and every column under a spanning
+      // picture starts on the same line
+      const minLines = Math.max(minSegmentLines, minTextRun || 0);
+      const order = direction === 'rtl' ? [...startCols].reverse() : startCols;
+      const runs = runsOf([...baseBlocks, ...figBlocks]);
+      segments = [];
+      for (const c of order) for (const run of runs.filter((u) => u.c === c)) {
+        const f0 = g.field(c, 0, span, 1);
+        const seg = { x: f0.x, y: run.y, w: f0.w, h: run.h };
+        if (Math.floor(seg.h / styles.body.lineHeight + 1e-6) >= minLines) segments.push(seg);
       }
     }
 
@@ -736,6 +933,11 @@ export function composeDocument(opts = {}) {
       return {
         id: f.id, placed: true, page: f.placed.page,
         anchorPage, drift: anchorPage == null ? null : f.placed.page - anchorPage,
+        // the 'width' model: how it stood ('width'), any exception ('tall',
+        // 'small'), and a gallery's pictures per row
+        ...(f.placed.fit ? { fit: f.placed.fit } : {}),
+        ...(f.placed.exception ? { exception: f.placed.exception } : {}),
+        ...(f.placed.rows ? { rows: f.placed.rows } : {}),
       };
     }),
   };

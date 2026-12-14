@@ -7,6 +7,38 @@ follow [Semantic Versioning](https://semver.org/) from its first release.
 Rules cite their page: **MB** is Müller-Brockmann, *Grid Systems in Graphic
 Design* (1981); **KG** is Gerstner, *Designing Programmes* (1964).
 
+## [Unreleased]
+
+All additions are opt-in; with the defaults, `composeDocument` lays out
+exactly as before (tested).
+
+### Added
+
+- **`figureFit: 'width'`** in `composeDocument`: a picture is always as wide
+  as the text columns it spans (MB p.63: "the width of the pictures must match
+  that of the columns of text"), its height follows from its proportions, and
+  it takes the fewest whole field rows that hold it, caption included. Text is
+  laid in whole-line runs between the real extents of the pictures, so it
+  flows up into the lines a picture leaves free and every column under a
+  spanning picture starts on the same line. A picture too tall for any legal
+  width falls back to the field model and is reported (`exception: 'tall'`).
+- **`maxWidth`** on a figure (pt): the widest it may be printed (its pixels'
+  limit). In the width model such a picture takes the narrowest measure and
+  stands centred in it, hairline-framed (`smallFrame: false` to omit), its
+  caption across the measure; reported as `exception: 'small'`.
+- **Galleries**: a figure with `gallery: [{ aspect, href, caption?, alt? }]`
+  is set as justified rows across its measure: one height per row, rows
+  exactly as wide as the measure, one gutter (`galleryGutter`, default the
+  column gutter), nothing cropped or stretched. The row breaks are chosen like
+  a paragraph's line breaks, by least total badness.
+- **`justifiedRows(aspects, width, opts)`**, the gallery layout, exported.
+- **`minTextRun`** / **`runPenalty`**: the page search pays `runPenalty` for
+  each run of text shorter than `minTextRun` lines between two interruptions,
+  and a run still shorter is left empty rather than set as a scrap.
+- **`captionLines`**: the most lines of an under-caption in the width model
+  (default 3, the field model's limit).
+- The report's figures carry `fit`, `exception` and a gallery's `rows`.
+
 ## [0.1.0] - 2026-07-13
 
 The first published release. Everything below shipped in the run-up; the
