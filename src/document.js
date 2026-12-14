@@ -121,6 +121,9 @@ export function composeDocument(opts = {}) {
   // let a gallery's last row stop short, its pictures the size of the row
   // above (see justifiedRows' raggedLast)
   galleryRaggedLast = false,
+  // pictures appear in the order of the text: once one waits for a later
+  // page, every picture after it waits too (fig. 3 never before figs. 1-2)
+  keepOrder = false,
 } = opts;
   // `story` may be a string (one continuous flow) or an array of paragraphs
   // ({ text, keepWithNext } | string) — the latter gets paragraph spacing,
@@ -434,10 +437,18 @@ export function composeDocument(opts = {}) {
       }
       // a picture whose pixels cannot fill the measure (f.maxWidth, pt) stands
       // at that width, centred in its measure: never blown up past its grain
-      const imgW = f.maxWidth ? Math.min(fw, f.maxWidth) : fw;
-      const imgH = imgW / f.aspect;
+      let imgW = f.maxWidth ? Math.min(fw, f.maxWidth) : fw;
       const cap = inMargin ? { lines: null, h: 0 } : capBand(f.caption, fw);
-      return [{ h: imgH + cap.h, imgW, imgH, cap, small: imgW < fw - 0.5 }];
+      // a picture too tall for the page at this width stands as tall as the
+      // type area allows, whole, centred and framed like a small one: never
+      // cut, never laid over by its caption or the next picture
+      let tall = false;
+      if (imgW / f.aspect + cap.h > g.typeArea.h + 0.25) {
+        imgW = Math.max(1, (g.typeArea.h - cap.h) * f.aspect);
+        tall = true;
+      }
+      const imgH = imgW / f.aspect;
+      return [{ h: imgH + cap.h, imgW, imgH, cap, small: imgW < fw - 0.5, tall }];
     };
     const widthCandidates = (f, occ) => {
       const anchorCol = Math.min(C - 1, Math.floor(((f.wordIdx - cursor) / capacity) * C));
@@ -580,9 +591,11 @@ export function composeDocument(opts = {}) {
 
     let beam = [{ placed: [], occ: new Set(occupied), trims: new Map(trimTop), cost: 0 }];
     const unplaceable = [];
+    if (keepOrder) due.sort((a, b) => a.wordIdx - b.wordIdx);
     for (const f of due) {
       const next = [];
       for (const state of beam) {
+        if (keepOrder && state.skipped?.length) { next.push({ ...state, skipped: [...state.skipped, f] }); continue; }
         const cands = candidatesFor(f, state.occ, state.trims);
         if (!cands.length) { next.push({ ...state, cost: state.cost + 1000, skipped: [...(state.skipped ?? []), f] }); continue; }
         // Expand STOCHASTICALLY, not by strict rank. Always taking the top-k
@@ -658,7 +671,7 @@ export function composeDocument(opts = {}) {
         }
         for (let ci = pc; ci < pc + w; ci++) for (let ri = pr; ri < pr + h; ri++) occupied.add(ci + ':' + ri);
         f.placed = { page: pageNo, c: pc, r: pr, w, h, aspectErr: 0, fit: 'width', rows: x.fill.layout ? x.fill.layout.rows.map((r) => r.items.length) : undefined };
-        if (x.fill.small) f.placed.exception = 'small';
+        if (x.fill.small) f.placed.exception = x.fill.tall ? 'tall' : 'small';
         continue;
       }
       const fieldRect = g.field(pc, pr, w, h);   // the caption stays on the grid

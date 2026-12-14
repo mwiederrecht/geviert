@@ -46,6 +46,14 @@ exactly as before (tested).
   each column only as deep as its pictures there.
 - In the width model a picture with no room left on a page waits for the next
   page, whole; it is never squeezed to a partial width.
+- **`keepOrder`** (default false): pictures appear in the order of the text;
+  once one waits for a later page, every later picture waits too.
+- In the width model a picture too tall for the type area at every legal width
+  stands as tall as the page allows, whole, centred and framed (reported as
+  `exception: tall`), instead of falling back to the field model, where its
+  caption could overprint the next picture.
+- justifiedRows `raggedLast` only shortens a last row that follows a full one;
+  a gallery of a single row still fills the measure.
 
 ## [0.1.0] - 2026-07-13
 

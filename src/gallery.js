@@ -51,7 +51,7 @@ export function justifiedRows(aspects, width, opts = {}) {
       if (best[i] === Infinity) continue;
       let h = rowHeight(i, j);
       if (!(h > 0)) continue;
-      if (ragged && j === n && h > target) h = target; // a short last row is set at the target
+      if (ragged && j === n && i > 0 && h > target) h = target; // a short last row is set at the target
       const c = best[i] + badness(h);
       if (c < best[j]) { best[j] = c; from[j] = i; }
     }
@@ -64,7 +64,6 @@ export function justifiedRows(aspects, width, opts = {}) {
     let h = rowHeight(i, j);
     const short = ragged && j === n && rows.length && h > rows[rows.length - 1].h + 1e-9;
     if (short) h = rows[rows.length - 1].h;
-    else if (ragged && j === n && !rows.length && h > target) h = target;
     let x = 0, band = 0;
     const items = [];
     for (let k = i; k < j; k++) {

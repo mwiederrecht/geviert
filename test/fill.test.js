@@ -145,3 +145,36 @@ test('justifiedRows raggedLast: three squares are two and one, all one size', ()
   assert.ok(near(L.rows[1].items[0].w, L.rows[0].items[0].w, 1e-9));
   assert.equal(L.rows[1].items[0].x, 0);
 });
+
+test('justifiedRows raggedLast: a single row still fills the measure', () => {
+  const L = justifiedRows([0.7, 0.67], 400, { gutter: 10, target: 150, raggedLast: true });
+  const r = L.rows[L.rows.length - 1];
+  const end = r.items[r.items.length - 1];
+  assert.ok(near(end.x + end.w, 400, 0.5));
+});
+
+test('width model: a picture too tall for the page stands whole, height-fitted, caption below it', () => {
+  const r = make([{ id: 'a', anchor: 'Fig. A', aspect: 0.2, caption: 'A tall one', sizes: [{ cols: 2, rows: 1 }, { cols: 1, rows: 1 }] }]);
+  const img = r.pages.flatMap((p) => p.items).filter((i) => i.kind === 'image');
+  assert.equal(img.length, 1);
+  const ta = r.pages[0].grid.typeArea;
+  assert.ok(img[0].rect.h <= ta.h + 0.5, 'fits the type area');
+  assert.ok(near(img[0].rect.w / img[0].rect.h, 0.2, 1e-6), 'never distorted');
+  const cap = r.pages.flatMap((p) => p.items).find((i) => i.role === 'caption');
+  assert.ok(cap.rect.y >= img[0].rect.y + img[0].rect.h - 0.01, 'caption under the picture');
+  assert.ok(cap.rect.y + cap.rect.h <= ta.y + ta.h + 0.5, 'caption inside the type area');
+});
+
+test("keepOrder: pictures never appear before an earlier one", () => {
+  const figs = [
+    { id: "a", anchor: "Fig. A", aspect: 0.6, sizes: [{ cols: 2, rows: 1 }] },
+    { id: "b", anchor: "Fig. A", aspect: 2.5, sizes: [{ cols: 1, rows: 1 }] },
+    { id: "c", anchor: "Fig. B", aspect: 0.7, sizes: [{ cols: 2, rows: 1 }] },
+    { id: "d", anchor: "Fig. B", aspect: 3, sizes: [{ cols: 1, rows: 1 }] },
+  ];
+  const r = make(figs, { keepOrder: true });
+  const at = (id) => r.pages.findIndex((p) => p.items.some((i) => i.kind === "image" && i.figure === id));
+  const pages = ["a", "b", "c", "d"].map(at);
+  assert.ok(pages.every((p) => p >= 0), "all placed");
+  for (let k = 1; k < pages.length; k++) assert.ok(pages[k] >= pages[k - 1], `order kept: ${pages}`);
+});
