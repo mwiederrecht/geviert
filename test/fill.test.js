@@ -177,4 +177,13 @@ test("keepOrder: pictures never appear before an earlier one", () => {
   const pages = ["a", "b", "c", "d"].map(at);
   assert.ok(pages.every((p) => p >= 0), "all placed");
   for (let k = 1; k < pages.length; k++) assert.ok(pages[k] >= pages[k - 1], `order kept: ${pages}`);
+  // and on one page, no later picture above or left-beside an earlier one
+  const rects = Object.fromEntries(r.pages.flatMap((p, pi) => p.items.filter((i) => i.kind === "image").map((i) => [i.figure, { ...i.rect, pi }])));
+  const ids = ["a", "b", "c", "d"];
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+    const e = rects[ids[i]], l = rects[ids[j]];
+    if (e.pi !== l.pi) continue;
+    assert.ok(!(l.y + l.h <= e.y + 0.01), `${ids[j]} above ${ids[i]}`);
+    assert.ok(!(l.x + l.w <= e.x + 0.01 && l.y < e.y + e.h && e.y < l.y + l.h), `${ids[j]} left of ${ids[i]}`);
+  }
 });

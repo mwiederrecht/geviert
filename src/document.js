@@ -596,7 +596,13 @@ export function composeDocument(opts = {}) {
       const next = [];
       for (const state of beam) {
         if (keepOrder && state.skipped?.length) { next.push({ ...state, skipped: [...state.skipped, f] }); continue; }
-        const cands = candidatesFor(f, state.occ, state.trims);
+        let cands = candidatesFor(f, state.occ, state.trims);
+        if (keepOrder && state.placed.length) {
+          // on the page too: a later picture never stands above an earlier
+          // one, nor to its left beside it
+          cands = cands.filter((x) => state.placed.every((p) => !(x.r + x.h <= p.r)
+            && !(x.c + x.w <= p.c && x.r < p.r + p.h && p.r < x.r + x.h)));
+        }
         if (!cands.length) { next.push({ ...state, cost: state.cost + 1000, skipped: [...(state.skipped ?? []), f] }); continue; }
         // Expand STOCHASTICALLY, not by strict rank. Always taking the top-k
         // makes the search a tunnel: the same corner of the space wins for

@@ -47,7 +47,8 @@ exactly as before (tested).
 - In the width model a picture with no room left on a page waits for the next
   page, whole; it is never squeezed to a partial width.
 - **`keepOrder`** (default false): pictures appear in the order of the text;
-  once one waits for a later page, every later picture waits too.
+  once one waits for a later page, every later picture waits too; and on a
+  page no later picture stands above an earlier one, nor to its left beside it.
 - In the width model a picture too tall for the type area at every legal width
   stands as tall as the page allows, whole, centred and framed (reported as
   `exception: tall`), instead of falling back to the field model, where its
