@@ -49,6 +49,10 @@ exactly as before (tested).
 - **`keepOrder`** (default false): pictures appear in the order of the text;
   once one waits for a later page, every later picture waits too; and on a
   page no later picture stands above an earlier one, nor to its left beside it.
+  Every picture left off a page costs the same, so a page holds as many as
+  fit; once the text is all set, the pictures left pack from the head of the
+  page in reading order, narrowest width first.
+- Height-fitting a tall picture is offered only when no legal width holds it.
 - In the width model a picture too tall for the type area at every legal width
   stands as tall as the page allows, whole, centred and framed (reported as
   `exception: tall`), instead of falling back to the field model, where its

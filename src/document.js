@@ -458,6 +458,12 @@ export function composeDocument(opts = {}) {
         const fitting = widths.filter((w) => g.field(0, 0, w, 1).w <= f.maxWidth + 0.5);
         widths = fitting.length ? fitting : [Math.min(...widths)];
       }
+      // height-fitting is for a picture no legal width can hold: if one can,
+      // the widths that would cut it down are not offered
+      if (!f.gallery?.length) {
+        const natural = widths.filter((w) => (!snap || w % colStep === 0) && !fillsFor(f, g.field(0, 0, w, 1).w)[0].tall);
+        if (natural.length) widths = natural;
+      }
       const out = [];
       for (const w of widths) {
         if (snap && (w % colStep !== 0)) continue;
@@ -592,10 +598,14 @@ export function composeDocument(opts = {}) {
     let beam = [{ placed: [], occ: new Set(occupied), trims: new Map(trimTop), cost: 0 }];
     const unplaceable = [];
     if (keepOrder) due.sort((a, b) => a.wordIdx - b.wordIdx);
+    // once the text is all set, the pictures left are plates: they pack from
+    // the head of the page in reading order, not where a text page wants them
+    const packing = keepOrder && !textLeft();
     for (const f of due) {
       const next = [];
       for (const state of beam) {
-        if (keepOrder && state.skipped?.length) { next.push({ ...state, skipped: [...state.skipped, f] }); continue; }
+        // every picture left off the page costs the same, forced or not
+        if (keepOrder && state.skipped?.length) { next.push({ ...state, cost: state.cost + 1000, skipped: [...state.skipped, f] }); continue; }
         let cands = candidatesFor(f, state.occ, state.trims);
         if (keepOrder && state.placed.length) {
           // on the page too: a later picture never stands above an earlier
@@ -610,7 +620,7 @@ export function composeDocument(opts = {}) {
         // candidates are likelier, bad ones are not impossible. `explore` is
         // the temperature; 0 restores the deterministic top-k.
         const all = cands
-          .map((x) => ({ x, c: addCost(x, state.placed) }))
+          .map((x) => ({ x, c: addCost(x, state.placed) + (packing ? 2 * (x.r / R) + 0.5 * (x.c / C) + (f.gallery?.length ? 0 : 0.6 * (x.w / C)) : 0) }))
           .sort((a, b) => a.c - b.c || a.x.r - b.x.r || a.x.c - b.x.c);
         const scored = explore > 0 ? softmaxSample(all, 8, explore, rand) : all.slice(0, 8);
         for (const { x, c } of scored) {
