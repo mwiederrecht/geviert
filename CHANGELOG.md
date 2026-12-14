@@ -38,6 +38,14 @@ exactly as before (tested).
 - **`captionLines`**: the most lines of an under-caption in the width model
   (default 3, the field model's limit).
 - The report's figures carry `fit`, `exception` and a gallery's `rows`.
+- **`galleryMinWidth`** (default 0.42): no picture in a gallery row narrower
+  than that share of the measure, so a gallery never becomes thumbnails.
+- **`galleryRaggedLast`** / justifiedRows `raggedLast`: a short last row keeps
+  the height of the row above and starts at the left (three squares are two
+  and one, all one size); text runs on beside it, since a gallery takes from
+  each column only as deep as its pictures there.
+- In the width model a picture with no room left on a page waits for the next
+  page, whole; it is never squeezed to a partial width.
 
 ## [0.1.0] - 2026-07-13
 

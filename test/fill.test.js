@@ -137,3 +137,11 @@ test("default figureFit is unchanged ('field')", () => {
   const b = composeDocument({ grid: () => G(), styles: STYLES, story, figures: [{ id: 'a', anchor: 'Fig. A', aspect: 1.6, cols: 1, rows: 2 }], seed: 'x', figureFit: 'field' });
   assert.equal(JSON.stringify(a.pages.map((p) => p.items)), JSON.stringify(b.pages.map((p) => p.items)));
 });
+
+test('justifiedRows raggedLast: three squares are two and one, all one size', () => {
+  const L = justifiedRows([1, 1, 1], 400, { gutter: 10, target: 195, raggedLast: true });
+  assert.deepEqual(L.rows.map((r) => r.items.length), [2, 1]);
+  assert.ok(near(L.rows[1].h, L.rows[0].h, 1e-9));
+  assert.ok(near(L.rows[1].items[0].w, L.rows[0].items[0].w, 1e-9));
+  assert.equal(L.rows[1].items[0].x, 0);
+});

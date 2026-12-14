@@ -17,6 +17,11 @@
 //   captions      optional (i, w) => height of picture i's caption band at
 //                 width w; the band sits under the row and takes its tallest
 //   maxPerRow     the most pictures in one row (default 4)
+//   raggedLast    the last row may stop short of the measure: it keeps the
+//                 height of the row above (or the target) and starts at the
+//                 left, like the last line of a paragraph; so three squares
+//                 are two and one, all one size, not two and a giant
+//   (one exception to 'every row fills the measure', and only by request)
 // => { rows: [{ y, h, band, items: [{ i, x, y, w, h }] }], height, cost }
 export function justifiedRows(aspects, width, opts = {}) {
   const n = aspects.length;
@@ -28,6 +33,7 @@ export function justifiedRows(aspects, width, opts = {}) {
   const target = opts.target ?? Math.max(1, (width - gutter) / (2 * median));
   const maxRowHeight = opts.maxRowHeight ?? target * 1.6;
   const captions = opts.captions ?? null;
+  const ragged = !!opts.raggedLast;
   const rowHeight = (i, j) => {
     let s = 0;
     for (let k = i; k < j; k++) s += aspects[k];
@@ -43,8 +49,9 @@ export function justifiedRows(aspects, width, opts = {}) {
   for (let j = 1; j <= n; j++) {
     for (let i = Math.max(0, j - maxPerRow); i < j; i++) {
       if (best[i] === Infinity) continue;
-      const h = rowHeight(i, j);
+      let h = rowHeight(i, j);
       if (!(h > 0)) continue;
+      if (ragged && j === n && h > target) h = target; // a short last row is set at the target
       const c = best[i] + badness(h);
       if (c < best[j]) { best[j] = c; from[j] = i; }
     }
@@ -54,12 +61,15 @@ export function justifiedRows(aspects, width, opts = {}) {
   const rows = [];
   let y = 0;
   for (const [i, j] of cuts) {
-    const h = rowHeight(i, j);
+    let h = rowHeight(i, j);
+    const short = ragged && j === n && rows.length && h > rows[rows.length - 1].h + 1e-9;
+    if (short) h = rows[rows.length - 1].h;
+    else if (ragged && j === n && !rows.length && h > target) h = target;
     let x = 0, band = 0;
     const items = [];
     for (let k = i; k < j; k++) {
       // the last picture takes what rounding left, so the row ends on the measure
-      const w = k === j - 1 ? width - x : h * aspects[k];
+      const w = k === j - 1 && h === rowHeight(i, j) ? width - x : h * aspects[k];
       items.push({ i: k, x, y, w, h });
       if (captions) band = Math.max(band, captions(k, w) ?? 0);
       x += w + gutter;

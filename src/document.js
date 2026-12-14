@@ -115,6 +115,12 @@ export function composeDocument(opts = {}) {
   // The most lines a caption under a picture may take in the 'width' model
   // (the field model keeps its own limit of 3).
   captionLines = 3,
+  // The narrowest a picture in a gallery row may be, as a fraction of the
+  // gallery's measure: more pictures to a row than that makes thumbnails.
+  galleryMinWidth = 0.42,
+  // let a gallery's last row stop short, its pictures the size of the row
+  // above (see justifiedRows' raggedLast)
+  galleryRaggedLast = false,
 } = opts;
   // `story` may be a string (one continuous flow) or an array of paragraphs
   // ({ text, keepWithNext } | string) — the latter gets paragraph spacing,
@@ -411,13 +417,20 @@ export function composeDocument(opts = {}) {
         const seen = new Set(), out = [];
         for (let k = 1; k <= Math.min(4, as.length); k++) {
           const target = (fw - gGut * (k - 1)) / (k * med);
-          const layout = justifiedRows(as, fw, { gutter: gGut, target, captions: (i, w) => capBand(f.gallery[i].caption, w).h });
+          const layout = justifiedRows(as, fw, { gutter: gGut, target, raggedLast: galleryRaggedLast, captions: (i, w) => capBand(f.gallery[i].caption, w).h });
           const key = layout.rows.map((r) => r.items.length).join('-');
           if (seen.has(key)) continue;
           seen.add(key);
-          out.push({ h: layout.height, layout });
+          const minW = Math.min(...layout.rows.flatMap((r) => r.items.map((it) => it.w)));
+          out.push({ h: layout.height, layout, minW });
         }
-        return out;
+        // pictures stay pictures: none in a row narrower than galleryMinWidth
+        // of the measure; if no layout manages it, the one closest to it
+        // among the layouts an empty page can hold
+        const fit = out.filter((o) => o.h <= g.typeArea.h + 0.25);
+        const pool = fit.length ? fit : out;
+        const big = pool.filter((o) => o.minW >= galleryMinWidth * fw - 0.5);
+        return big.length ? big : [pool.reduce((a, b) => (b.minW > a.minW ? b : a))];
       }
       // a picture whose pixels cannot fill the measure (f.maxWidth, pt) stands
       // at that width, centred in its measure: never blown up past its grain
@@ -458,7 +471,12 @@ export function composeDocument(opts = {}) {
       if (figureFit !== 'width' || f.quote || f.chart || !(f.aspect || f.gallery?.length)) return fieldCandidates(f, occ, trims);
       const out = widthCandidates(f, occ);
       if (out.length) return out;
-      // too tall to stand at any legal width: the field model, reported
+      // No room on THIS page: it waits for the next one, whole. Only a picture
+      // too tall for an empty page at every legal width takes the field model
+      // (reported as 'tall').
+      const widths = [...new Set((f.sizes ?? [{ cols: f.cols ?? 1 }]).map((s) => Math.min(s.cols, C)))].filter((w) => !snap || w % colStep === 0);
+      const fitsAnEmptyPage = widths.some((w) => fillsFor(f, g.field(0, 0, w, 1).w).some((fill) => g.field(0, 0, w, R).h >= fill.h - 0.25));
+      if (fitsAnEmptyPage) return [];
       return fieldCandidates(f, occ, trims).map((x) => ({ ...x, exception: 'tall' }));
     };
 
@@ -469,6 +487,24 @@ export function composeDocument(opts = {}) {
       const fr = g.field(x.c, x.r, x.w, x.h);
       const bottom = x.fill ? fr.y + x.fill.h : fr.y + fr.h + (x.capH ? g.rowGutter + x.trim * g.line : 0);
       return { c0: x.c, c1: x.c + x.w, top: fr.y - g.rowGutter, bottom: lattice(bottom) + g.rowGutter };
+    };
+    // A gallery takes from each text column only as deep as its pictures in
+    // that column reach: beside a short last row, the text runs on.
+    const blocksOf = (x) => {
+      const L = x.fill?.layout;
+      if (!L) return [blockOf(x)];
+      const fr = g.field(x.c, x.r, x.w, x.h);
+      const out = [];
+      for (let c = x.c; c < x.c + x.w; c += colStep) {
+        const a = g.columns[c].x, b = g.columns[Math.min(C - 1, c + colStep - 1)].x + g.columns[Math.min(C - 1, c + colStep - 1)].w;
+        let bottom = -Infinity;
+        for (const row of L.rows) for (const it of row.items) {
+          const ix = fr.x + it.x;
+          if (ix < b - 0.5 && ix + it.w > a + 0.5) bottom = Math.max(bottom, fr.y + row.y + row.h + row.band);
+        }
+        if (bottom > -Infinity) out.push({ c0: c, c1: c + colStep, top: fr.y - g.rowGutter, bottom: lattice(bottom) + g.rowGutter });
+      }
+      return out.length ? out : [blockOf(x)];
     };
     // the free runs of text, per text column, given the blocks taken
     const startCols = [];
@@ -506,8 +542,8 @@ export function composeDocument(opts = {}) {
       const aw = x.f.aspectWeight ?? 1;
       let cost = anchorPull * x.d + aw * x.aspectErr * 2 + 0.5 * balancePenalty(x, C, R);
       if (minTextRun) {
-        const before = [...baseBlocks, ...placed.map(blockOf)];
-        cost += runPenalty * (shortRuns([...before, blockOf(x)]) - shortRuns(before));
+        const before = [...baseBlocks, ...placed.flatMap(blocksOf)];
+        cost += runPenalty * (shortRuns([...before, ...blocksOf(x)]) - shortRuns(before));
       }
       if (x.exception) cost += 2;
       // this page's chosen disposition
@@ -580,7 +616,7 @@ export function composeDocument(opts = {}) {
     const figBlocks = [];
     for (const x of chosen.placed) {
       const { f, c: pc, r: pr, w, h, capLines, capH, trim } = x;
-      figBlocks.push(blockOf(x));
+      figBlocks.push(...blocksOf(x));
       if (x.fill) {
         const fr = g.field(pc, pr, w, h);
         const dir = direction === 'rtl' ? 'rtl' : undefined;
