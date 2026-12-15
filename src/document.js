@@ -140,6 +140,15 @@ export function composeDocument(opts = {}) {
   // On a page with no text left, pictures may run across the whole type area,
   // margin column included.
   platesFullWidth = false,
+  // A text box that a picture interrupts mid-column stops at the end of a
+  // sentence: { lines: most lines left empty for it, minRun: least lines the
+  // box keeps }. null = off. (See flowParagraphs' `clean`.)
+  cleanBreaks = null,
+  // A plate (a page of its own) as wide as a whole number of grid columns,
+  // its edges on the column lines; a plate of the text columns' width or
+  // less starts at the text columns' left edge (`plateStart`, a column).
+  plateSnap = false,
+  plateStart = 0,
 } = opts;
   // `story` may be a string (one continuous flow) or an array of paragraphs
   // ({ text, keepWithNext } | string) — the latter gets paragraph spacing,
@@ -377,16 +386,40 @@ export function composeDocument(opts = {}) {
       // at least) and never deeper than a third of the page; the picture then
       // shrinks to leave it room
       let w = Math.min(ta.w, ownPlate.maxWidth ?? Infinity), h = w / ownPlate.aspect;
-      const capWidth = Math.max(w, Math.min(ta.w, 200));
+      let capWidth = Math.max(w, Math.min(ta.w, 200));
       const capW = () => capWidth;
-      const capAll = ownPlate.caption ? breakLines(ownPlate.caption, capWidth, cst) : [];
-      const capL = capAll.slice(0, Math.max(1, Math.floor((ta.h / 3 - captionAir) / cst.lineHeight)));
-      if (capL.length < capAll.length) captionsCut.push({ id: ownPlate.id, page: pageNo, lines: capAll.length, kept: capL.length });
-      const capH = capL.length ? captionAir + capL.length * cst.lineHeight : 0;
+      let capAll = ownPlate.caption ? breakLines(ownPlate.caption, capWidth, cst) : [];
+      const maxCap = Math.max(1, Math.floor((ta.h / 3 - captionAir) / cst.lineHeight));
+      let capL = capAll.slice(0, maxCap);
+      let capH = capL.length ? captionAir + capL.length * cst.lineHeight : 0;
       if (h + capH > ta.h) { h = ta.h - capH; w = h * ownPlate.aspect; }
-      const rect = { x: ta.x, y: ta.y, w, h };
+      let x0 = ta.x;
+      if (plateSnap) {
+        // whole columns: the widest span no wider than the picture can stand,
+        // its caption set again to that width, until the two agree
+        const spanW = (n) => g.field(0, 0, n, 1).w;
+        let limit = w;
+        for (let pass = 0; pass < 6; pass++) {
+          let n = C;
+          while (n > 1 && spanW(n) > limit + 0.5) n--;
+          if (spanW(n) > limit + 0.5) break;          // narrower than one column: as it is
+          w = spanW(n); h = w / ownPlate.aspect;
+          capWidth = Math.max(w, Math.min(ta.w, 200));
+          capAll = ownPlate.caption ? breakLines(ownPlate.caption, capWidth, cst) : [];
+          capL = capAll.slice(0, maxCap);
+          capH = capL.length ? captionAir + capL.length * cst.lineHeight : 0;
+          if (h + capH <= ta.h + 0.01) {
+            const start = n <= C - plateStart ? plateStart : C - n;
+            x0 = g.field(start, 0, n, 1).x;
+            break;
+          }
+          limit = (ta.h - capH) * ownPlate.aspect;
+        }
+      }
+      if (capL.length < capAll.length) captionsCut.push({ id: ownPlate.id, page: pageNo, lines: capAll.length, kept: capL.length });
+      const rect = { x: x0, y: ta.y, w, h };
       const its = [{ kind: 'image', figure: ownPlate.id, rect, href: ownPlate.href, seed: ownPlate.seed ?? ownPlate.id, fit: ownPlate.fit, focal: ownPlate.focal }];
-      if (capL.length) its.push({ kind: 'text', role: 'caption', figure: ownPlate.id, rect: { x: ta.x, y: rect.y + h + captionAir, w: capW(), h: capL.length * cst.lineHeight }, lines: capL, text: '', style: cst, color: ownPlate.captionColor });
+      if (capL.length) its.push({ kind: 'text', role: 'caption', figure: ownPlate.id, rect: { x: x0, y: rect.y + h + captionAir, w: Math.min(capW(), ta.x + ta.w - x0), h: capL.length * cst.lineHeight }, lines: capL, text: '', style: cst, color: ownPlate.captionColor });
       ownPlate.placed = { page: pageNo, plate: true, fit: 'plate' };
       pages.push({ number: pageNo, grid: g, items: its, side, plate: true });
       continue;
@@ -595,17 +628,34 @@ export function composeDocument(opts = {}) {
       // a picture whose pixels cannot fill the measure (f.maxWidth, pt) stands
       // at that width, centred in its measure: never blown up past its grain
       let imgW = f.maxWidth ? Math.min(fw, f.maxWidth) : fw;
-      const cap = inMargin ? { lines: null, h: 0 } : capBand(f.caption, fw);
+      let cap = inMargin ? { lines: null, h: 0 } : capBand(f.caption, fw);
       // a picture too tall for the page at this width stands as tall as the
       // type area allows, whole, centred and framed like a small one: never
       // cut, never laid over by its caption or the next picture
-      let tall = false;
+      let tall = false, snapX = null, capW = null;
       if (imgW / f.aspect + cap.h > g.typeArea.h + 0.25) {
         imgW = Math.max(1, (g.typeArea.h - cap.h) * f.aspect);
         tall = true;
+        if (plateSnap) {
+          // on the column lines: whole columns wide, from the text's left edge
+          // (from its columns' left edge in the text), caption under it
+          const spanW = (n) => g.field(0, 0, n, 1).w;
+          let limit = imgW;
+          for (let pass = 0; pass < 6; pass++) {
+            let n = cols ?? C;
+            while (n > 1 && spanW(n) > limit + 0.5) n--;
+            if (spanW(n) > limit + 0.5) break;
+            const start = cols === C ? (n <= C - plateStart ? plateStart : C - n) : 0;
+            const sx = g.field(start, 0, 1, 1).x - g.field(0, 0, 1, 1).x;
+            const cw = Math.min(fw - sx, Math.max(spanW(n), Math.min(fw - sx, 200)));
+            const cb = inMargin ? { lines: null, h: 0 } : capBand(f.caption, cw);
+            if (spanW(n) / f.aspect + cb.h <= g.typeArea.h + 0.25) { imgW = spanW(n); snapX = sx; capW = cw; cap = cb; break; }
+            limit = (g.typeArea.h - cb.h) * f.aspect;
+          }
+        }
       }
       const imgH = imgW / f.aspect;
-      return [{ h: imgH + cap.h, imgW, imgH, cap, small: imgW < fw - 0.5, tall }];
+      return [{ h: imgH + cap.h, imgW, imgH, cap, small: imgW < fw - 0.5, tall, snapX, capW }];
     };
     const widthCandidates = (f, occ) => {
       const anchorCol = Math.min(C - 1, Math.floor(((f.wordIdx - cursor) / capacity) * C));
@@ -831,14 +881,15 @@ export function composeDocument(opts = {}) {
           }
         } else {
           const iw = x.fill.imgW ?? fr.w;
-          const imgRect = { x: fr.x + (fr.w - iw) / 2, y: fr.y, w: iw, h: x.fill.imgH };
+          const snapped = x.fill.snapX != null;
+          const imgRect = { x: snapped ? fr.x + x.fill.snapX : fr.x + (fr.w - iw) / 2, y: fr.y, w: iw, h: x.fill.imgH };
           if (f.tint) items.push({ kind: 'block', figure: f.id, rect: imgRect, fill: f.tint });
           // a block of text set by the caller (a pull quote across columns):
           // its aspect is its set size, and it stands where a picture would
           if (f.textBlock) items.push({ kind: 'text', role: f.textBlock.role ?? 'quote', figure: f.id, rect: imgRect, lines: f.textBlock.lines, text: '', style: f.textBlock.style, align: f.textBlock.align, color: f.textBlock.color });
           else items.push({ kind: 'image', rect: imgRect, figure: f.id, href: f.href, seed: f.seed ?? f.id, duotone: f.duotone, fit: f.fit, focal: f.focal });
           if (f.overprint) items.push({ kind: 'block', figure: f.id, rect: imgRect, fill: f.overprint, blend: 'multiply' });
-          if (f.border || (x.fill.small && f.smallFrame !== false)) items.push({ kind: 'frame', figure: f.id, rect: imgRect, width: f.borderWidth ?? 0.5, color: f.borderColor ?? ink ?? '#111' });
+          if (f.border || (x.fill.small && !snapped && f.smallFrame !== false)) items.push({ kind: 'frame', figure: f.id, rect: imgRect, width: f.borderWidth ?? 0.5, color: f.borderColor ?? ink ?? '#111' });
           if (f.bracket) {
             const bw = f.bracketWidth ?? 0.75, bc = f.bracketColor ?? ink ?? '#111';
             items.push({ kind: 'rule', figure: f.id, rect: { x: imgRect.x, y: imgRect.y, w: imgRect.w, h: 0 }, width: bw, color: bc });
@@ -855,7 +906,7 @@ export function composeDocument(opts = {}) {
             items.push({ kind: 'text', role: 'caption', figure: f.id, dir, rect: { x: marginRect.x, y, w: marginRect.w, h: mh }, lines: ml, text: '', style: capStyle, color: f.captionColor });
           } else if (x.fill.cap?.lines) {
             items.push({ kind: 'text', role: 'caption', figure: f.id, dir,
-              rect: { x: fr.x, y: imgRect.y + imgRect.h + CAP_AIR, w: fr.w, h: x.fill.cap.h - CAP_AIR }, lines: x.fill.cap.lines, text: '', style: capStyle, color: f.captionColor });
+              rect: { x: snapped ? imgRect.x : fr.x, y: imgRect.y + imgRect.h + CAP_AIR, w: snapped ? x.fill.capW : fr.w, h: x.fill.cap.h - CAP_AIR }, lines: x.fill.cap.lines, text: '', style: capStyle, color: f.captionColor });
           }
         }
         for (let ci = pc; ci < pc + w; ci++) for (let ri = pr; ri < pr + h; ri++) occupied.add(ci + ':' + ri);
@@ -1027,13 +1078,16 @@ export function composeDocument(opts = {}) {
         const seg = { x: f0.x, y: run.y, w: f0.w, h: run.h };
         if (Math.floor(seg.h / styles.body.lineHeight + 1e-6) >= minLines) segments.push(seg);
       }
+      // a box with another box below it in the same column is interrupted
+      // by a picture: it ends at a sentence's end (cleanBreaks)
+      if (cleanBreaks) segments.forEach((s, k) => { const n = segments[k + 1]; if (n && Math.abs(n.x - s.x) < 0.5 && n.y > s.y) s.cleanEnd = true; });
     }
 
     // Flow the story through this page's segments.
     let consumedParas = [];
     if (paraMode) {
       if (paraQueue.length) {
-        const flowOpts = { mode: bodyAlign === 'justify' ? 'justify' : 'left', minLines: 2, styles, device: paragraphDevice, indentWidth };
+        const flowOpts = { mode: bodyAlign === 'justify' ? 'justify' : 'left', minLines: 2, styles, device: paragraphDevice, indentWidth, clean: cleanBreaks };
         // FOOTNOTES: the notes of every paragraph that ENDS on this page are
         // set at the foot of the page's last text column, above a short
         // hairline, in styles.note (else the caption role). The column is
@@ -1113,14 +1167,19 @@ export function composeDocument(opts = {}) {
           const lh = styles.body.lineHeight;
           const foot = g.typeArea.y + g.typeArea.h;
           const taken = marginTaken;
+          // notes read in number order down the column: a note never stands
+          // above an earlier one, even when its paragraph is in the second
+          // text column and higher on the page
+          let noteFloor = -Infinity;
           for (const sd of flow.sides) {
             const b = flow.boxes[sd.box];
             let y = b.rect.y + sd.slot * lh;
             const level = y;
             for (const [k, it] of sd.side.entries()) {
               const st = it.style ?? styles[it.role] ?? styles.head ?? styles.body;
-              const ls = breakLines(it.text, marginRect.w, st);
+              const ls = breakLines(it.text, marginRect.w, st, it.hyphenate === false ? { hyphenate: false } : undefined);
               const h = ls.length * st.lineHeight;
+              if (it.role === 'note' && y < noteFloor) y = noteFloor;
               let moved = true;
               while (moved) {
                 moved = false;
@@ -1132,6 +1191,7 @@ export function composeDocument(opts = {}) {
               if (k === 0 && Math.abs(y - level) > 0.5) sideMoved.push({ page: pageNo, key: it.key, role: it.role, by: y - level });
               if (taken.some(([t, bt]) => y < bt - 0.25 && t < y + h - 0.25)) sideClashes.push({ page: pageNo, key: it.key, role: it.role, text: it.text.slice(0, 60) });
               taken.push([y, y + h]);
+              if (it.role === 'note') noteFloor = y + h + lh;
               items.push({ kind: 'text', role: it.role, side: true, rect: { x: marginRect.x, y, w: marginRect.w, h },
                 lines: ls, text: '', style: st, align: it.align ?? 'left', color: it.color,
                 dir: direction === 'rtl' ? 'rtl' : undefined });

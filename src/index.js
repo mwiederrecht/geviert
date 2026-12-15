@@ -19,7 +19,7 @@ export { breakParagraph, KP_DEFAULTS } from './linebreak.js';
 export { setHyphenator, getHyphenator, syllablesFrom, breakPoints, HYPHEN_RULES } from './hyphenate.js';
 export { morphologicalBox, GERSTNER_TYPOGRAM } from './box.js';
 export { compoundProgramme, cfield, calign, cbelow, cabove, cwhitespace } from './compound.js';
-export { flowText, flowParagraphs, breakIndented, initialIndents, story } from './flow.js';
+export { flowText, flowParagraphs, breakIndented, initialIndents, story, sentenceEnds, rejoin } from './flow.js';
 export { composeDocument } from './document.js';
 export { justifiedRows } from './gallery.js';
 export { programmes } from './programmes.js';

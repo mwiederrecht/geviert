@@ -66,7 +66,48 @@ export function flowText(text, rects, st) {
 // the airy default; 'indent' sets paragraphs solid, first lines indented one
 // em — except the first paragraph of a sequence and any paragraph following a
 // title, which start flush, as book convention has it.
-export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl = true, minLines = 2, mode = 'left', optimal = true, styles = null, device = 'line', indentWidth = null } = {}) {
+// The ends of sentences in a line of set text: the index just after each
+// sentence's last mark (its stop, closing quotes and brackets, note marks).
+// A stop followed by a lower-case word, or after an abbreviation or an
+// initial, ends no sentence.
+const ABBR = /(^|[\s(])(e\.g|i\.e|etc|vs|cf|mr|mrs|ms|dr|st|no|nos|fig|figs|p|pp|vol|ca|approx|jr|sr|inc|ltd|co|ed|eds|[A-Z])\.$/i;
+const MARKS = '[\\u00B9\\u00B2\\u00B3\\u2070-\\u209F\\uE000-\\uF8FF]*';
+const END_RE = new RegExp(`[.!?…](?:[”’"'\\)\\]]*)${MARKS}(?=\\s|$)`, 'g');
+export function sentenceEnds(line) {
+  const out = [];
+  const s = String(line ?? '');
+  for (const m of s.matchAll(END_RE)) {
+    const p = m.index + m[0].length;
+    const before = s.slice(0, m.index + 1);
+    if (/[.!?…]$/.test(before) && m[0][0] === '.' && ABBR.test(before)) continue;
+    const after = s.slice(p).replace(/^[\s-]+/, '');
+    if (after && /^[a-z]/.test(after)) continue;
+    out.push(p);
+  }
+  return out;
+}
+// Lines of set text back into running text: a line that ends in a hyphen
+// the breaker added ("exam-" + "ple") closes up without it; a real hyphen
+// ("computer-" + "generated") stays. The paragraph's own text decides.
+export function rejoin(lines, source = '') {
+  let out = '';
+  for (const l of lines) {
+    const t = String(l ?? '').trim();
+    if (!t) continue;
+    if (!out) { out = t; continue; }
+    const m = /(\S+)-$/.exec(out);
+    if (m) {
+      const head = m[1], next = t.split(/\s+/)[0];
+      const plain = (head + next).replace(/[-]/g, '');
+      const src = String(source).replace(/[-]/g, '');
+      const added = src.includes(plain) && !src.includes(`${head}-${next}`.replace(/[-]/g, ''));
+      out = added ? out.slice(0, -1) + t : out + t;
+    } else out += ' ' + t;
+  }
+  return out;
+}
+
+export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl = true, minLines = 2, mode = 'left', optimal = true, styles = null, device = 'line', indentWidth = null, clean = null } = {}) {
   const paras = paragraphs.map((p) => (typeof p === 'string' ? { text: p } : p));
   const lh = st.lineHeight;
 
@@ -224,6 +265,27 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
       // Widow: don't push a single last line alone into the next box.
       if (widowControl && lines.length - at - take === 1 && take > 1) take -= 1;
 
+      // A box that a picture interrupts (`rect.cleanEnd`: the next box is the
+      // same column, below the picture) stops at the end of a sentence, never
+      // in the middle of one: the reader should not carry half a sentence
+      // over a picture. At most `clean.lines` lines are left empty for it; the
+      // box keeps at least `clean.minRun` lines; failing that, it runs on.
+      if (clean && b.rect.cleanEnd && at + take < lines.length && bi + 1 < boxes.length) {
+        const cut = cleanCut(para, lines, at, take, b, bi, pi);
+        if (cut) {
+          if (cut.lines) lines = cut.lines;
+          take = cut.take;
+          if (take === 0) {
+            // the whole paragraph opens the next box; the blank before it goes
+            if (b.lines.length && b.lines[b.lines.length - 1] === '') { b.lines.pop(); b.roles.pop(); b.slots.pop(); b.used -= 1; }
+            b.used = b.capacity;
+            bi++;
+            continue;
+          }
+          brokenAt = boxes[bi + 1].rect.w;
+        }
+      }
+
       // Record the initial at the exact box and line where the paragraph starts,
       // and shorten those lines' measure so the letter has its well.
       if (wantIndent && at === 0) b.indents[b.lines.length] = em;
@@ -238,6 +300,8 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
       for (const line of lines.slice(at, at + take)) pushLine(b, line, undefined, 1, false);
       at += take;
       if (at >= lines.length && take > 0) b.flush[b.lines.length - 1] = true;
+      // a box cut at a sentence end takes no more lines
+      if (clean && b.rect.cleanEnd && at < lines.length && take < room) b.used = b.capacity;
       // sideEnd items (a note) stand level with the paragraph's LAST line,
       // where its reference mark is
       if (at >= lines.length && take > 0 && para.sideEnd?.length) sides.push({ box: bi, slot: b.used - 1, side: para.sideEnd });
@@ -251,6 +315,43 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
     }
   }
   return finish(boxes, []);
+
+  // Where a box before a picture may stop: the last sentence end within its
+  // last `clean.lines` lines (a line's end, or inside a line, which is then
+  // cut there and the rest of the paragraph broken again for the next box),
+  // or, when the paragraph starts in this box, before the paragraph.
+  // → { take, lines? } | null
+  function cleanCut(para, lines, at, take, b, bi, pi) {
+    const maxLoss = clean.lines ?? 4;
+    const minRun = clean.minRun ?? 0;
+    const usedText = b.lines.filter((l) => l !== '').length;
+    const nextW = boxes[bi + 1].rect.w;
+    const prev = paras[pi - 1];
+    for (let j = at + take - 1; j >= at && at + take - 1 - j <= maxLoss; j--) {
+      const newTake = j - at + 1;
+      if (usedText + newTake < minRun) break;
+      if (widowControl && newTake < minLines && at > 0) break;
+      if (at === 0 && para.keepFirst && newTake < Math.min(para.keepFirst, lines.length)) break;
+      const ends = sentenceEnds(lines[j]);
+      for (let e = ends.length - 1; e >= 0; e--) {
+        const p = ends[e];
+        const head = lines[j].slice(0, p).trimEnd();
+        const tail = lines[j].slice(p).trim();
+        if (!tail) {
+          // the sentence ends with the line: the rest of the paragraph waits
+          if (widowControl && lines.length - (j + 1) < minLines) continue;
+          return { take: newTake };
+        }
+        const restText = rejoin([tail, ...lines.slice(j + 1)], para.text);
+        const rest = breakLines(restText, nextW, st, { mode, optimal });
+        if (widowControl && rest.length < minLines) continue;
+        return { take: newTake, lines: [...lines.slice(0, j), head, ...rest] };
+      }
+    }
+    // the paragraph starts here: it may open the next box whole
+    if (at === 0 && take <= maxLoss && usedText >= Math.max(minRun, 1) && !prev?.keepWithNext && !prev?.role && !para.keepFirst) return { take: 0 };
+    return null;
+  }
 
   // The remainder of a paragraph that has already begun: it keeps its text but
   // loses its initial (drawn) and its heading behaviour (already honoured),
