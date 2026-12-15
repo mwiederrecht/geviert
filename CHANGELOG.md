@@ -95,6 +95,28 @@ exactly as before (tested).
   caption could overprint the next picture.
 - justifiedRows `raggedLast` only shortens a last row that follows a full one;
   a gallery of a single row still fills the measure.
+- `cleanBreaks: { lines, minRun }`: a text box that a picture interrupts
+  mid-column stops at the last sentence end in its last `lines` lines (never
+  below `minRun`), and the paragraph goes on under the picture. Exported
+  `sentenceEnds(line)` and `rejoin(lines, source)`.
+- `plateSnap` (with `plateStart`): plates and page-high pictures are a whole
+  number of grid columns wide, their sides on column lines.
+- `bandOrder`: a picture across every text column cuts the page into bands;
+  the text reads across the columns above it, then across the columns below.
+- Side items may ask for no hyphenation (`hyphenate: false`); the report
+  lists `sideFar`, side items beside a box away from the margin column.
+
+### Fixed (these change the default layout)
+
+- The optimal line breaker let the last line of a paragraph, and any line of
+  ragged text, fit only by shrinking its spaces; those lines are set at natural
+  spacing, so they ran past the measure. They must now fit as set.
+- A lone end mark (■) never starts a line, in both breakers.
+- Margin notes read in number order down the page. A note with no room under
+  the one before stands at the foot (above any head there) and the earlier
+  notes are lifted; notes no longer overprint each other or a head.
+- Text moving on to a box of another width is rejoined from the paragraph's
+  own text before it is broken again (it printed "exam- ple").
 
 ## [0.1.0] - 2026-07-13
 
