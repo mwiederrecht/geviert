@@ -225,9 +225,10 @@ export function composeDocument(opts = {}) {
         }
         continue;
       }
-      if (q.side?.length && !hasMargin) {
-        const inl = q.side.map((it) => ({ text: it.text, role: it.inlineRole ?? it.role, spaceBefore: 1 }));
+      if ((q.side?.length || q.sideEnd?.length) && !hasMargin) {
+        const inl = [...(q.side ?? []), ...(q.sideEnd ?? [])].map((it) => ({ text: it.text, role: it.inlineRole ?? it.role, spaceBefore: 1 }));
         delete q.side;
+        delete q.sideEnd;
         paras.splice(i + 1, 0, ...inl);
       }
     }

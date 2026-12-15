@@ -140,6 +140,7 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
         if (b.capacity - b.used >= hl.length * k + needBelow) {
           if (para.side?.length) sides.push({ box: bi, slot: b.used, side: para.side });
           for (const line of hl) pushLine(b, line, para.role, k, true);   // titles never justify
+          if (para.sideEnd?.length) sides.push({ box: bi, slot: b.used - k, side: para.sideEnd });
           if (para.rule) b.ruleAfter[b.lines.length - 1] = true;
           placed = true;
           break;
@@ -237,6 +238,9 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
       for (const line of lines.slice(at, at + take)) pushLine(b, line, undefined, 1, false);
       at += take;
       if (at >= lines.length && take > 0) b.flush[b.lines.length - 1] = true;
+      // sideEnd items (a note) stand level with the paragraph's LAST line,
+      // where its reference mark is
+      if (at >= lines.length && take > 0 && para.sideEnd?.length) sides.push({ box: bi, slot: b.used - 1, side: para.sideEnd });
       if (at < lines.length) {
         bi++;
         if (bi < boxes.length && boxes[bi].rect.w !== b.rect.w) {

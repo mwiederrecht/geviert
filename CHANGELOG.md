@@ -22,8 +22,9 @@ exactly as before (tested).
     margin column level with the first line of the paragraph after it, which
     keeps `hangKeep` lines (default 3) in its first column; a run of heads
     hangs together; without a margin column it is an inline head;
-  - `side: [{ text, role }]` on a paragraph sets notes or pull quotes in the
-    margin column level with its first line; side items never overprint (a
+  - `side: [{ text, role }]` on a paragraph sets pull quotes (or anything)
+    in the margin column level with its first line, `sideEnd` (notes) level
+    with its last line, where the reference mark is; side items never overprint (a
     later one drops below by a line); `report.sideMoved` lists the ones that
     could not stand level, `report.sideClashes` the ones that could not
     stand clear;

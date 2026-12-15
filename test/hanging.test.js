@@ -133,3 +133,18 @@ test('flowParagraphs: breakColumn opens the next box, keepTogether never splits,
   assert.ok(s, 'the side item is recorded');
   assert.ok(f3.boxes[s.box].lines.length - f3.boxes[s.box].lines.slice(0, s.slot).length >= 3);
 });
+
+test('sideEnd: a note stands level with the last line of its paragraph, on the page where the paragraph ends', () => {
+  const long = PARA.repeat(6);
+  const story = [{ text: PARA.repeat(10) }, { text: long + 'END', sideEnd: [{ text: '1 The note.', role: 'note' }] }, { text: PARA.repeat(4) }];
+  const r = composeDocument({ ...base, story });
+  noOverlaps(r);
+  const pi = r.pages.findIndex((p) => p.items.some((i) => i.role === 'note'));
+  assert.ok(pi >= 0, 'the note is set');
+  const p = r.pages[pi];
+  const note = p.items.find((i) => i.role === 'note');
+  const endItem = p.items.find((i) => i.kind === 'text' && !i.role && i.lines.some((l) => l.includes('END')));
+  assert.ok(endItem, 'the paragraph ends on the page of its note');
+  const k = endItem.lines.findIndex((l) => l.includes('END'));
+  assert.ok(near(note.rect.y, endItem.rect.y + k * 12, 0.01), 'level with the last line');
+});
