@@ -142,6 +142,10 @@ export function composeDocument(opts = {}) {
   // (Melissa, 14 Dec 2026: "They could have fit much better if they were all
   // the same size, no space in between")
   galleryEvenRows = false,
+  // with galleryUnits: a short last row (two pictures under a row of three)
+  // stands centred under the rows above, when that keeps it on the column
+  // lines, not flush left with an empty cell beside it
+  galleryCenterLast = false,
   // On a page with no text left, pictures may run across the whole type area,
   // margin column included.
   platesFullWidth = false,
@@ -596,6 +600,11 @@ export function composeDocument(opts = {}) {
                 bot = Math.max(bot, h + ch);
               }
               const n = items.length;
+              const skip = (per - n) * cc;
+              if (galleryCenterLast && n < per && skip % 2 === 0) {
+                const dx = g.field(skip / 2, 0, 1, 1).x - g.field(0, 0, 1, 1).x;
+                for (const it of items) { it.x += dx; it.capX += dx; }
+              }
               const spread = n > 1 ? Math.max(...items.map((it) => as[it.i])) / Math.min(...items.map((it) => as[it.i])) : 1;
               if (galleryEvenRows && n > 1 && n === per && spread > 1.03) {
                 const rowW = g.field(0, 0, cc * n, 1).w;

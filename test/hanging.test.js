@@ -215,3 +215,18 @@ test('galleryEvenRows: a pair of different shapes stands at one height, across t
   const plain = imgs(composeDocument({ ...base, story, figures }));
   assert.ok(!near(plain[0].rect.h, plain[1].rect.h, 1), 'without the option the two differ (the test is not trivial)');
 });
+
+test('galleryCenterLast: a short last row stands centred on the column lines', () => {
+  const story = Array.from({ length: 12 }, (_, i) => ({ text: (i === 1 ? 'Fig. C ' : '') + PARA }));
+  const gallery = Array.from({ length: 5 }, () => ({ aspect: 1 }));
+  const figures = [{ id: 'c', anchor: 'Fig. C', sizes: [{ cols: 6, rows: 1 }], gallery, perRow: 3 }];
+  const imgs = (r) => r.pages.flatMap((p) => p.items.filter((i) => i.kind === 'image' && i.figure === 'c'));
+  const on = imgs(composeDocument({ ...base, story, figures, galleryCenterLast: true }));
+  const off = imgs(composeDocument({ ...base, story, figures }));
+  assert.equal(on.length, 5);
+  const g = G8();
+  const lastRow = (xs) => xs.slice(3).map((i) => i.rect.x);
+  const firstX = on[0].rect.x;
+  assert.ok(near(lastRow(on)[0] - firstX, g.field(1, 0, 1, 1).x - g.field(0, 0, 1, 1).x, 0.5), 'moved by one column');
+  assert.ok(near(lastRow(off)[0], off[0].rect.x, 0.5), 'without the option it stands flush left');
+});
