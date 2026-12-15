@@ -53,6 +53,9 @@ exactly as before (tested).
   fit; once the text is all set, the pictures left pack from the head of the
   page in reading order, narrowest width first.
 - Height-fitting a tall picture is offered only when no legal width holds it.
+- Tests: the width model, galleries, keepOrder and caption attachment also on
+  an 8 x 8 modular grid with a hanging column (textSpan 3), with and without
+  margin captions.
 - In the width model a picture too tall for the type area at every legal width
   stands as tall as the page allows, whole, centred and framed (reported as
   `exception: tall`), instead of falling back to the field model, where its

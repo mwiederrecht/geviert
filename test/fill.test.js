@@ -187,3 +187,43 @@ test("keepOrder: pictures never appear before an earlier one", () => {
     assert.ok(!(l.x + l.w <= e.x + 0.01 && l.y < e.y + e.h && e.y < l.y + l.h), `${ids[j]} left of ${ids[i]}`);
   }
 });
+
+// The same rules must hold on any grid, not only two plain columns: here an
+// 8 x 8 modular grid, text in two 3-unit measures, a 2-unit hanging column.
+const G8 = () => grid({ page: { w: 480, h: 690 }, margins: { inner: 30, outer: 32.32, head: 56, tail: 70 }, columns: 8, columnGutter: 10, line: 12, rows: 8, rowGutterLines: 0 });
+for (const marginCaptions of [false, true]) {
+  test(`8 x 8 modular grid (marginCaptions ${marginCaptions}): widths, order, no overlaps, every picture placed`, () => {
+    const story = [];
+    for (let i = 0; i < 18; i++) story.push({ text: (i === 2 ? "See Fig. A here. " : i === 6 ? "And Fig. B too. " : i === 11 ? "Then Fig. C. " : "") + PARA });
+    const figures = [
+      { id: "a", anchor: "Fig. A", aspect: 1.5, caption: "Figure A, a wide one", sizes: [{ cols: 3, rows: 1 }, { cols: 6, rows: 1 }] },
+      { id: "b", anchor: "Fig. B", aspect: 0.8, caption: "Figure B", sizes: [{ cols: 3, rows: 1 }, { cols: 6, rows: 1 }] },
+      { id: "c", anchor: "Fig. C", sizes: [{ cols: 6, rows: 1 }], gallery: [1, 1.3, 0.7, 1].map((aspect, i) => ({ aspect, caption: `Plate ${i + 1}` })) },
+    ];
+    const r = composeDocument({ grid: () => G8(), styles: STYLES, story, figures, seed: "g8", maxPages: 40, figureFit: "width", textSpan: 3, marginCaptions, keepOrder: true, minTextRun: 6, galleryRaggedLast: true });
+    const g = r.pages[0].grid;
+    const w3 = g.field(0, 0, 3, 1).w, w6 = g.field(0, 0, 6, 1).w;
+    const pages = {};
+    for (const [pi, p] of r.pages.entries()) {
+      const ink = p.items.filter((i) => i.kind === "image" || (i.kind === "text" && i.role !== "runningHead" && i.lines?.length))
+        .map((i) => ({ ...i.rect, h: i.kind === "text" ? i.lines.length * (i.style?.lineHeight ?? 12) : i.rect.h, k: i.kind }));
+      for (let a = 0; a < ink.length; a++) for (let b = a + 1; b < ink.length; b++) assert.ok(!overlap(ink[a], ink[b]), `page ${pi}: overlap`);
+      for (const im of p.items.filter((i) => i.kind === "image")) {
+        pages[im.figure] = pi;
+        if (["a", "b"].includes(im.figure)) assert.ok(near(im.rect.w, w3) || near(im.rect.w, w6), `${im.figure} width ${im.rect.w}`);
+      }
+    }
+    for (const id of ["a", "b", "c"]) assert.ok(pages[id] != null, `${id} placed`);
+    // a caption stays with its picture: directly under it, or level with its
+    // top in the hanging column
+    for (const p of r.pages) for (const cap of p.items.filter((i) => i.role === "caption")) {
+      const ims = p.items.filter((i) => i.kind === "image" && i.figure === cap.figure);
+      assert.ok(ims.length, `caption ${cap.figure} on the page of its picture`);
+      const ok = ims.some((im) => (cap.rect.y >= im.rect.y + im.rect.h - 0.5 && cap.rect.y <= im.rect.y + im.rect.h + 2 * 12 + 0.5
+        && cap.rect.x < im.rect.x + im.rect.w && im.rect.x < cap.rect.x + cap.rect.w)
+        || (near(cap.rect.y, im.rect.y, 12) && (cap.rect.x + cap.rect.w <= im.rect.x + 0.5 || cap.rect.x >= im.rect.x + im.rect.w - 0.5)));
+      assert.ok(ok, `caption ${cap.figure} with its picture`);
+    }
+    assert.ok(pages.a <= pages.b && pages.b <= pages.c, "order kept");
+  });
+}
