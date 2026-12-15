@@ -10,7 +10,7 @@ Design* (1981); **KG** is Gerstner, *Designing Programmes* (1964).
 ## [Unreleased]
 
 All additions are opt-in; with the defaults, `composeDocument` lays out
-exactly as before (tested).
+exactly as before (tested), except for the fixes under "Fixed" below.
 
 ### Added
 
