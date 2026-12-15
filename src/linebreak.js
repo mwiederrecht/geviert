@@ -39,6 +39,10 @@ export const KP_DEFAULTS = {
 // and only then does the caller fall back to the greedy breaker. A narrow
 // justified measure — four words to a line — has very few feasible lines, and
 // the first pass often finds no complete path at all.
+// A word that may never start a line: an end mark set after the last word
+// (with any invisible marks a caller wraps words in, Private Use Area).
+export const STICKY = /^[\uE000-\uF8FF]*[■□▪◼][\uE000-\uF8FF]*$/;
+
 export function breakParagraph(text, widthFor, st, opts = {}) {
   const base = { ...KP_DEFAULTS, ...opts };
   for (const factor of [1, 2, 4, 10, 30]) {
@@ -78,6 +82,8 @@ function breakOnce(text, widthFor, st, opts = {}) {
   //   { word: j, head: string|null }   — the line ends after word j-1 (+head)
   const points = [{ word: 0, head: null, hyphen: false }];
   for (let j = 1; j <= words.length; j++) {
+    // an end mark (a lone ■) never starts a line: no break before it
+    if (j < words.length && STICKY.test(words[j])) continue;
     points.push({ word: j, head: null, hyphen: false });         // break at the space
     if (useHyphens && j < words.length) {
       for (const [head] of hyphens[j - 1] ?? []) {
@@ -144,6 +150,9 @@ function breakOnce(text, widthFor, st, opts = {}) {
           const isLast = points[b].word === words.length && !points[b].head;
 
           if (natural - L.gaps * shrinkW > width) continue;      // cannot fit, even shrunk
+          // the last line is set with natural spaces (never justified), and a
+          // ragged line too: it must fit as it is, not only when shrunk
+          if ((isLast || mode !== 'justify') && natural > width + 0.01) continue;
           if (!isLast && natural + L.gaps * stretchW < width * 0.35) continue; // absurdly short
 
           let cost;

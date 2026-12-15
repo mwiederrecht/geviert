@@ -148,3 +148,55 @@ test('sideEnd: a note stands level with the last line of its paragraph, on the p
   const k = endItem.lines.findIndex((l) => l.includes('END'));
   assert.ok(near(note.rect.y, endItem.rect.y + k * 12, 0.01), 'level with the last line');
 });
+
+test('notes near the foot keep their number order and never overlap (round 2, Codex)', () => {
+  // two long notes on paragraphs that end near the foot: the second cannot
+  // stand under the first, so the first is lifted, not overprinted
+  const note = (n) => [{ text: `${n} ` + 'A long note on a reference that runs over many lines of the narrow hanging column. '.repeat(3), role: 'note' }];
+  for (let lead = 30; lead <= 46; lead++) {
+    const story = [{ text: 'Word '.repeat(lead * 9) }, { text: 'One.', sideEnd: note(1) }, { text: 'Two.', sideEnd: note(2) }, { text: PARA.repeat(8) }];
+    const r = composeDocument({ ...base, story });
+    noOverlaps(r);
+    for (const [pi, p] of r.pages.entries()) {
+      const ns = p.items.filter((i) => i.role === 'note').sort((a, b) => a.rect.y - b.rect.y).map((i) => parseInt(i.lines[0], 10));
+      assert.deepEqual(ns, [...ns].sort((a, b) => a - b), `lead ${lead}, page ${pi + 1}: notes read ${ns}`);
+    }
+  }
+});
+
+test('bandOrder: under a picture across both columns, the text reads across above it, then below it', () => {
+  let n = 0;
+  const words = (k) => Array.from({ length: k }, () => `w${String(n++).padStart(5, '0')}`).join(' ');
+  const story = Array.from({ length: 24 }, (_, i) => ({ text: (i === 3 ? 'Fig. W ' : '') + words(40) + '.' }));
+  const figures = [{ id: 'w', anchor: 'Fig. W', aspect: 2.4, sizes: [{ cols: 6, rows: 1 }] }];
+  const firstOf = (it) => Math.min(...it.lines.join(' ').match(/w\d{5}/g).map((t) => +t.slice(1)));
+  const lastOf = (it) => Math.max(...it.lines.join(' ').match(/w\d{5}/g).map((t) => +t.slice(1)));
+  const midPages = (r) => r.pages.filter((p) => {
+    const im = p.items.find((i) => i.kind === 'image');
+    if (!im) return false;
+    const body = p.items.filter((i) => i.kind === 'text' && !i.role && /w\d{5}/.test(i.lines.join(' ')));
+    return body.some((b) => b.rect.y < im.rect.y) && body.some((b) => b.rect.y > im.rect.y + im.rect.h);
+  });
+  const inOrder = (p) => {
+    const im = p.items.find((i) => i.kind === 'image');
+    const body = p.items.filter((i) => i.kind === 'text' && !i.role && /w\d{5}/.test(i.lines.join(' ')));
+    const above = body.filter((b) => b.rect.y < im.rect.y), below = body.filter((b) => b.rect.y > im.rect.y + im.rect.h);
+    return Math.max(...above.map(lastOf)) < Math.min(...below.map(firstOf));
+  };
+  const banded = composeDocument({ ...base, story, figures, bandOrder: true });
+  noOverlaps(banded);
+  const mid = midPages(banded);
+  assert.ok(mid.length > 0, 'the picture stands mid-page (the test is not trivial)');
+  for (const p of mid) assert.ok(inOrder(p), 'all the text above the picture comes before the text below it');
+  const plain = composeDocument({ ...base, story, figures });
+  assert.ok(midPages(plain).some((p) => !inOrder(p)), 'without bandOrder the first column runs on past the picture');
+});
+
+test('notes lifted to keep their order never land on a head in the margin (Codex round 2)', () => {
+  const note = (n) => [{ text: `${n} ` + 'A long note on a reference that runs over many lines of the narrow hanging column. '.repeat(3), role: 'note' }];
+  for (let lead = 26; lead <= 46; lead++) {
+    const story = [{ text: 'Word '.repeat(lead * 9) }, { text: 'A head here', hang: true, key: 'h1' }, { text: 'One.', sideEnd: note(1) }, { text: 'Two.', sideEnd: note(2) }, { text: PARA.repeat(8) }];
+    const r = composeDocument({ ...base, story });
+    noOverlaps(r);
+  }
+});

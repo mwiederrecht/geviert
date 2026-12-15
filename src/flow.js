@@ -98,6 +98,8 @@ export function rejoin(lines, source = '') {
     const m = /(\S+)-$/.exec(out);
     if (m) {
       const head = m[1], next = t.split(/\s+/)[0];
+      // a hyphen with a space after it in the text ("pre- and post-war")
+      if (String(source).includes(`${head}- ${next}`)) { out += ' ' + t; continue; }
       const plain = (head + next).replace(/[-]/g, '');
       const src = String(source).replace(/[-]/g, '');
       const added = src.includes(plain) && !src.includes(`${head}-${next}`.replace(/[-]/g, ''));
@@ -309,7 +311,7 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
         bi++;
         if (bi < boxes.length && boxes[bi].rect.w !== b.rect.w) {
           // re-break the remainder at the new measure
-          lines = lines.slice(0, at).concat(breakLines(lines.slice(at).join(' '), boxes[bi].rect.w, st, { mode, optimal }));
+          lines = lines.slice(0, at).concat(breakLines(rejoin(lines.slice(at), para.text), boxes[bi].rect.w, st, { mode, optimal }));
         }
       }
     }

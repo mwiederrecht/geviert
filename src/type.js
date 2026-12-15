@@ -43,7 +43,7 @@ const METRICS = {
 };
 
 import { getHyphenator, breakPoints, HYPHEN_RULES } from './hyphenate.js';
-import { breakParagraph as breakParagraphOptimal } from './linebreak.js';
+import { breakParagraph as breakParagraphOptimal, STICKY } from './linebreak.js';
 
 const BOLD_FACTOR = 1.06; // bold cuts run a touch wider
 
@@ -184,6 +184,14 @@ function breakGreedy(text, widthFor, st, { hyphenate = true, rules = HYPHEN_RULE
     const width = widthFor(lines.length);
     const candidate = line ? line + ' ' + w : w;
     if (!line || measure(candidate, st) <= width) { line = candidate; continue; }
+    // an end mark never starts a line: the last word goes down with it
+    if (STICKY.test(w) && line.includes(' ')) {
+      const cut = line.lastIndexOf(' ');
+      lines.push(line.slice(0, cut));
+      line = line.slice(cut + 1) + ' ' + w;
+      ladder = 0;
+      continue;
+    }
 
     // The word does not fit. Try to hyphenate it into the room that remains.
     let placed = false;

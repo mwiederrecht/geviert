@@ -174,3 +174,35 @@ test('setGreedyBreaker: fast path serves greedy only, and null falls through', (
     setGreedyBreaker(null);
   }
 });
+
+test('the last line of a paragraph fits at natural spacing (round 2: captions ran into the next column)', () => {
+  const st = style(6.5, 2.5);
+  const text = 'What we are looking at number 76, 2022. A web app';
+  const w = measure(text, st) - 4; // the whole fits only with its spaces shrunk
+  for (const mode of ['left', 'justify']) {
+    const lines = breakLines(text, w, st, { mode });
+    for (const l of lines) assert.ok(measure(l, st) <= w + 0.01, `${mode}: "${l}" is ${measure(l, st).toFixed(1)} wide in ${w.toFixed(1)}`);
+  }
+});
+
+test('an end mark never starts a line (round 2: a lone ■ on the last line)', () => {
+  const st = style(9, 3);
+  const body = 'The essay closes on a line that fills its measure exactly';
+  const w = measure(body, st) + 0.5; // the words fit; the mark does not
+  for (const optimal of [true, false]) {
+    const lines = breakLines(body + ' ■', w, st, { optimal, mode: 'left' });
+    assert.ok(!lines.some((l) => l.startsWith('■')), `optimal ${optimal}: ${JSON.stringify(lines)}`);
+    assert.equal(lines.join(' '), body + ' ■');
+    for (const l of lines) assert.ok(measure(l, st) <= w + 0.01);
+  }
+});
+
+test('an end mark wrapped in invisible marks still never starts a line', () => {
+  const st = style(9, 3);
+  const body = 'The essay closes on a line that fills its measure exactly';
+  const w = measure(body, st) + 0.5;
+  for (const optimal of [true, false]) {
+    const lines = breakLines(body + ' ■', w, st, { optimal, mode: 'left' });
+    assert.ok(!lines.some((l) => /^[-]*■/.test(l)), `optimal ${optimal}: ${JSON.stringify(lines)}`);
+  }
+});

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { flowParagraphs, sentenceEnds, rejoin, style } from '../src/index.js';
+import { flowParagraphs, sentenceEnds, rejoin, style, breakLines, setHyphenator } from '../src/index.js';
 
 // Round 2 of the Artist and Computer book (16 Dec 2026): a text box that a
 // picture interrupts mid-column stops at the end of a sentence.
@@ -48,4 +48,24 @@ test('a box keeps its run: it never cuts below minRun or past `lines`', () => {
   const early = 'Short one here. ' + one;
   const r2 = flowParagraphs([{ text: early }], [above, below], S, { optimal: false, clean: { lines: 6, minRun: 5 } });
   assert.ok(r2.boxes[0].lines.filter(Boolean).length >= 5);
+});
+
+test('text moving to a box of another width keeps hyphenated words whole', () => {
+  // Codex review, round 2: the rest of a paragraph was joined with spaces
+  // before it was broken again for a wider box, so a word the narrow measure
+  // had hyphenated came out as "exam- ple"
+  setHyphenator((w) => (w.length < 8 ? [w] : w.match(/.{1,4}/g)));
+  try {
+    const long = 'Generative algorithmically constructed compositions demonstrate extraordinarily complicated interrelationships between programmers and their unquestionably overwhelming representations proliferating internationally throughout contemporary installations and exhibitions everywhere.';
+    const narrow = breakLines(long, 100, S);
+    assert.ok(narrow.slice(2).some((l) => /[a-z]-$/.test(l)), 'the narrow measure hyphenates the rest (the test is not trivial)');
+    const r = flowParagraphs([{ text: long }], [{ x: 0, y: 0, w: 100, h: 12 * 2 }, { x: 0, y: 100, w: 400, h: 12 * 20 }], S, { optimal: false });
+    const lines = r.boxes.flatMap((b) => b.lines.filter(Boolean));
+    for (const l of lines) assert.ok(!/[a-z]- [a-z]/.test(l), `a broken word inside a line: "${l}"`);
+    assert.equal(rejoin(lines, long), long);
+  } finally { setHyphenator(null); }
+});
+
+test('rejoin keeps a hyphen that has a space after it in the text ("pre- and post-war")', () => {
+  assert.equal(rejoin(['pre-', 'and post-war art'], 'in pre- and post-war art'), 'pre- and post-war art');
 });

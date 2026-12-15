@@ -144,6 +144,10 @@ export function composeDocument(opts = {}) {
   // sentence: { lines: most lines left empty for it, minRun: least lines the
   // box keeps }. null = off. (See flowParagraphs' `clean`.)
   cleanBreaks = null,
+  // a picture across every text column cuts the page into bands: the text
+  // reads across the columns above it, then across the columns below it
+  // (false: each column top to foot, past the picture, as before)
+  bandOrder = false,
   // A plate (a page of its own) as wide as a whole number of grid columns,
   // its edges on the column lines; a plate of the text columns' width or
   // less starts at the text columns' left edge (`plateStart`, a column).
@@ -299,6 +303,10 @@ export function composeDocument(opts = {}) {
   const pages = [];
   const sideClashes = [];
   const sideMoved = [];
+  // side items beside a paragraph that stands in a text column away from the
+  // margin column (a head for the second column, set in the margin beside the
+  // first): reported, so the caller may set them in the text instead
+  const sideFar = [];
   const captionsCut = [];
   const contentsAcc = [];  // chapters and heads, with the page each landed on
   let chapterCur = null;   // the current chapter, for running heads
@@ -1078,9 +1086,24 @@ export function composeDocument(opts = {}) {
         const seg = { x: f0.x, y: run.y, w: f0.w, h: run.h };
         if (Math.floor(seg.h / styles.body.lineHeight + 1e-6) >= minLines) segments.push(seg);
       }
+      // the reading index of a box's text column
+      const col = (seg) => order.findIndex((c) => Math.abs(g.field(c, 0, span, 1).x - seg.x) < 0.5);
+      if (bandOrder && order.length > 1) {
+        const lo = Math.min(...order), hi = Math.max(...order) + span;
+        const cuts = chosen.placed.filter((x) => x.c <= lo && x.c + x.w >= hi).map((x) => g.field(x.c, x.r, x.w, x.h).y);
+        if (cuts.length) {
+          const band = (seg) => cuts.filter((y) => y < seg.y + 0.25).length;
+          segments.sort((a, b) => band(a) - band(b) || col(a) - col(b) || a.y - b.y);
+        }
+      }
       // a box with another box below it in the same column is interrupted
       // by a picture: it ends at a sentence's end (cleanBreaks)
-      if (cleanBreaks) segments.forEach((s, k) => { const n = segments[k + 1]; if (n && Math.abs(n.x - s.x) < 0.5 && n.y > s.y) s.cleanEnd = true; });
+      // (in band order: the last box above a band, whose text goes on under
+      // the picture in the first column)
+      if (cleanBreaks) segments.forEach((s, k) => {
+        const n = segments[k + 1];
+        if (n && ((Math.abs(n.x - s.x) < 0.5 && n.y > s.y) || (bandOrder && col(n) < col(s) && n.y > s.y + s.h - 0.5))) s.cleanEnd = true;
+      });
     }
 
     // Flow the story through this page's segments.
@@ -1171,8 +1194,11 @@ export function composeDocument(opts = {}) {
           // above an earlier one, even when its paragraph is in the second
           // text column and higher on the page
           let noteFloor = -Infinity;
+          const pageNotes = []; // [item, index in taken] of the notes set so far
+          const nearX = g.field(colOffset > 0 ? colOffset : colLimit - colStep, 0, colStep, 1).x;
           for (const sd of flow.sides) {
             const b = flow.boxes[sd.box];
+            if (Math.abs(b.rect.x - nearX) > 1) for (const it of sd.side) if (it.key) sideFar.push({ page: pageNo, key: it.key, role: it.role });
             let y = b.rect.y + sd.slot * lh;
             const level = y;
             for (const [k, it] of sd.side.entries()) {
@@ -1185,6 +1211,41 @@ export function composeDocument(opts = {}) {
                 moved = false;
                 for (const [t, bt] of taken) if (y < bt && t < y + h) { y = bt + lh; moved = true; }
               }
+              // a note with no room under the note before it stands at the
+              // foot, and the notes above are lifted to keep the order
+              if (it.role === 'note' && y + h > foot + 0.25) {
+                // at the foot, or above whatever else stands there (a head)
+                const noteAt = new Set(pageNotes.map(([, ti]) => ti));
+                y = foot - h;
+                for (let moved = true; moved;) {
+                  moved = false;
+                  for (const [j, [t, bt]] of taken.entries()) {
+                    if (noteAt.has(j)) continue;
+                    if (y < bt - 0.25 && t < y + h - 0.25) { y = t - lh - h; moved = true; }
+                  }
+                }
+                y = Math.max(g.typeArea.y, y);
+                let bottom = y - lh;
+                const lifted = new Set();
+                for (let q = pageNotes.length - 1; q >= 0; q--) {
+                  const [pn, ti] = pageNotes[q];
+                  if (pn.rect.y + pn.rect.h <= bottom + 0.25) break;
+                  // above anything else already in the margin (a head, a quote)
+                  let ny = bottom - pn.rect.h;
+                  for (let moved = true; moved;) {
+                    moved = false;
+                    for (const [j, [t, bt]] of taken.entries()) {
+                      if (j === ti || lifted.has(j)) continue;
+                      if (ny < bt - 0.25 && t < ny + pn.rect.h - 0.25) { ny = t - lh - pn.rect.h; moved = true; }
+                    }
+                  }
+                  if (ny < g.typeArea.y - 0.25) sideClashes.push({ page: pageNo, key: undefined, role: 'note', text: pn.lines.join(' ').slice(0, 60) });
+                  pn.rect.y = Math.max(g.typeArea.y, ny);
+                  taken[ti] = [pn.rect.y, pn.rect.y + pn.rect.h];
+                  lifted.add(ti);
+                  bottom = pn.rect.y - lh;
+                }
+              }
               if (y + h > foot + 0.25) y = Math.max(g.typeArea.y, foot - h);
               // the first item beside a line belongs level with it; one that
               // had to move is reported (the caller may set it otherwise)
@@ -1192,9 +1253,11 @@ export function composeDocument(opts = {}) {
               if (taken.some(([t, bt]) => y < bt - 0.25 && t < y + h - 0.25)) sideClashes.push({ page: pageNo, key: it.key, role: it.role, text: it.text.slice(0, 60) });
               taken.push([y, y + h]);
               if (it.role === 'note') noteFloor = y + h + lh;
-              items.push({ kind: 'text', role: it.role, side: true, rect: { x: marginRect.x, y, w: marginRect.w, h },
+              const sideItem = { kind: 'text', role: it.role, side: true, rect: { x: marginRect.x, y, w: marginRect.w, h },
                 lines: ls, text: '', style: st, align: it.align ?? 'left', color: it.color,
-                dir: direction === 'rtl' ? 'rtl' : undefined });
+                dir: direction === 'rtl' ? 'rtl' : undefined };
+              items.push(sideItem);
+              if (it.role === 'note') pageNotes.push([sideItem, taken.length - 1]);
               y += h + lh;
             }
           }
@@ -1258,6 +1321,7 @@ export function composeDocument(opts = {}) {
   const report = {
     sideClashes,
     sideMoved,
+    sideFar,
     captionsCut,
     fits: !textLeft() && figs.every((f) => f.placed),
     leftoverWords: words.length - cursor,
