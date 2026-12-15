@@ -99,7 +99,8 @@ export function rejoin(lines, source = '') {
     if (m) {
       const head = m[1], next = t.split(/\s+/)[0];
       // a hyphen with a space after it in the text ("pre- and post-war")
-      if (String(source).includes(`${head}- ${next}`)) { out += ' ' + t; continue; }
+      const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (new RegExp(`${esc(head)}-[\uE000-\uF8FF]*\\s+[\uE000-\uF8FF]*${esc(next)}`).test(String(source))) { out += ' ' + t; continue; }
       const plain = (head + next).replace(/[-]/g, '');
       const src = String(source).replace(/[-]/g, '');
       const added = src.includes(plain) && !src.includes(`${head}-${next}`.replace(/[-]/g, ''));

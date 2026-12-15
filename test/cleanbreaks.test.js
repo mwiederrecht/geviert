@@ -69,3 +69,8 @@ test('text moving to a box of another width keeps hyphenated words whole', () =>
 test('rejoin keeps a hyphen that has a space after it in the text ("pre- and post-war")', () => {
   assert.equal(rejoin(['pre-', 'and post-war art'], 'in pre- and post-war art'), 'pre- and post-war art');
 });
+
+test('rejoin keeps the space after a suspended hyphen with two spaces or an invisible mark (Codex round 3)', () => {
+  assert.equal(rejoin(['pre-', 'and post-war'], 'pre-  and post-war'), 'pre- and post-war');
+  assert.equal(rejoin(['pre-', 'and post-war'], 'pre- and post-war'), 'pre- and post-war');
+});
