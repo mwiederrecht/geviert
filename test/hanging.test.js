@@ -200,3 +200,18 @@ test('notes lifted to keep their order never land on a head in the margin (Codex
     noOverlaps(r);
   }
 });
+
+test('galleryEvenRows: a pair of different shapes stands at one height, across the full width', () => {
+  const story = Array.from({ length: 12 }, (_, i) => ({ text: (i === 1 ? 'Fig. E ' : '') + PARA }));
+  const gallery = [{ aspect: 1.5 }, { aspect: 0.7 }];
+  const figures = [{ id: 'e', anchor: 'Fig. E', sizes: [{ cols: 6, rows: 1 }], gallery, perRow: 2 }];
+  const imgs = (r) => r.pages.flatMap((p) => p.items.filter((i) => i.kind === 'image' && i.figure === 'e'));
+  const even = imgs(composeDocument({ ...base, story, figures, galleryEvenRows: true }));
+  assert.equal(even.length, 2);
+  assert.ok(near(even[0].rect.h, even[1].rect.h, 0.01), `heights ${even.map((i) => i.rect.h.toFixed(1))}`);
+  const g = G8();
+  const left = Math.min(...even.map((i) => i.rect.x)), right = Math.max(...even.map((i) => i.rect.x + i.rect.w));
+  assert.ok(near(right - left, g.field(0, 0, 6, 1).w, 0.5), 'the row spans the six columns');
+  const plain = imgs(composeDocument({ ...base, story, figures }));
+  assert.ok(!near(plain[0].rect.h, plain[1].rect.h, 1), 'without the option the two differ (the test is not trivial)');
+});

@@ -137,6 +137,11 @@ export function composeDocument(opts = {}) {
   // Galleries in whole grid units: each picture of a row the same width (a
   // whole number of columns), its own height, its caption under it.
   galleryUnits = false,
+  // with galleryUnits: a row of pictures of different shapes stands at one
+  // height, each as wide as its shape asks, the row across its full width
+  // (Melissa, 14 Dec 2026: "They could have fit much better if they were all
+  // the same size, no space in between")
+  galleryEvenRows = false,
   // On a page with no text left, pictures may run across the whole type area,
   // margin column included.
   platesFullWidth = false,
@@ -589,6 +594,21 @@ export function composeDocument(opts = {}) {
                 items.push({ i: k, x: x0 + (cw - w) / 2, y, w, h, small: w < cw - 0.5, capW: cw, capX: x0 });
                 rh = Math.max(rh, h);
                 bot = Math.max(bot, h + ch);
+              }
+              const n = items.length;
+              const spread = n > 1 ? Math.max(...items.map((it) => as[it.i])) / Math.min(...items.map((it) => as[it.i])) : 1;
+              if (galleryEvenRows && n > 1 && n === per && spread > 1.03) {
+                const rowW = g.field(0, 0, cc * n, 1).w;
+                let H = (rowW - gGut * (n - 1)) / items.reduce((t, it) => t + as[it.i], 0);
+                // never wider than a picture's pixels allow
+                for (const it of items) { const mw = f.gallery[it.i].maxWidth; if (mw) H = Math.min(H, mw / as[it.i]); }
+                let x = 0;
+                rh = H; bot = H;
+                for (const it of items) {
+                  it.w = H * as[it.i]; it.h = H; it.x = x; it.small = false; it.capX = x; it.capW = it.w;
+                  bot = Math.max(bot, H + capBand(f.gallery[it.i].caption, it.w).h);
+                  x += it.w + gGut;
+                }
               }
               rows.push({ y, h: rh, band: bot - rh, items });
               y += bot + gGut;

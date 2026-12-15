@@ -14,6 +14,7 @@ exactly as before (tested), except for the fixes under "Fixed" below.
 
 ### Added
 
+- `galleryEvenRows` (with `galleryUnits`): a row of pictures of different shapes stands at one height, each as wide as its shape, the row across the full width of the group (no picture wider than its pixels allow). Off by default.
 - **The hanging column** (all opt-in, for modular grids whose spare grid
   columns stand beside the text):
   - `marginSide: 'left' | 'right'` keeps the margin column on one side of
