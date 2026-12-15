@@ -14,6 +14,38 @@ exactly as before (tested).
 
 ### Added
 
+- **The hanging column** (all opt-in, for modular grids whose spare grid
+  columns stand beside the text):
+  - `marginSide: 'left' | 'right'` keeps the margin column on one side of
+    every page (default `'outer'`, mirrored at the spine as before);
+  - a paragraph with `hang: true` (a head) leaves the flow and stands in the
+    margin column level with the first line of the paragraph after it, which
+    keeps `hangKeep` lines (default 3) in its first column; a run of heads
+    hangs together; without a margin column it is an inline head;
+  - `side: [{ text, role }]` on a paragraph sets notes or pull quotes in the
+    margin column level with its first line; side items never overprint (a
+    later one drops below by a line); `report.sideMoved` lists the ones that
+    could not stand level, `report.sideClashes` the ones that could not
+    stand clear;
+  - `reserve: [{ page, c, r, w, h }]` keeps fields free of text and pictures
+    (a title box set by the caller); side items keep clear of it too.
+- **Paragraph controls** in `flowParagraphs`: `breakColumn` (opens the next
+  box), `keepTogether` (never split unless longer than a box), `keepFirst: n`
+  (the first box a paragraph enters holds at least n of its lines);
+  keep-with-next now honours the next paragraph's `keepFirst`.
+- **Hand placement**: a figure with `page: n` comes due on page n of the
+  document (or when the text ends); `plate: true` gives a figure a page of its
+  own, as large as the type area holds it, caption under it (never on a page
+  with reserved fields).
+- **`galleryUnits: true`**: galleries in whole grid units: each picture of a
+  row the same whole number of columns wide, its own height, its caption
+  under it; `perRow` on the figure fixes the count; a figure-level `caption`
+  stands under the whole group. A picture whose pixels cannot fill its cell
+  stands at its own size, centred and framed.
+- **`platesFullWidth: true`**: on a page with no text left, a picture may
+  span the whole type area, margin column included.
+- **`textBlock`** on a figure: a block of set text (a pull quote across the
+  columns) placed exactly as a picture of its size.
 - **`figureFit: 'width'`** in `composeDocument`: a picture is always as wide
   as the text columns it spans (MB p.63: "the width of the pictures must match
   that of the columns of text"), its height follows from its proportions, and

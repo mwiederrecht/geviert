@@ -81,6 +81,10 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
   const boxes = rects.map((rect) => ({ rect, lines: [], indents: [], flush: [], roles: [], slots: [], ruleAfter: [], used: 0, capacity: Math.max(0, Math.floor(rect.h / lh + 1e-6)) }));
   // Where dropped initials actually landed: box index, line index, letter.
   const initials = [];
+  // Side items (a hanging head, a pull quote) belong to a paragraph's first
+  // line: where that line landed, box and slot, for the caller to set them in
+  // the margin column level with it.
+  const sides = [];
 
   let bi = 0;
   let carry = null; // {para, lines, at} continuation
@@ -97,6 +101,11 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
   for (let pi = 0; pi < paras.length; pi++) {
     const para = paras[pi];
     if (bi >= boxes.length) return finish(boxes, paras.slice(pi));
+    // a forced column break: the paragraph opens the next box
+    if (!carry && para.breakColumn && boxes[bi].used > 0) {
+      bi++;
+      if (bi >= boxes.length) return finish(boxes, paras.slice(pi));
+    }
     if (!carry) {
       const defaultGap = device === 'indent' ? 0 : 1;
       const n = para.spaceBefore === false ? 0
@@ -127,8 +136,9 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
         const hl = breakLines(para.text, b.rect.w, rst, { mode: 'left', optimal });
         const next = paras[pi + 1];
         const needBelow = para.keepWithNext
-          ? 1 + Math.max(keep, next?.initial?.lines ?? 0) : 0;
+          ? 1 + Math.max(keep, next?.initial?.lines ?? 0, next?.keepFirst ?? 0) : 0;
         if (b.capacity - b.used >= hl.length * k + needBelow) {
+          if (para.side?.length) sides.push({ box: bi, slot: b.used, side: para.side });
           for (const line of hl) pushLine(b, line, para.role, k, true);   // titles never justify
           if (para.rule) b.ruleAfter[b.lines.length - 1] = true;
           placed = true;
@@ -171,12 +181,17 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
         // Keep enough of the next paragraph that IT can start here too: if it
         // opens with a dropped initial, that means the initial's full depth.
         const next = paras[pi + 1];
-        const needBelow = Math.max(keep, next?.initial?.lines ?? 0);
+        const needBelow = Math.max(keep, next?.initial?.lines ?? 0, next?.keepFirst ?? 0);
         const need = lines.length + 1 + needBelow;
         if (room < need) { bi++; continue; }
       }
       // Orphan: don't leave a single first line at the foot.
       if (widowControl && at === 0 && lines.length > 1 && room === 1) { bi++; continue; }
+      // keepFirst: the first box this paragraph enters holds at least that
+      // many of its lines (a hanging head keeps three lines with it)
+      if (at === 0 && para.keepFirst && room < Math.min(para.keepFirst, lines.length) && room < b.capacity) { bi++; continue; }
+      // keepTogether: never split, unless it is longer than a whole box
+      if (at === 0 && para.keepTogether && room < lines.length && lines.length <= b.capacity && room < b.capacity) { bi++; continue; }
 
       // A dropped initial sinks `init.lines` deep. If that many lines will not
       // fit here, the letter would hang below the last line and into the
@@ -211,6 +226,7 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
       // Record the initial at the exact box and line where the paragraph starts,
       // and shorten those lines' measure so the letter has its well.
       if (wantIndent && at === 0) b.indents[b.lines.length] = em;
+      if (at === 0 && para.side?.length) sides.push({ box: bi, slot: b.used, side: para.side });
       if (init && at === 0 && !initialRecorded) {
         initialRecorded = true;
         // `slot` is the vertical offset in body lines — NOT the array index,
@@ -239,7 +255,7 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
     const text = remainingLines.join(' ');
     // Nothing of this paragraph was set: it moves whole, initial and all.
     if (linesPlaced === 0 && !initialDrawn) return { ...para, text };
-    const { initial, keepWithNext, ...rest } = para;
+    const { initial, keepWithNext, side, keepFirst, keepTogether, breakColumn, ...rest } = para;
     return { ...rest, text, spaceBefore: false, continued: true };
   }
 
@@ -257,6 +273,7 @@ export function flowParagraphs(paragraphs, rects, st, { keep = 2, widowControl =
                  ruleAfter: b.ruleAfter };
       }),
       initials,
+      sides,
       overflow: overflowText || null,
       overflowWords: overflowText ? overflowText.split(/\s+/).filter(Boolean).length : 0,
       overflowParagraphs: leftover,

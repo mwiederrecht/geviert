@@ -124,6 +124,22 @@ export function composeDocument(opts = {}) {
   // pictures appear in the order of the text: once one waits for a later
   // page, every picture after it waits too (fig. 3 never before figs. 1-2)
   keepOrder = false,
+  // Where the spare (margin) grid columns stand: 'outer' (the fore edge,
+  // mirrored at the spine, the default), or 'left' / 'right' on every page.
+  marginSide = 'outer',
+  // Fields kept free of text and pictures: [{ page, c, r, w, h }], page
+  // counted from 1 within this document (a name box on the opener).
+  reserve = [],
+  // A paragraph marked `hang` (a head) is set in the margin column level with
+  // the first line of the paragraph after it, which keeps at least this many
+  // lines with it. Without a margin column it stays an inline head.
+  hangKeep = 3,
+  // Galleries in whole grid units: each picture of a row the same width (a
+  // whole number of columns), its own height, its caption under it.
+  galleryUnits = false,
+  // On a page with no text left, pictures may run across the whole type area,
+  // margin column included.
+  platesFullWidth = false,
 } = opts;
   // `story` may be a string (one continuous flow) or an array of paragraphs
   // ({ text, keepWithNext } | string) — the latter gets paragraph spacing,
@@ -180,6 +196,43 @@ export function composeDocument(opts = {}) {
     }
     return q;
   }) : null;
+  // Hanging heads and side items. With a margin column, a `hang` paragraph
+  // leaves the flow and becomes a side item of the paragraph after it (set in
+  // the margin, level with that paragraph's first line, which then keeps
+  // `hangKeep` lines in its first box). Without one, a hanging head stays an
+  // inline head, and side items become paragraphs after their paragraph.
+  if (paraMode) {
+    const g0 = makeGrid(1, 'right');
+    const C0 = g0.columns.length, st0 = Math.max(1, Math.min(textSpan, C0));
+    const hasMargin = C0 - Math.floor(C0 / st0) * st0 > 0;
+    // from the end, so a run of heads (a head and a subhead) all hang
+    // beside the paragraph after them, in order
+    for (let i = paras.length - 1; i >= 0; i--) {
+      const q = paras[i];
+      if (q.hang) {
+        const next = paras[i + 1];
+        if (hasMargin && next && !next.hang) {
+          next.side = [{ text: q.text, role: q.hangRole ?? 'sidehead', key: q.key }, ...(next.side ?? [])];
+          next.keepFirst = Math.max(next.keepFirst ?? 0, hangKeep);
+          if (q.pageBreak) next.pageBreak = true;
+          if (q.breakColumn) next.breakColumn = true;
+          if (next.spaceBefore === undefined && q.spaceBefore !== undefined) next.spaceBefore = q.spaceBefore;
+          paras.splice(i, 1);
+        } else {
+          delete q.hang;
+          q.keepWithNext = true;
+          q.role = q.role ?? 'head';
+        }
+        continue;
+      }
+      if (q.side?.length && !hasMargin) {
+        const inl = q.side.map((it) => ({ text: it.text, role: it.inlineRole ?? it.role, spaceBefore: 1 }));
+        delete q.side;
+        paras.splice(i + 1, 0, ...inl);
+      }
+    }
+  }
+
   // Footnotes: numbered across the book, their superscript markers appended to
   // the paragraph text BEFORE anything is measured, so the marks break and
   // justify like any other glyphs. The notes themselves are set at the foot of
@@ -229,8 +282,14 @@ export function composeDocument(opts = {}) {
     }
     return { ...f, id: f.id ?? `fig-${i + 1}`, wordIdx, placed: null };
   }).sort((a, b) => a.wordIdx - b.wordIdx);
+  // A figure with `page` (counted from 1 in this document) comes due on that
+  // page whatever its anchor says: a hand placement.
+  const pinned = figs.filter((f) => f.page != null);
 
   const pages = [];
+  const sideClashes = [];
+  const sideMoved = [];
+  const captionsCut = [];
   const contentsAcc = [];  // chapters and heads, with the page each landed on
   let chapterCur = null;   // the current chapter, for running heads
   let cursor = 0;         // words consumed
@@ -238,13 +297,16 @@ export function composeDocument(opts = {}) {
   let figPtr = 0;
 
   const textLeft = () => (paraMode ? (paraQueue.length > 0 || si < sections.length - 1) : cursor < words.length);
-  while ((textLeft() || figPtr < figs.length || pending.length) && pages.length < maxPages) {
+  while ((textLeft() || figPtr < figs.length || pending.length || pinned.length) && pages.length < maxPages) {
     const pageNo = (folio ? folio.start : 1) + pages.length;
     const side = pageNo % 2 === 1 ? 'right' : 'left';
     const g = makeGrid(pageNo, side);
     const C = g.columns.length, R = g.rows.length;
     const rand = new Rand(`doc:${seed}:page:${pageNo}`);
     const occupied = new Set(); // "c:r"
+    for (const z of reserve) if (z.page === pages.length + 1) {
+      for (let c = z.c; c < z.c + z.w; c++) for (let r = z.r; r < z.r + z.h; r++) occupied.add(c + ':' + r);
+    }
     const items = [];
 
     // Title band on page 1.
@@ -273,7 +335,12 @@ export function composeDocument(opts = {}) {
     const sectionCap = paraMode
       ? Math.min(capacity, paraQueue.reduce((a, q) => a + (q.text ?? '').split(/\s+/).filter(Boolean).length, 0))
       : capacity;
-    while (figPtr < figs.length && figs[figPtr].wordIdx < cursor + sectionCap) due.push(figs[figPtr++]);
+    while (figPtr < figs.length && figs[figPtr].wordIdx < cursor + sectionCap) {
+      const f = figs[figPtr++];
+      if (f.page == null) due.push(f);
+    }
+    // (once the text is all set, a figure pinned past the end comes due at once)
+    for (let k = 0; k < pinned.length; k++) if (pinned[k].page <= pages.length + 1 || !textLeft()) { due.unshift(pinned[k]); pinned.splice(k--, 1); }
 
     // A quiet page — a chapter's tail with little text left — is legitimate:
     // the rest zone is a design element and the type area floats high (MB
@@ -291,6 +358,38 @@ export function composeDocument(opts = {}) {
 
     // A full-page plate takes the whole leaf: image to all four edges, caption
     // laid in the margin. It interrupts the text, which resumes overleaf.
+    // A plate (`plate: true`): a page of its own, the picture as large as the
+    // whole type area holds it (margin column included), whole, its caption
+    // under it. The text resumes overleaf.
+    // (never on a page with reserved fields: the opener keeps its name box)
+    const ownPlate = reserve.some((z) => z.page === pages.length + 1) ? null : due.find((f) => f.plate && !f.fullPage);
+    if (!ownPlate && due.some((f) => f.plate && !f.fullPage)) {
+      for (const f of due.filter((x) => x.plate && !x.fullPage)) { pending.push(f); due.splice(due.indexOf(f), 1); }
+    }
+    if (ownPlate) {
+      pending.push(...due.filter((f) => f !== ownPlate));
+      const ta = g.typeArea;
+      const cst = styles.caption ?? styles.body;
+      // the caption is as wide as the picture (200pt at least); its depth and
+      // the picture's size settle together
+      // the caption is set once, as wide as the picture at its largest (200pt
+      // at least) and never deeper than a third of the page; the picture then
+      // shrinks to leave it room
+      let w = Math.min(ta.w, ownPlate.maxWidth ?? Infinity), h = w / ownPlate.aspect;
+      const capWidth = Math.max(w, Math.min(ta.w, 200));
+      const capW = () => capWidth;
+      const capAll = ownPlate.caption ? breakLines(ownPlate.caption, capWidth, cst) : [];
+      const capL = capAll.slice(0, Math.max(1, Math.floor((ta.h / 3 - captionAir) / cst.lineHeight)));
+      if (capL.length < capAll.length) captionsCut.push({ id: ownPlate.id, page: pageNo, lines: capAll.length, kept: capL.length });
+      const capH = capL.length ? captionAir + capL.length * cst.lineHeight : 0;
+      if (h + capH > ta.h) { h = ta.h - capH; w = h * ownPlate.aspect; }
+      const rect = { x: ta.x, y: ta.y, w, h };
+      const its = [{ kind: 'image', figure: ownPlate.id, rect, href: ownPlate.href, seed: ownPlate.seed ?? ownPlate.id, fit: ownPlate.fit, focal: ownPlate.focal }];
+      if (capL.length) its.push({ kind: 'text', role: 'caption', figure: ownPlate.id, rect: { x: ta.x, y: rect.y + h + captionAir, w: capW(), h: capL.length * cst.lineHeight }, lines: capL, text: '', style: cst, color: ownPlate.captionColor });
+      ownPlate.placed = { page: pageNo, plate: true, fit: 'plate' };
+      pages.push({ number: pageNo, grid: g, items: its, side, plate: true });
+      continue;
+    }
     const plateFig = due.find((f) => f.fullPage);
     if (plateFig) {
       const rest = due.filter((f) => f !== plateFig);
@@ -343,7 +442,7 @@ export function composeDocument(opts = {}) {
     // place a margin column may not be.
     const nTextCols = Math.max(1, Math.floor(C / colStep));
     const spare = C - nTextCols * colStep;
-    const colOffset = spare > 0 && side === 'left' ? spare : 0;
+    const colOffset = spare > 0 && (marginSide === 'left' || (marginSide === 'outer' && side === 'left')) ? spare : 0;
     const colLimit = colOffset + nTextCols * colStep;
 
     // The margin column is where the captions go (MB p.63; the caption columns
@@ -353,12 +452,17 @@ export function composeDocument(opts = {}) {
     // HAS a margin column, the under-caption band disappears entirely and the
     // pictures may run to the foot of the type area.
     const marginRect = spare > 0
-      ? g.field(side === 'left' ? 0 : colLimit, 0, spare, 1)
+      ? g.field(colOffset > 0 ? 0 : colLimit, 0, spare, 1)
       : null;
     const inMargin = marginRect && marginCaptions;
     // captions already set in the margin, as [top, bottom] — a second picture
     // on the same band must not print its caption over the first one's
     const marginTaken = [];
+    // reserved fields in the margin column hold what the caller sets there
+    for (const z of reserve) if (z.page === pages.length + 1 && z.r < R) {
+      const top = g.rows[z.r].y, last = g.rows[Math.min(R, z.r + z.h) - 1];
+      marginTaken.push([top, last.y + last.h]);
+    }
 
     const fieldCandidates = (f, occ, trims) => {
       const anchorCol = Math.min(C - 1, Math.floor(((f.wordIdx - cursor) / capacity) * C));
@@ -413,7 +517,59 @@ export function composeDocument(opts = {}) {
       return { lines, h: CAP_AIR + lines.length * capStyle.lineHeight };
     };
     // every way the figure can stand at measure fw: [{ h, imgH?, cap?, layout? }]
-    const fillsFor = (f, fw) => {
+    const fillsFor = (f, fw, cols = null) => {
+      if (f.gallery?.length && galleryUnits && cols) {
+        // rows of `per` pictures, each `cols / per` columns wide, own heights.
+        // First as asked (f.perRow) at full grain; then any count a row can
+        // take; last, a picture whose pixels cannot fill its cell stands at
+        // its own size, centred in it (never blown up).
+        const as = f.gallery.map((x) => x.aspect);
+        const build = (usePer, strict) => {
+          const out = [];
+          for (let per = Math.min(4, as.length); per >= 1; per--) {
+            if (cols % per !== 0) continue;
+            if (usePer && f.perRow && per !== Math.min(f.perRow, as.length)) continue;
+            const cc = cols / per;
+            if (cc < Math.min(2, cols)) continue;
+            const cw = g.field(0, 0, cc, 1).w;
+            if (strict && f.gallery.some((x) => x.maxWidth && cw > x.maxWidth + 0.5)) continue;
+            const rows = [];
+            let y = 0;
+            for (let i = 0; i < as.length; i += per) {
+              const items = [];
+              let rh = 0, bot = 0;
+              for (let k = i; k < Math.min(as.length, i + per); k++) {
+                const x0 = g.field((k - i) * cc, 0, cc, 1).x - g.field(0, 0, 1, 1).x;
+                const mw = f.gallery[k].maxWidth;
+                const w = mw && mw < cw ? mw : cw;
+                const h = w / as[k];
+                const ch = capBand(f.gallery[k].caption, cw).h;
+                items.push({ i: k, x: x0 + (cw - w) / 2, y, w, h, small: w < cw - 0.5, capW: cw, capX: x0 });
+                rh = Math.max(rh, h);
+                bot = Math.max(bot, h + ch);
+              }
+              rows.push({ y, h: rh, band: bot - rh, items });
+              y += bot + gGut;
+            }
+            let height = y - gGut;
+            // one caption for the whole group, under it across its width
+            let cap = null;
+            if (f.caption) {
+              const cb = capBand(f.caption, g.field(0, 0, cols, 1).w);
+              cap = { lines: cb.lines, y: height + CAP_AIR, h: cb.h - CAP_AIR };
+              height += cb.h;
+            }
+            out.push({ h: height, layout: { rows, height, cap }, minW: cw });
+          }
+          return out;
+        };
+        let out = build(true, true);
+        if (!out.length) out = build(false, true);
+        if (!out.length) out = build(true, false);
+        if (!out.length) out = build(false, false);
+        const fit = out.filter((o) => o.h <= g.typeArea.h + 0.25);
+        return fit.length ? fit : [out.reduce((a, b) => (b.h < a.h ? b : a))];
+      }
       if (f.gallery?.length) {
         const as = f.gallery.map((x) => x.aspect);
         const med = [...as].sort((a, b) => a - b)[Math.floor(as.length / 2)];
@@ -461,20 +617,26 @@ export function composeDocument(opts = {}) {
       // height-fitting is for a picture no legal width can hold: if one can,
       // the widths that would cut it down are not offered
       if (!f.gallery?.length) {
-        const natural = widths.filter((w) => (!snap || w % colStep === 0) && !fillsFor(f, g.field(0, 0, w, 1).w)[0].tall);
+        const wideOK = platesFullWidth && !textLeft();
+        const natural = widths.filter((w) => (!snap || w % colStep === 0 || (wideOK && w > colLimit - colOffset)) && !fillsFor(f, g.field(0, 0, w, 1).w, w)[0].tall);
         if (natural.length) widths = natural;
       }
       const out = [];
+      // on a page with no text left, a picture may take the margin column too
+      const wide = platesFullWidth && !textLeft();
       for (const w of widths) {
-        if (snap && (w % colStep !== 0)) continue;
+        const across = snap && w > colLimit - colOffset;
+        if (across && !wide) continue;
+        if (snap && !across && (w % colStep !== 0)) continue;
         const fw = g.field(0, 0, w, 1).w;
-        for (const fill of fillsFor(f, fw)) {
+        for (const fill of fillsFor(f, fw, w)) {
           let h = 1;
           while (h <= R && g.field(0, 0, w, h).h < fill.h - 0.25) h++;
           if (h > R) continue;
-          const cFrom = snap ? colOffset : 0;
-          const cTo = snap ? colLimit : C;
-          for (let c = cFrom; c + w <= cTo; c += (snap ? colStep : 1)) for (let r = 0; r + h <= R; r++) {
+          const cFrom = across ? 0 : snap ? colOffset : 0;
+          const cTo = across ? C : snap ? colLimit : C;
+          const step = across ? 1 : snap ? colStep : 1;
+          for (let c = cFrom; c + w <= cTo; c += step) for (let r = 0; r + h <= R; r++) {
             let free = true;
             for (let ci = c; ci < c + w && free; ci++) for (let ri = r; ri < r + h && free; ri++) if (occ.has(ci + ':' + ri)) free = false;
             if (free) out.push({ f, c, r, w, h, fill, capLines: fill.cap?.lines ?? null, capH: fill.cap?.h ?? 0, trim: 0, aspectErr: 0,
@@ -519,6 +681,8 @@ export function composeDocument(opts = {}) {
           const ix = fr.x + it.x;
           if (ix < b - 0.5 && ix + it.w > a + 0.5) bottom = Math.max(bottom, fr.y + row.y + row.h + row.band);
         }
+        // a caption for the whole group runs under all of it
+        if (L.cap?.lines && bottom > -Infinity) bottom = Math.max(bottom, fr.y + L.cap.y + L.cap.h);
         if (bottom > -Infinity) out.push({ c0: c, c1: c + colStep, top: fr.y - g.rowGutter, bottom: lattice(bottom) + g.rowGutter });
       }
       return out.length ? out : [blockOf(x)];
@@ -650,20 +814,28 @@ export function composeDocument(opts = {}) {
         const fr = g.field(pc, pr, w, h);
         const dir = direction === 'rtl' ? 'rtl' : undefined;
         if (x.fill.layout) {
+          const gc = x.fill.layout.cap;
+          if (gc?.lines) items.push({ kind: 'text', role: 'caption', figure: f.id, dir,
+            rect: { x: fr.x, y: fr.y + gc.y, w: fr.w, h: gc.h }, lines: gc.lines, text: '', style: capStyle, color: f.captionColor });
           for (const row of x.fill.layout.rows) for (const it of row.items) {
             const gi = f.gallery[it.i];
             const rect = { x: fr.x + it.x, y: fr.y + it.y, w: it.w, h: it.h };
             items.push({ kind: 'image', rect, figure: f.id, part: it.i, href: gi.href, seed: gi.seed ?? `${f.id}:${it.i}`, alt: gi.alt, duotone: f.duotone });
             if (f.border) items.push({ kind: 'frame', figure: f.id, part: it.i, rect, width: f.borderWidth ?? 0.75, color: f.borderColor ?? ink ?? '#111' });
-            const cap = capBand(gi.caption, it.w);
+            if (it.small && !f.border && f.smallFrame !== false) items.push({ kind: 'frame', figure: f.id, part: it.i, rect, width: 0.5, color: ink ?? '#111' });
+            const capX = it.capX != null ? fr.x + it.capX : rect.x, capW = it.capW ?? it.w;
+            const cap = capBand(gi.caption, capW);
             if (cap.lines) items.push({ kind: 'text', role: 'caption', figure: f.id, part: it.i, dir,
-              rect: { x: rect.x, y: rect.y + rect.h + CAP_AIR, w: rect.w, h: cap.h - CAP_AIR }, lines: cap.lines, text: '', style: capStyle, color: f.captionColor });
+              rect: { x: capX, y: rect.y + rect.h + CAP_AIR, w: capW, h: cap.h - CAP_AIR }, lines: cap.lines, text: '', style: capStyle, color: f.captionColor });
           }
         } else {
           const iw = x.fill.imgW ?? fr.w;
           const imgRect = { x: fr.x + (fr.w - iw) / 2, y: fr.y, w: iw, h: x.fill.imgH };
           if (f.tint) items.push({ kind: 'block', figure: f.id, rect: imgRect, fill: f.tint });
-          items.push({ kind: 'image', rect: imgRect, figure: f.id, href: f.href, seed: f.seed ?? f.id, duotone: f.duotone, fit: f.fit });
+          // a block of text set by the caller (a pull quote across columns):
+          // its aspect is its set size, and it stands where a picture would
+          if (f.textBlock) items.push({ kind: 'text', role: f.textBlock.role ?? 'quote', figure: f.id, rect: imgRect, lines: f.textBlock.lines, text: '', style: f.textBlock.style, align: f.textBlock.align, color: f.textBlock.color });
+          else items.push({ kind: 'image', rect: imgRect, figure: f.id, href: f.href, seed: f.seed ?? f.id, duotone: f.duotone, fit: f.fit, focal: f.focal });
           if (f.overprint) items.push({ kind: 'block', figure: f.id, rect: imgRect, fill: f.overprint, blend: 'multiply' });
           if (f.border || (x.fill.small && f.smallFrame !== false)) items.push({ kind: 'frame', figure: f.id, rect: imgRect, width: f.borderWidth ?? 0.5, color: f.borderColor ?? ink ?? '#111' });
           if (f.bracket) {
@@ -931,6 +1103,41 @@ export function composeDocument(opts = {}) {
             });
           }
         });
+        // Side items (hanging heads, notes, pull quotes) in the margin column,
+        // their first line level with the first line of their paragraph. Two
+        // never overprint: a later one drops below the one above it by a line;
+        // one that would run past the foot is lifted, and if it still meets
+        // another it is reported (report.sideClashes).
+        if (marginRect && flow.sides?.length) {
+          const lh = styles.body.lineHeight;
+          const foot = g.typeArea.y + g.typeArea.h;
+          const taken = marginTaken;
+          for (const sd of flow.sides) {
+            const b = flow.boxes[sd.box];
+            let y = b.rect.y + sd.slot * lh;
+            const level = y;
+            for (const [k, it] of sd.side.entries()) {
+              const st = it.style ?? styles[it.role] ?? styles.head ?? styles.body;
+              const ls = breakLines(it.text, marginRect.w, st);
+              const h = ls.length * st.lineHeight;
+              let moved = true;
+              while (moved) {
+                moved = false;
+                for (const [t, bt] of taken) if (y < bt && t < y + h) { y = bt + lh; moved = true; }
+              }
+              if (y + h > foot + 0.25) y = Math.max(g.typeArea.y, foot - h);
+              // the first item beside a line belongs level with it; one that
+              // had to move is reported (the caller may set it otherwise)
+              if (k === 0 && Math.abs(y - level) > 0.5) sideMoved.push({ page: pageNo, key: it.key, role: it.role, by: y - level });
+              if (taken.some(([t, bt]) => y < bt - 0.25 && t < y + h - 0.25)) sideClashes.push({ page: pageNo, key: it.key, role: it.role, text: it.text.slice(0, 60) });
+              taken.push([y, y + h]);
+              items.push({ kind: 'text', role: it.role, side: true, rect: { x: marginRect.x, y, w: marginRect.w, h },
+                lines: ls, text: '', style: st, align: it.align ?? 'left', color: it.color,
+                dir: direction === 'rtl' ? 'rtl' : undefined });
+              y += h + lh;
+            }
+          }
+        }
         paraQueue = flow.overflowParagraphs;
         const sectionWords = sections[si].map((p) => p.text ?? '').join(' ').split(/\s+/).filter(Boolean).length;
         cursor = sectionBase[si] + (sectionWords - flow.overflowWords);
@@ -984,10 +1191,13 @@ export function composeDocument(opts = {}) {
     pages.push({ number: pageNo, grid: g, items, side });
 
     // Safety: a page that consumed nothing and placed nothing would loop forever.
-    if (!textLeft() && !pending.length && figPtr >= figs.length) break;
+    if (!textLeft() && !pending.length && !pinned.length && figPtr >= figs.length) break;
   }
 
   const report = {
+    sideClashes,
+    sideMoved,
+    captionsCut,
     fits: !textLeft() && figs.every((f) => f.placed),
     leftoverWords: words.length - cursor,
     contents: contentsAcc,
